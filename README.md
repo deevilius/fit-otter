@@ -28,4 +28,4 @@ Neue Tabellen oder Spalten kommen als weiterer Eintrag in `MIGRATIONS` (`src/db/
 
 ## Design
 
-Die Oberfläche wird in Subframe entworfen: https://app.subframe.com/d42452ec0cb2 (Canvas „App (Stil A)“ und Seite „Heute A“). Farben, Schriften und Radien stehen in `src/lib/theme.ts`.
+Die Oberfläche entsteht direkt im Code. Farben, Schriften und Radien stehen in `src/lib/theme.ts`.

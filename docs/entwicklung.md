@@ -8,7 +8,6 @@ Beschreib Claude Code im Projektordner, was sich ändern soll, oder starte einen
 | --- | --- |
 | `/feature <Wunsch>` | Funktion oder Fehlerbehebung: Branch, Test, Umsetzung, Prüfung, Pull Request |
 | `/db-migration` | Tabellen oder Spalten ändern, ohne Trainingsdaten zu verlieren |
-| `/subframe-design` | Bildschirm aus Subframe übernehmen oder dort entwerfen |
 | `/release minor` | Neue Version veröffentlichen |
 
 Zwei Agenten prüfen dabei mit: `code-reviewer` liest die Änderungen, `app-tester` bedient die Web-Version in Handygröße.

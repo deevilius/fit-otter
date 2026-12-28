@@ -9,7 +9,7 @@ argument-hint: "[Was sich ändern soll]"
 Aufgabe: $ARGUMENTS
 
 1. Sieh `git status` an. Liegen fremde, nicht committete Änderungen im Ordner, frag nach, bevor du den Branch wechselst. Sonst lege von `main` einen Branch an: `feature/<kurz>` oder `fix/<kurz>`.
-2. Lies den betroffenen Code. Für neue Bildschirme gilt zuerst der Skill `subframe-design`, für neue Tabellen oder Spalten `db-migration`.
+2. Lies den betroffenen Code. Neue Bildschirme baust du direkt in React Native mit den Bausteinen aus `src/components/ui.tsx` und prüfst sie bei 412 × 915 Pixeln. Für neue Tabellen oder Spalten gilt zuerst der Skill `db-migration`.
 3. Schreib Regeln als reine Funktionen in `src/lib` und den Test dazu zuerst. Bei einem Fehler stellt der Test ihn nach.
 4. Setz die Änderung um, ohne nebenbei anderes umzubauen. Pakete nur mit `npx @expo/agent-cli install <paket>`.
 5. Ergänze `CHANGELOG.md` unter „Unveröffentlicht“, wenn man die Änderung in der App bemerkt.
