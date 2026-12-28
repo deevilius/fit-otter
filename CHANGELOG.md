@@ -4,6 +4,8 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+## 1.3.0 (2026-12-28)
+
 - Woche selbst zusammenstellen: Beim Erstellen eines Plans wählst du für jeden Wochentag Krafttraining, Ausdauer oder Ruhetag, im Fitnessstudio, zu Hause oder draußen
 - Ausdauertage zum Beispiel mit Joggen, Radfahren oder Rudergerät. Eine große Uhr läuft mit, am Ende trägst du Minuten und auf Wunsch Kilometer ein
 - Die Startseite zeigt, was heute dran ist, kennt Ruhetage und bietet ein verpasstes Training dieser Woche zum Nachholen an
