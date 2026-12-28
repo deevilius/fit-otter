@@ -1,7 +1,7 @@
 import type { Db } from './types';
 
 // Jeder Eintrag hebt PRAGMA user_version um eins. Ausgelieferte Einträge nie ändern, nur anhängen.
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE exercises (
     id TEXT PRIMARY KEY NOT NULL,
@@ -60,6 +60,8 @@ const MIGRATIONS: string[] = [
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected'))
   );
   `,
+  // Tag, an dem das Zielgewicht zuletzt von Hand gesetzt wurde. Es gilt dann vor dem Gewicht der letzten Einheit.
+  `ALTER TABLE plan_exercises ADD COLUMN weight_set_on TEXT;`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

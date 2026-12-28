@@ -122,14 +122,14 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     savePlanExercise: async (id, exerciseId, targets) => {
-      await plans.savePlanExercise(await getDb(), id, exerciseId, targets);
+      await plans.savePlanExercise(await getDb(), id, exerciseId, targets, localDate(new Date()));
       await reloadPlan();
     },
 
     addPlanExercise: async (dayIndex, exerciseId, targets) => {
       const { plan } = get();
       if (!plan) return;
-      await plans.addPlanExercise(await getDb(), plan.id, dayIndex, exerciseId, targets);
+      await plans.addPlanExercise(await getDb(), plan.id, dayIndex, exerciseId, targets, localDate(new Date()));
       await reloadPlan();
     },
 

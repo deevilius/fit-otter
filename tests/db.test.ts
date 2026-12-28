@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { getExercises } from '../src/db/repositories/exercises';
 import { deleteSet, getPreviousSets, getSets, getSuggestedDay, saveSet, setPainFlag } from '../src/db/repositories/logs';
 import { addPlanExercise, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
-import { migrate } from '../src/db/schema';
+import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
 import type { Db, NewSet, Plan } from '../src/db/types';
+import { nextOpenSet, setCount, suggestSet } from '../src/lib/workout';
 import { formatKg, localDate, parseNumber } from '../src/lib/format';
 
 function memoryDb(): Db {
@@ -60,6 +61,61 @@ describe('Start der Datenbank', () => {
   });
 });
 
+describe('Update einer installierten App', () => {
+  it('hebt Version 1 an und behält Plan und Logs', async () => {
+    const old = memoryDb();
+    await old.execAsync(MIGRATIONS[0]);
+    await old.execAsync('PRAGMA user_version = 1');
+    await seed(old);
+    await saveSet(old, set());
+    await migrate(old);
+    await seed(old);
+    expect((await getActivePlan(old))!.days[0].exercises[0].weightSetOn).toBeNull();
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+  });
+});
+
+describe('Vorgabe für den nächsten Satz', () => {
+  const logged = (over: Partial<NewSet>) => ({ ...set(over), id: 1 });
+  const bench = () => plan.days[0].exercises[1];
+
+  it('nimmt heute den Satz davor, sonst die letzte Einheit, sonst das Ziel', () => {
+    const previous = [logged({ date: '2026-12-21', weightKg: 35, reps: 9 }), logged({ date: '2026-12-21', setNumber: 2, weightKg: 35, reps: 8 })];
+    expect(suggestSet(bench(), 1, [], [])).toEqual({ weightKg: 30, reps: 6 });
+    expect(suggestSet(bench(), 1, [], previous)).toEqual({ weightKg: 35, reps: 9 });
+    expect(suggestSet(bench(), 3, [], previous)).toEqual({ weightKg: 35, reps: 8 });
+    expect(suggestSet(bench(), 2, [logged({ weightKg: 37.5, reps: 7 })], previous)).toEqual({ weightKg: 37.5, reps: 7 });
+  });
+
+  it('bevorzugt ein im Plan neu gesetztes Gewicht vor der letzten Einheit', () => {
+    const previous = [logged({ date: '2026-12-21', weightKg: 35, reps: 9 })];
+    expect(suggestSet({ ...bench(), targetWeightKg: 40, weightSetOn: '2026-12-22' }, 1, [], previous).weightKg).toBe(40);
+    expect(suggestSet({ ...bench(), targetWeightKg: 30, weightSetOn: '2026-12-20' }, 1, [], previous).weightKg).toBe(35);
+    expect(suggestSet({ ...bench(), targetWeightKg: 0, weightSetOn: '2026-12-22' }, 1, [], previous).weightKg).toBe(35);
+  });
+
+  it('merkt sich nur geänderte Gewichte als neu gesetzt', async () => {
+    const e = bench();
+    const t = { targetSets: 4, targetRepsMin: 6, targetRepsMax: 10, targetWeightKg: 30 };
+    await savePlanExercise(db, e.id, e.exercise.id, t, '2026-12-28');
+    expect((await getActivePlan(db))!.days[0].exercises[1].weightSetOn).toBeNull();
+    await savePlanExercise(db, e.id, e.exercise.id, { ...t, targetWeightKg: 32.5 }, '2026-12-28');
+    expect((await getActivePlan(db))!.days[0].exercises[1].weightSetOn).toBe('2026-12-28');
+  });
+
+  it('bleibt bei der begonnenen Übung und springt dann zur ersten offenen', () => {
+    const day = plan.days[0].exercises;
+    expect(nextOpenSet(day, [], {})).toEqual({ exerciseId: 'leg_press', setNumber: 1 });
+    const one = [logged({ exerciseId: 'seated_row' })];
+    expect(nextOpenSet(day, one, {}, 'seated_row')).toEqual({ exerciseId: 'seated_row', setNumber: 2 });
+    const all = [1, 2, 3].map((n) => logged({ exerciseId: 'seated_row', setNumber: n }));
+    expect(nextOpenSet(day, all, {}, 'seated_row')).toEqual({ exerciseId: 'leg_press', setNumber: 1 });
+    expect(setCount(day[2], all, 1)).toBe(4);
+    const everything = day.flatMap((e) => [1, 2, 3].map((n) => logged({ exerciseId: e.exercise.id, setNumber: n })));
+    expect(nextOpenSet(day, everything, {})).toBeNull();
+  });
+});
+
 describe('Plan', () => {
   it('liest Tage und Übungen in Reihenfolge', () => {
     expect(plan.days.map((d) => d.exercises.map((e) => e.exercise.id))).toEqual(SEED_DAYS.map((d) => d.exercises.map(([id]) => id)));
@@ -67,8 +123,8 @@ describe('Plan', () => {
 
   it('ändert, tauscht, ergänzt und entfernt Übungen', async () => {
     const t = { targetSets: 4, targetRepsMin: 5, targetRepsMax: 8, targetWeightKg: 42.5 };
-    await savePlanExercise(db, plan.days[0].exercises[1].id, 'db_bench_press', t);
-    await addPlanExercise(db, plan.id, 0, 'calf_raise', t);
+    await savePlanExercise(db, plan.days[0].exercises[1].id, 'db_bench_press', t, '2026-12-28');
+    await addPlanExercise(db, plan.id, 0, 'calf_raise', t, '2026-12-28');
     await removePlanExercise(db, plan.days[0].exercises[0].id);
     const day = (await getActivePlan(db))!.days[0].exercises;
     expect(day[0]).toMatchObject({ ...t, exercise: { id: 'db_bench_press' } });
@@ -78,7 +134,7 @@ describe('Plan', () => {
 
   it('kann einem leeren Tag eine Übung hinzufügen', async () => {
     for (const e of plan.days[1].exercises) await removePlanExercise(db, e.id);
-    await addPlanExercise(db, plan.id, 1, 'squat', { targetSets: 3, targetRepsMin: 5, targetRepsMax: 8, targetWeightKg: 50 });
+    await addPlanExercise(db, plan.id, 1, 'squat', { targetSets: 3, targetRepsMin: 5, targetRepsMax: 8, targetWeightKg: 50 }, '2026-12-28');
     expect((await getActivePlan(db))!.days[1].exercises.map((e) => e.exercise.id)).toEqual(['squat']);
   });
 });

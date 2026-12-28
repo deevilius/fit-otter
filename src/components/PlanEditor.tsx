@@ -1,12 +1,15 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Exercise, PlanDay, PlanExercise } from '../db/types';
 import { formatKg, parseNumber } from '../lib/format';
 import { EQUIPMENT, MUSCLE } from '../lib/labels';
-import { C } from '../lib/theme';
+import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
-import { Button } from './ui';
+import { Button, NumberWell } from './ui';
+
+const whole = (n: number | null): n is number => n !== null && Number.isInteger(n) && n > 0;
 
 /** Bearbeitet eine geplante Übung oder legt eine neue an (item = null). */
 export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExercise | null; onClose: () => void }) {
@@ -20,10 +23,11 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
   const [weight, setWeight] = useState(formatKg(item?.targetWeightKg ?? 0));
 
   const [nSets, nMin, nMax, kg] = [sets, min, max, weight].map(parseNumber);
-  const whole = (n: number | null): n is number => n !== null && Number.isInteger(n) && n > 0;
-  const problem = !whole(nSets) || nSets > 10 ? 'Sätze: 1 bis 10.'
-    : !whole(nMin) || !whole(nMax) || nMin > nMax ? 'Wiederholungen: „von“ darf nicht größer als „bis“ sein.'
-      : kg === null ? 'Gewicht bitte als Zahl eingeben.' : null;
+  const setsOk = whole(nSets) && nSets <= 10;
+  const repsOk = whole(nMin) && whole(nMax) && nMin <= nMax;
+  const problem = !setsOk ? 'Bitte 1 bis 10 Sätze eingeben.'
+    : !repsOk ? '„Wdh. von“ darf nicht größer als „Wdh. bis“ sein.'
+      : kg === null ? 'Bitte ein Gewicht eingeben.' : null;
 
   const save = async () => {
     if (!exercise || !whole(nSets) || !whole(nMin) || !whole(nMax) || kg === null || problem) return;
@@ -39,68 +43,98 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
   const others = free.filter((e) => !alternatives.includes(e));
 
   const option = (e: Exercise) => (
-    <Pressable key={e.id} accessibilityRole="button" style={s.option}
+    <Pressable key={e.id} accessibilityRole="button" style={({ pressed }) => [s.option, pressed && { backgroundColor: C.well }]}
       onPress={() => {
         // Das alte Gewicht passt nicht zur neuen Übung.
         if (e.id !== exercise?.id) setWeight('0');
         setExercise(e);
         setPicking(false);
       }}>
-      <Text style={s.optionName}>{e.name}</Text>
-      <Text style={s.muted}>{MUSCLE[e.muscleGroup]} · {EQUIPMENT[e.equipment]}</Text>
+      <Text style={s.name}>{e.name}</Text>
+      <Text style={s.small}>{MUSCLE[e.muscleGroup]} · {EQUIPMENT[e.equipment]}</Text>
     </Pressable>
   );
-  const field = (label: string, value: string, onChange: (t: string) => void) => (
-    <View style={s.field}>
-      <Text style={s.muted}>{label}</Text>
-      <TextInput style={s.input} value={value} onChangeText={onChange} inputMode="decimal" selectTextOnFocus accessibilityLabel={label} />
-    </View>
-  );
+
+  // Aus der Übungsauswahl geht es zurück zu den Zielwerten, wenn schon eine Übung gewählt ist.
+  const back = () => (picking && exercise ? setPicking(false) : onClose());
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose}>
+    <Modal animationType="slide" onRequestClose={back} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={s.screen}>
-        <ScrollView keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[s.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
-          <Text style={s.muted}>{day.name}</Text>
-          <Text style={s.title}>{picking ? 'Übung wählen' : exercise?.name}</Text>
+        <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+          <View style={s.flex}>
+            <Text style={s.small}>{day.name}</Text>
+            <Text style={s.title}>{picking ? 'Übung wählen' : exercise?.name}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Schließen" style={s.close} onPress={back}>
+            <Ionicons name="close" size={26} color={C.ink} />
+          </Pressable>
+        </View>
+
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content, picking && { paddingBottom: insets.bottom + 24 }]}>
           {picking ? (
             <>
               {alternatives.length > 0 && <Text style={s.section}>Passender Ersatz</Text>}
-              {alternatives.map(option)}
+              {alternatives.length > 0 && <View style={s.list}>{alternatives.map(option)}</View>}
               {alternatives.length > 0 && <Text style={s.section}>Alle Übungen</Text>}
-              {others.map(option)}
+              <View style={s.list}>{others.map(option)}</View>
             </>
-          ) : (
+          ) : exercise && (
             <>
-              <Button kind="quiet" label="Andere Übung wählen" onPress={() => setPicking(true)} />
-              <View style={s.fields}>{field('Sätze', sets, setSets)}{field('Gewicht in kg', weight, setWeight)}</View>
-              <View style={s.fields}>{field('Wdh. von', min, setMin)}{field('Wdh. bis', max, setMax)}</View>
-              {problem && <Text style={s.problem}>{problem}</Text>}
-              <Button label="Speichern" onPress={save} disabled={!!problem} />
-              {item && (
-                <Button kind="danger" label="Aus dem Plan entfernen"
-                  onPress={async () => { await removePlanExercise(item.id); onClose(); }} />
-              )}
+              <View style={s.exercise}>
+                <View style={s.flex}>
+                  <Text style={s.name}>{MUSCLE[exercise.muscleGroup]}</Text>
+                  <Text style={s.small}>{EQUIPMENT[exercise.equipment]}</Text>
+                </View>
+                <Pressable accessibilityRole="button" style={s.swap} onPress={() => setPicking(true)}>
+                  <Text style={s.swapText}>Übung tauschen</Text>
+                </Pressable>
+              </View>
+              <View style={s.wells}>
+                <View style={s.pair}>
+                  <NumberWell label="kg" value={weight} onChange={setWeight} step={exercise.equipment === 'dumbbell' ? 1 : 2.5} valid={kg !== null} />
+                  <NumberWell label="Sätze" value={sets} onChange={setSets} step={1} min={1} valid={setsOk} />
+                </View>
+                <View style={s.pair}>
+                  <NumberWell label="Wdh. von" value={min} onChange={setMin} step={1} min={1} valid={repsOk} />
+                  <NumberWell label="Wdh. bis" value={max} onChange={setMax} step={1} min={1} valid={repsOk} />
+                </View>
+              </View>
             </>
           )}
-          <Button kind="quiet" label="Abbrechen" onPress={onClose} />
         </ScrollView>
+
+        {!picking && (
+          <View style={[s.footer, { paddingBottom: insets.bottom + 8 }]}>
+            {problem && <Text style={s.problem}>{problem}</Text>}
+            <Button label="Speichern" onPress={save} disabled={!!problem} />
+            {item && (
+              <Button kind="text" label="Aus dem Plan entfernen" onPress={async () => { await removePlanExercise(item.id); onClose(); }} />
+            )}
+          </View>
+        )}
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg },
-  content: { padding: 16, gap: 12 },
-  title: { color: C.text, fontSize: 26, fontWeight: '800', marginBottom: 8 },
-  section: { color: C.text, fontSize: 16, fontWeight: '700', marginTop: 8 },
-  muted: { color: C.muted, fontSize: 14 },
-  option: { backgroundColor: C.card, borderRadius: 12, padding: 14, gap: 2 },
-  optionName: { color: C.text, fontSize: 16, fontWeight: '600' },
-  fields: { flexDirection: 'row', gap: 12 },
-  field: { flex: 1, minWidth: 0, gap: 6 },
-  input: { height: 52, borderRadius: 12, backgroundColor: C.raised, color: C.text, fontSize: 20, fontWeight: '600', textAlign: 'center' },
-  problem: { color: C.danger, fontSize: 14 },
+  screen: { flex: 1, backgroundColor: C.ground },
+  flex: { flex: 1, minWidth: 0 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 16 },
+  title: { color: C.ink, fontFamily: F.semi, fontSize: 24, lineHeight: 30 },
+  small: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
+  name: { color: C.ink, fontFamily: F.semi, fontSize: 16, lineHeight: 22 },
+  close: { width: 48, height: 48, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.well },
+  content: { paddingHorizontal: 16, gap: 16 },
+  section: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
+  list: { backgroundColor: C.surface, borderRadius: R.surface, overflow: 'hidden' },
+  option: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.rule },
+  exercise: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: R.surface, paddingLeft: 16, padding: 8 },
+  swap: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: R.control, backgroundColor: C.well },
+  swapText: { color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
+  wells: { backgroundColor: C.surface, borderRadius: R.surface, padding: 16, gap: 8 },
+  pair: { flexDirection: 'row', gap: 8 },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
+  problem: { color: C.problem, fontFamily: F.regular, fontSize: 15, lineHeight: 21 },
 });

@@ -25,6 +25,7 @@ export interface PlanExercise extends Targets {
   id: number;
   dayIndex: number;
   orderIndex: number;
+  weightSetOn: string | null;
   exercise: Exercise;
 }
 

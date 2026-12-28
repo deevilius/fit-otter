@@ -1,81 +1,103 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Joint, LoggedSet, PlanExercise } from '../db/types';
 import { formatKg, parseNumber, shortDate } from '../lib/format';
 import { JOINT } from '../lib/labels';
-import { C } from '../lib/theme';
+import { C, F, R } from '../lib/theme';
+import { suggestSet } from '../lib/workout';
 import { useAppStore } from '../store/useAppStore';
-import { Card, Chip } from './ui';
+import { Check, Chip, IconAction, NumberWell } from './ui';
 
-export const targetText = (p: PlanExercise) =>
-  `${p.targetSets} × ${p.targetRepsMin}–${p.targetRepsMax}${p.targetWeightKg > 0 ? ` · ${formatKg(p.targetWeightKg)} kg` : ''}`;
+const summary = (sets: LoggedSet[]) => {
+  const sameWeight = sets.every((p) => p.weightKg === sets[0].weightKg);
+  return sameWeight
+    ? `${formatKg(sets[0].weightKg)} kg × ${sets.map((p) => p.reps).join(', ')}`
+    : sets.map((p) => `${formatKg(p.weightKg)} kg × ${p.reps}`).join(', ');
+};
 
-export function ExerciseCard({ item, logged, previous }: { item: PlanExercise; logged: LoggedSet[]; previous: LoggedSet[] }) {
-  const [extraSets, setExtraSets] = useState(0);
+export function ExerciseCard({ item, count, logged, previous, openSet, onOpen, onSaved, onAddSet }: {
+  item: PlanExercise;
+  count: number;
+  logged: LoggedSet[];
+  previous: LoggedSet[];
+  /** Nummer des groß geöffneten Satzes, falls er zu dieser Übung gehört. */
+  openSet: number | null;
+  onOpen: (setNumber: number) => void;
+  onSaved: () => void;
+  onAddSet: () => void;
+}) {
   const [painOpen, setPainOpen] = useState(false);
+  const { saveSet, setPain } = useAppStore();
   const pain = useAppStore((st) => st.pain[item.exercise.id] ?? null);
-  const setPain = useAppStore((st) => st.setPain);
-
-  const highest = Math.max(0, ...logged.map((l) => l.setNumber));
-  const count = Math.max(item.targetSets + extraSets, highest);
+  const id = item.exercise.id;
 
   return (
-    <Card>
-      <View style={s.head}>
-        <View style={s.flex}>
-          <Text style={s.title}>{item.exercise.name}</Text>
-          <Text style={s.muted}>Ziel {targetText(item)}</Text>
-          {previous.length > 0 && (
-            <Text style={s.muted}>
-              Zuletzt am {shortDate(previous[0].date)}: {previous.map((p) => `${formatKg(p.weightKg)} kg × ${p.reps}`).join(', ')}
-            </Text>
-          )}
-        </View>
-        {logged.length >= item.targetSets && <Ionicons name="checkmark-circle" size={26} color={C.accent} accessibilityLabel="Übung erledigt" />}
+    <View style={openSet !== null ? s.active : s.idle}>
+      <View>
+        <Text style={s.title}>{item.exercise.name}</Text>
+        <Text style={s.support}>
+          Ziel {item.targetSets} × {item.targetRepsMin}–{item.targetRepsMax}{item.targetWeightKg > 0 ? `, ${formatKg(item.targetWeightKg)} kg` : ''}
+        </Text>
+        <Text style={s.support}>{previous.length ? `Zuletzt am ${shortDate(previous[0].date)}: ${summary(previous)}` : 'Zuletzt: –'}</Text>
       </View>
 
-      <View style={s.row}>
-        <Text style={[s.label, s.number]}>Satz</Text>
-        <Text style={[s.label, s.flex]}>kg</Text>
-        <Text style={[s.label, s.flex]}>Wdh.</Text>
-        <Text style={[s.label, s.flex]}>RIR</Text>
-        <View style={s.check} />
+      <View style={s.rows}>
+        {Array.from({ length: count }, (_, i) => i + 1).map((n) => {
+          const done = logged.find((l) => l.setNumber === n);
+          const values = done ?? suggestSet(item, n, logged, previous);
+          if (n === openSet) {
+            return (
+              <OpenSet key={`${n}-${item.targetWeightKg}-${item.targetRepsMin}`} item={item} number={n} done={done}
+                start={values} onSaved={onSaved} />
+            );
+          }
+          return (
+            <View key={n} style={s.row}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Satz ${n} bearbeiten`} style={s.rowValues} onPress={() => onOpen(n)}>
+                <Text style={s.rowNumber}>{n}</Text>
+                <Text style={[s.value, !done && s.pending]}>{formatKg(values.weightKg)} kg</Text>
+                <Text style={[s.value, !done && s.pending]}>{values.reps} Wdh.</Text>
+                <Text style={s.rir}>RIR {done?.rir ?? '–'}</Text>
+              </Pressable>
+              {done ? (
+                <View style={s.check} accessible accessibilityLabel="Erledigt"><Check size={20} color={C.ice} /></View>
+              ) : (
+                <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={`Satz ${n} abhaken`}
+                  style={[s.check, s.checkOpen]}
+                  onPress={async () => {
+                    if (values.reps <= 0) return onOpen(n);
+                    await saveSet({ exerciseId: id, setNumber: n, weightKg: values.weightKg, reps: values.reps, rir: null });
+                    onSaved();
+                  }} />
+              )}
+            </View>
+          );
+        })}
       </View>
-      {Array.from({ length: count }, (_, i) => (
-        <SetRow key={i} number={i + 1} item={item} logged={logged.find((l) => l.setNumber === i + 1)}
-          suggestion={previous[i] ?? previous.at(-1)} />
-      ))}
 
       <View style={s.actions}>
-        <Pressable accessibilityRole="button" style={s.link} onPress={() => setExtraSets(count - item.targetSets + 1)}>
-          <Text style={s.linkText}>+ Satz</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" style={s.link} onPress={() => setPainOpen(!painOpen)}>
-          <Text style={[s.linkText, { color: pain ? C.danger : C.muted }]}>{pain ? `Schmerz: ${JOINT[pain]}` : 'Schmerz melden'}</Text>
-        </Pressable>
+        <IconAction label="Satz hinzufügen" icon="add" onPress={onAddSet} />
+        <IconAction label={pain ? `Schmerz: ${JOINT[pain]}` : 'Schmerz melden'} icon="warning-outline" onPress={() => setPainOpen(!painOpen)} />
       </View>
       {painOpen && (
         <View style={s.chips}>
           {(Object.keys(JOINT) as Joint[]).map((j) => (
             <Chip key={j} label={JOINT[j]} selected={pain === j}
-              onPress={() => { setPain(item.exercise.id, pain === j ? null : j); setPainOpen(false); }} />
+              onPress={() => { setPain(id, pain === j ? null : j); setPainOpen(false); }} />
           ))}
         </View>
       )}
-    </Card>
+    </View>
   );
 }
 
-function SetRow({ number, item, logged, suggestion }: {
-  number: number; item: PlanExercise; logged?: LoggedSet; suggestion?: LoggedSet;
+function OpenSet({ item, number, done, start, onSaved }: {
+  item: PlanExercise; number: number; done?: LoggedSet; start: { weightKg: number; reps: number }; onSaved: () => void;
 }) {
-  const saveSet = useAppStore((st) => st.saveSet);
-  const deleteSet = useAppStore((st) => st.deleteSet);
-  const start = logged ?? suggestion;
-  const [weight, setWeight] = useState(formatKg(start?.weightKg ?? item.targetWeightKg));
-  const [reps, setReps] = useState(String(start?.reps ?? item.targetRepsMin));
-  const [rir, setRir] = useState(logged?.rir != null ? String(logged.rir) : '');
+  const { saveSet, deleteSet } = useAppStore();
+  const [weight, setWeight] = useState(formatKg(start.weightKg));
+  const [reps, setReps] = useState(String(start.reps));
+  const [rir, setRir] = useState(done?.rir != null ? String(done.rir) : '');
 
   const kg = parseNumber(weight);
   const repCount = parseNumber(reps);
@@ -84,49 +106,63 @@ function SetRow({ number, item, logged, suggestion }: {
   const rirOk = rir.trim() === '' || (rirValue !== null && Number.isInteger(rirValue));
   const valid = kg !== null && repsOk && rirOk;
 
-  const save = () => {
-    if (valid) saveSet({ exerciseId: item.exercise.id, setNumber: number, weightKg: kg, reps: repCount, rir: rirValue });
-  };
-  // Ein schon abgehakter Satz übernimmt Korrekturen beim Verlassen des Feldes.
-  const onBlur = () => { if (logged) save(); };
-  const input = (ok: boolean) => [s.input, s.flex, logged && s.inputDone, !ok && s.inputBad];
-
   return (
-    <View style={s.row}>
-      <Text style={[s.number, s.numberText]}>{number}</Text>
-      <TextInput style={input(kg !== null)} value={weight} onChangeText={setWeight} onBlur={onBlur} inputMode="decimal"
-        selectTextOnFocus accessibilityLabel={`Satz ${number} Gewicht in Kilogramm`} />
-      <TextInput style={input(repsOk)} value={reps} onChangeText={setReps} onBlur={onBlur} inputMode="numeric"
-        selectTextOnFocus accessibilityLabel={`Satz ${number} Wiederholungen`} />
-      <TextInput style={input(rirOk)} value={rir} onChangeText={setRir} onBlur={onBlur} inputMode="numeric" placeholder="–"
-        placeholderTextColor={C.muted} selectTextOnFocus accessibilityLabel={`Satz ${number} Wiederholungen in Reserve`} />
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!logged, disabled: !logged && !valid }}
-        accessibilityLabel={`Satz ${number} erledigt`} disabled={!logged && !valid}
-        onPress={() => (logged ? deleteSet(logged.id) : save())} style={[s.check, s.checkBox, logged && s.checkOn, !logged && !valid && s.dim]}>
-        <Ionicons name="checkmark" size={24} color={logged ? C.onAccent : C.muted} />
-      </Pressable>
+    <View style={s.open}>
+      <Text style={s.openTitle}>Satz {number}</Text>
+      <View style={s.pair}>
+        <NumberWell label="kg" value={weight} onChange={setWeight} step={item.exercise.equipment === 'dumbbell' ? 1 : 2.5} valid={kg !== null} />
+        <NumberWell label="Wdh." value={reps} onChange={setReps} step={1} min={1} valid={repsOk} />
+      </View>
+      <View style={s.pair}>
+        <View style={s.rirWell}>
+          <TextInput style={[s.rirValue, !rirOk && { color: C.problem }]} value={rir} onChangeText={setRir} inputMode="numeric" maxLength={2}
+            placeholder="–" placeholderTextColor={C.ink} selectTextOnFocus maxFontSizeMultiplier={1.1} accessibilityLabel="RIR, optional" />
+          <Text style={s.rirLabel} pointerEvents="none" maxFontSizeMultiplier={1.1}>RIR optional</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={done ? 'Änderung speichern' : 'Satz abhaken'}
+          accessibilityState={{ disabled: !valid }} disabled={!valid}
+          style={({ pressed }) => [s.confirm, (!valid || pressed) && s.dim]}
+          onPress={async () => {
+            if (!valid) return;
+            await saveSet({ exerciseId: item.exercise.id, setNumber: number, weightKg: kg, reps: repCount, rir: rirValue });
+            onSaved();
+          }}>
+          <Check size={28} color={C.ground} />
+        </Pressable>
+      </View>
+      {done && (
+        <Pressable accessibilityRole="button" style={s.undo} onPress={() => deleteSet(done.id)}>
+          <Text style={s.undoText}>Haken entfernen</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0 },
-  head: { flexDirection: 'row', gap: 12 },
-  title: { color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 2 },
-  muted: { color: C.muted, fontSize: 14, lineHeight: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  label: { color: C.muted, fontSize: 12, textAlign: 'center' },
-  number: { width: 30, textAlign: 'center' },
-  numberText: { color: C.muted, fontSize: 16, fontWeight: '700' },
-  input: { height: 48, borderRadius: 10, backgroundColor: C.raised, color: C.text, fontSize: 18, fontWeight: '600', textAlign: 'center', borderWidth: 1, borderColor: C.raised, padding: 0 },
-  inputDone: { backgroundColor: C.card, borderColor: C.line },
-  inputBad: { borderColor: C.danger },
-  check: { width: 48 },
-  checkBox: { height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.raised },
-  checkOn: { backgroundColor: C.accent },
-  dim: { opacity: 0.4 },
-  actions: { flexDirection: 'row', justifyContent: 'space-between' },
-  link: { minHeight: 44, justifyContent: 'center' },
-  linkText: { color: C.accent, fontSize: 15, fontWeight: '600' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  active: { backgroundColor: C.surface, borderRadius: R.surface, padding: 16, paddingBottom: 8, gap: 12 },
+  idle: { paddingTop: 16, gap: 12 },
+  title: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26, marginBottom: 2 },
+  support: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 21 },
+  rows: { borderBottomWidth: 1, borderBottomColor: C.rule },
+  row: { height: 56, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: C.rule },
+  rowValues: { flex: 1, height: 56, flexDirection: 'row', alignItems: 'center' },
+  rowNumber: { width: 28, color: C.muted, fontFamily: F.number, fontSize: 20 },
+  value: { width: 98, color: C.ink, fontFamily: F.number, fontSize: 24, fontVariant: ['tabular-nums'] },
+  pending: { color: C.muted },
+  rir: { flex: 1, color: C.muted, fontFamily: F.number, fontSize: 20 },
+  check: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  checkOpen: { borderRadius: R.control, borderWidth: 2, borderColor: C.outline },
+  open: { borderTopWidth: 1, borderTopColor: C.rule, paddingVertical: 12, gap: 8 },
+  openTitle: { color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
+  pair: { flexDirection: 'row', gap: 8 },
+  rirWell: { width: 96, height: 64, borderRadius: R.control, backgroundColor: C.well },
+  rirValue: { position: 'absolute', left: 0, right: 0, top: 0, height: 64, padding: 0, paddingBottom: 22, color: C.ink, fontFamily: F.number, fontSize: 24, textAlign: 'center', includeFontPadding: false },
+  rirLabel: { position: 'absolute', left: 0, right: 0, bottom: 6, color: C.muted, fontFamily: F.regular, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  confirm: { flex: 1, height: 64, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ice },
+  dim: { opacity: 0.5 },
+  undo: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  undoText: { color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
+  actions: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 },
 });

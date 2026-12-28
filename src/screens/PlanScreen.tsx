@@ -2,12 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { targetText } from '../components/ExerciseCard';
 import { PlanEditor } from '../components/PlanEditor';
-import { Card } from '../components/ui';
+import { IconAction } from '../components/ui';
 import type { PlanDay, PlanExercise } from '../db/types';
+import { formatKg } from '../lib/format';
 import { MUSCLE } from '../lib/labels';
-import { C } from '../lib/theme';
+import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
 
 export default function PlanScreen() {
@@ -18,27 +18,33 @@ export default function PlanScreen() {
 
   return (
     <View style={s.screen}>
-      <ScrollView contentContainerStyle={[s.content, { paddingTop: insets.top + 16 }]}>
-        <View>
-          <Text style={s.title}>{plan.name}</Text>
-          <Text style={s.muted}>Tippe auf eine Übung, um Gewicht, Sätze oder die Übung selbst zu ändern.</Text>
-        </View>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+        <Text style={s.small}>Trainingsplan</Text>
+        <Text style={s.title}>{plan.name}</Text>
+      </View>
+      <ScrollView contentContainerStyle={s.content}>
         {plan.days.map((day) => (
-          <Card key={day.dayIndex}>
-            <Text style={s.day}>{day.name}</Text>
+          <View key={day.dayIndex} style={s.card}>
+            <View style={s.dayHead}>
+              <Text style={s.day}>{day.name}</Text>
+              <Text style={s.minutes}>ca. {day.exercises.reduce((sum, e) => sum + e.exercise.avgDurationMin, 0)} Min.</Text>
+            </View>
             {day.exercises.map((item) => (
-              <Pressable key={item.id} accessibilityRole="button" style={s.item} onPress={() => setEditing({ day, item })}>
+              <Pressable key={item.id} accessibilityRole="button" onPress={() => setEditing({ day, item })}
+                style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}>
                 <View style={s.flex}>
                   <Text style={s.name}>{item.exercise.name}</Text>
-                  <Text style={s.muted}>{targetText(item)} · {MUSCLE[item.exercise.muscleGroup]}</Text>
+                  <Text style={s.small}>{MUSCLE[item.exercise.muscleGroup]}</Text>
+                </View>
+                <View style={s.target}>
+                  {item.targetWeightKg > 0 && <Text style={s.weight}>{formatKg(item.targetWeightKg)} kg</Text>}
+                  <Text style={s.reps}>{item.targetSets} × {item.targetRepsMin}–{item.targetRepsMax}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={20} color={C.muted} />
               </Pressable>
             ))}
-            <Pressable accessibilityRole="button" style={s.add} onPress={() => setEditing({ day, item: null })}>
-              <Text style={s.addText}>+ Übung</Text>
-            </Pressable>
-          </Card>
+            <View style={s.add}><IconAction label="Übung hinzufügen" icon="add" onPress={() => setEditing({ day, item: null })} /></View>
+          </View>
         ))}
       </ScrollView>
       {editing && <PlanEditor day={editing.day} item={editing.item} onClose={() => setEditing(null)} />}
@@ -47,14 +53,20 @@ export default function PlanScreen() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg },
-  content: { padding: 16, gap: 16 },
+  screen: { flex: 1, backgroundColor: C.ground },
   flex: { flex: 1, minWidth: 0 },
-  title: { color: C.text, fontSize: 28, fontWeight: '800', marginBottom: 4 },
-  day: { color: C.text, fontSize: 18, fontWeight: '700' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 },
-  name: { color: C.text, fontSize: 16, fontWeight: '600' },
-  muted: { color: C.muted, fontSize: 14, lineHeight: 20 },
-  add: { minHeight: 44, justifyContent: 'center' },
-  addText: { color: C.accent, fontSize: 15, fontWeight: '600' },
+  header: { paddingHorizontal: 16, paddingBottom: 16 },
+  title: { color: C.ink, fontFamily: F.semi, fontSize: 24, lineHeight: 30 },
+  small: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
+  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
+  card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16 },
+  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12 },
+  day: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
+  minutes: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 20 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, borderTopWidth: 1, borderTopColor: C.rule },
+  name: { color: C.ink, fontFamily: F.semi, fontSize: 16, lineHeight: 22 },
+  target: { alignItems: 'flex-end' },
+  weight: { color: C.ink, fontFamily: F.number, fontSize: 22, lineHeight: 26 },
+  reps: { color: C.muted, fontFamily: F.number, fontSize: 16, lineHeight: 20 },
+  add: { borderTopWidth: 1, borderTopColor: C.rule, paddingVertical: 4 },
 });
