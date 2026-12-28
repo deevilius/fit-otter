@@ -1,12 +1,16 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { getDb } from '../db/client';
+import * as dayChanges from '../db/repositories/dayChanges';
 import { getExercises } from '../db/repositories/exercises';
 import * as logs from '../db/repositories/logs';
 import * as plans from '../db/repositories/plans';
 import * as suggestions from '../db/repositories/suggestions';
-import type { Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, Suggestion, Targets } from '../db/types';
+import type { DayChange, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, Suggestion, Targets } from '../db/types';
+import { applyDayChanges } from '../lib/dayRules';
 import { localDate, weekOf } from '../lib/format';
 import { planSuggestions } from '../lib/suggestions';
+import { withLogged } from '../lib/workout';
 
 export interface SetInput {
   exerciseId: string;
@@ -31,6 +35,8 @@ interface AppState {
   /** Schmerzangabe je Übung, auch bevor der erste Satz gespeichert ist. */
   pain: Record<string, Joint | null>;
 
+  /** Anpassungen, die nur heute für den gewählten Trainingstag gelten. */
+  changes: DayChange[];
   /** Offene Vorschläge für den Plan. */
   suggestions: Suggestion[];
 
@@ -47,6 +53,8 @@ interface AppState {
   knownWeights: () => Promise<Record<string, KnownWeight>>;
   adoptPlan: (plan: NewPlan) => Promise<void>;
   decideSuggestion: (id: number, accept: boolean) => Promise<void>;
+  adjustDay: (changes: DayChange[]) => Promise<void>;
+  resetDay: () => Promise<void>;
 }
 
 export const useAppStore = create<AppState>((set, get) => {
@@ -59,14 +67,17 @@ export const useAppStore = create<AppState>((set, get) => {
     const db = await getDb();
     const sets = await logs.getSets(db, today, plan.id, dayIndex);
     const previous: Record<string, LoggedSet[]> = {};
-    for (const { exercise } of plan.days.find((d) => d.dayIndex === dayIndex)?.exercises ?? []) {
-      previous[exercise.id] = await logs.getPreviousSets(db, exercise.id, today, plan.id, dayIndex);
+    const changes = await dayChanges.getDayChanges(db, today, plan.id, dayIndex);
+    const day = plan.days.find((d) => d.dayIndex === dayIndex);
+    const items = day ? applyDayChanges(day, changes, await getExercises(db)).exercises : [];
+    for (const id of new Set([...items.map((i) => i.exercise.id), ...sets.map((l) => l.exerciseId)])) {
+      previous[id] = await logs.getPreviousSets(db, id, today, plan.id, dayIndex);
     }
     const pain: Record<string, Joint | null> = {};
     for (const s of sets) pain[s.exerciseId] = s.painFlag;
     const trainedDates = await loadTrainedDates(today);
     const lastWorkout = await logs.getLastWorkout(db, plan.id, today);
-    return { plan, today, dayIndex, sets, previous, pain, trainedDates, lastWorkout };
+    return { plan, today, dayIndex, changes, sets, previous, pain, trainedDates, lastWorkout };
   }
 
   // Sätze und Vorschläge werden nacheinander geschrieben. Sonst entstünden Vorschläge doppelt, oder ein Satz geriete in
@@ -105,11 +116,15 @@ export const useAppStore = create<AppState>((set, get) => {
     void evaluate();
   }
 
-  async function reloadPlan() {
+  async function reloadDay() {
     const plan = await plans.getActivePlan(await getDb());
     if (!plan) return;
     const loaded = await loadDay(plan, get().today, get().dayIndex);
     set({ ...loaded, pain: { ...get().pain, ...loaded.pain } });
+  }
+
+  async function reloadPlan() {
+    await reloadDay();
     await evaluate();
   }
 
@@ -125,6 +140,7 @@ export const useAppStore = create<AppState>((set, get) => {
     trainedDates: [],
     lastWorkout: null,
     pain: {},
+    changes: [],
     suggestions: [],
 
     init: async () => {
@@ -221,5 +237,30 @@ export const useAppStore = create<AppState>((set, get) => {
       await enqueue(async () => suggestions.decide(await getDb(), id, accept, get().today));
       await reloadPlan();
     },
+
+    adjustDay: async (changes) => {
+      const { plan, today, dayIndex } = get();
+      if (!plan) return;
+      await enqueue(async () => dayChanges.addDayChanges(await getDb(), today, plan.id, dayIndex, changes));
+      await reloadDay();
+    },
+
+    resetDay: async () => {
+      const { plan, today, dayIndex } = get();
+      if (!plan) return;
+      await enqueue(async () => dayChanges.clearDayChanges(await getDb(), today, plan.id, dayIndex));
+      await reloadDay();
+    },
   };
 });
+
+/** Der gewählte Trainingstag, wie er heute gilt: mit Anpassungen und allen schon gemachten Sätzen. */
+export function useToday() {
+  const { plan, dayIndex, changes, sets, exercises } = useAppStore();
+  return useMemo(() => {
+    const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
+    if (!planned) return null;
+    const day = applyDayChanges(planned, changes, exercises);
+    return { ...day, exercises: withLogged(day.exercises, sets, exercises) };
+  }, [plan, dayIndex, changes, sets, exercises]);
+}

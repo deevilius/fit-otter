@@ -1,0 +1,21 @@
+import type { DayChange, Db } from '../types';
+
+/** Anpassungen für einen Trainingstag an einem Datum, in der Reihenfolge, in der sie gelten. */
+export async function getDayChanges(db: Db, date: string, planId: string, dayIndex: number): Promise<DayChange[]> {
+  return (await db.getAllAsync<{ change_json: string }>(
+    'SELECT change_json FROM day_changes WHERE date = ? AND plan_id = ? AND day_index = ? ORDER BY id', [date, planId, dayIndex]))
+    .map((r) => JSON.parse(r.change_json));
+}
+
+export async function addDayChanges(db: Db, date: string, planId: string, dayIndex: number, changes: DayChange[]): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (const change of changes) {
+      await db.runAsync('INSERT INTO day_changes (date, plan_id, day_index, change_json) VALUES (?, ?, ?, ?)',
+        [date, planId, dayIndex, JSON.stringify(change)]);
+    }
+  });
+}
+
+export async function clearDayChanges(db: Db, date: string, planId: string, dayIndex: number): Promise<void> {
+  await db.runAsync('DELETE FROM day_changes WHERE date = ? AND plan_id = ? AND day_index = ?', [date, planId, dayIndex]);
+}

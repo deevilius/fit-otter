@@ -1,4 +1,4 @@
-import type { LoggedSet, PlanExercise } from '../db/types';
+import type { Exercise, LoggedSet, PlanExercise } from '../db/types';
 
 export interface SetRef {
   exerciseId: string;
@@ -6,6 +6,19 @@ export interface SetRef {
 }
 
 export const setsOf = (sets: LoggedSet[], exerciseId: string) => sets.filter((l) => l.exerciseId === exerciseId);
+
+/** Übungen des Tages, davor solche mit Sätzen von heute, die nach einem Tausch nicht mehr dazugehören. */
+export function withLogged(day: PlanExercise[], sets: LoggedSet[], exercises: Exercise[]): PlanExercise[] {
+  const gone = [...new Set(sets.map((l) => l.exerciseId))].filter((id) => !day.some((e) => e.exercise.id === id));
+  return [...gone.flatMap((id, i) => {
+    const exercise = exercises.find((e) => e.id === id);
+    const logged = setsOf(sets, id);
+    return exercise ? [{
+      id: -1 - i, dayIndex: logged[0].dayIndex, orderIndex: -1, targetSets: logged.length, targetRepsMin: logged[0].reps, targetRepsMax: logged[0].reps,
+      targetWeightKg: 0, weightSetOn: null, replaced: true as const, exercise,
+    }] : [];
+  }), ...day];
+}
 
 /** Anzahl angezeigter Sätze: Ziel plus zusätzliche, mindestens bis zum höchsten protokollierten Satz. */
 export const setCount = (item: PlanExercise, sets: LoggedSet[], extra: number) =>
@@ -16,7 +29,7 @@ export function dayProgress(day: PlanExercise[], sets: LoggedSet[]) {
   return {
     done: day.reduce((sum, e) => sum + Math.min(e.targetSets, setsOf(sets, e.exercise.id).length), 0),
     total: day.reduce((sum, e) => sum + e.targetSets, 0),
-    minutes: day.reduce((sum, e) => sum + e.exercise.avgDurationMin, 0),
+    minutes: day.reduce((sum, e) => sum + (e.replaced ? 0 : e.exercise.avgDurationMin), 0),
   };
 }
 
@@ -38,6 +51,8 @@ export function nextOpenSet(
 ): SetRef | null {
   const current = day.filter((e) => e.exercise.id === currentExerciseId);
   for (const item of [...current, ...day]) {
+    // Es zählt die Anzahl: Nach „Nach 1 Satz beenden“ fehlt nichts mehr, auch wenn nur Satz 3 abgehakt ist.
+    if (item.replaced || setsOf(sets, item.exercise.id).length >= item.targetSets + (extra[item.exercise.id] ?? 0)) continue;
     const done = new Set(setsOf(sets, item.exercise.id).map((l) => l.setNumber));
     const count = setCount(item, sets, extra[item.exercise.id] ?? 0);
     for (let n = 1; n <= count; n++) if (!done.has(n)) return { exerciseId: item.exercise.id, setNumber: n };

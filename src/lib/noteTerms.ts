@@ -19,7 +19,7 @@ export interface Reading {
 // Wortanfang oder Wortteil, in Kleinschreibung. Ein Begriff kann Muskel und Gelenk zugleich meinen.
 const BODY: { pattern: RegExp; muscles?: MuscleGroup[]; joints?: Joint[] }[] = [
   { pattern: /(?<!\p{L})brust\p{L}*/u, muscles: ['chest'] },
-  { pattern: /(?<!\p{L})(\p{L}*[^d\P{L}])?rücken\p{L}*|bandscheibe\p{L}*|(?<!\p{L})lws(?!\p{L})|(?<!\p{L})ischias\p{L}*/u, muscles: ['back'], joints: ['lower_back'] },
+  { pattern: /(?<!\p{L})(\p{L}*[^d\P{L}])?rücken\p{L}*|bandscheibe\p{L}*|(?<!\p{L})lws(?!\p{L})|(?<!\p{L})ischias\p{L}*|hexenschuss\p{L}*/u, muscles: ['back'], joints: ['lower_back'] },
   { pattern: /(?<!\p{L})schulter\p{L}*/u, muscles: ['shoulders'], joints: ['shoulder'] },
   { pattern: /(?<!\p{L})bizeps\p{L}*/u, muscles: ['biceps'] },
   { pattern: /(?<!\p{L})trizeps\p{L}*/u, muscles: ['triceps'] },
@@ -30,9 +30,9 @@ const BODY: { pattern: RegExp; muscles?: MuscleGroup[]; joints?: Joint[] }[] = [
   { pattern: /(?<!\p{L})(bauch\p{L}*|core(?!\p{L})|sixpack|rumpf\p{L}*)/u, muscles: ['core'] },
   { pattern: /(?<!\p{L})ell(en)?bogen\p{L}*/u, joints: ['elbow'] },
   { pattern: /(?<!\p{L})handgelenk\p{L}*/u, joints: ['wrist'] },
-  { pattern: /(?<!\p{L})hüft\p{L}*/u, joints: ['hip'] },
-  { pattern: /(?<!\p{L})knien?(?!\p{L})|(?<!\p{L})(knie(schmerz|problem|verletz|beschwer|op|gelenk|scheibe)|meniskus|kreuzband)\p{L}*/u, joints: ['knee'] },
-  { pattern: /(?<!\p{L})(sprunggelenk|knöchel)\p{L}*/u, joints: ['ankle'] },
+  { pattern: /(?<!\p{L})(hüft\p{L}*|leisten?(?!\p{L}))/u, joints: ['hip'] },
+  { pattern: /(?<!\p{L})knien?(?!\p{L})|(?<!\p{L})(knie(kehle|schmerz|problem|verletz|beschwer|op|gelenk|scheibe)|meniskus|kreuzband)\p{L}*/u, joints: ['knee'] },
+  { pattern: /(?<!\p{L})(sprunggelenk|knöchel|achillessehne)\p{L}*/u, joints: ['ankle'] },
 ];
 
 const MOVES: { pattern: RegExp; name: RegExp }[] = [
@@ -91,7 +91,7 @@ export function meaningsFor(term: Term): Meaning[] {
   return ['more', 'pain', 'avoid', 'other'];
 }
 
-const PAIN = /schmerz|(?<!\p{L})weh(?!\p{L})|zwick|zieht|verletz|operi|(?<!\p{L})op(?!\p{L})|empfindlich|problem|beschwerde|entzünd|gerissen|kaputt|vorfall/u;
+export const PAIN = /schmerz|(?<!\p{L})weh(?!\p{L})|zwick|zieht|verletz|operi|(?<!\p{L})op(?!\p{L})|empfindlich|problem|beschwerde|entzünd|gerissen|kaputt|vorfall/u;
 
 /** Eindeutige Schmerzwörter im selben Satzteil. Darauf verlässt sich die App nicht nur bei der KI. */
 export function soundsPainful(note: string, term: Term): boolean {

@@ -3,26 +3,30 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DayCoach } from '../components/DayCoach';
 import { PlanInterview } from '../components/PlanInterview';
 import { Button, Check, IconAction } from '../components/ui';
 import { SEED_PLAN_ID } from '../db/seed';
 import { formatKg, longDate, pastDay, weekOf } from '../lib/format';
 import { C, F, R } from '../lib/theme';
 import { dayProgress, nextOpenSet, setsOf, suggestSet } from '../lib/workout';
-import { useAppStore } from '../store/useAppStore';
+import { useAppStore, useToday } from '../store/useAppStore';
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 export default function StartScreen() {
-  const { plan, today, dayIndex, sets, previous, trainedDates, lastWorkout, suggestions } = useAppStore();
+  const { plan, today, dayIndex, sets, previous, trainedDates, lastWorkout, suggestions, changes } = useAppStore();
   const insets = useSafeAreaInsets();
   const [interviewing, setInterviewing] = useState(false);
-  const day = plan?.days.find((d) => d.dayIndex === dayIndex);
-  if (!plan || !day) return null;
+  const [coaching, setCoaching] = useState(false);
+  const day = useToday();
+  const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
+  if (!plan || !day || !planned) return null;
 
   const { done, total, minutes } = dayProgress(day.exercises, sets);
-  const empty = day.exercises.length === 0;
-  const finished = !empty && !nextOpenSet(day.exercises, sets, {});
+  const empty = planned.exercises.length === 0;
+  const nothingLeft = !empty && day.exercises.length === 0;
+  const finished = day.exercises.length > 0 && !nextOpenSet(day.exercises, sets, {});
   const firstTime = !lastWorkout && trainedDates.length === 0;
   const lastDay = plan.days.find((d) => d.dayIndex === lastWorkout?.dayIndex);
 
@@ -75,6 +79,7 @@ export default function StartScreen() {
             {!empty && <Text style={s.support}>{done > 0 ? `${done} von ${total} Sätzen` : `ca. ${minutes} Min.`}</Text>}
           </View>
           {empty && <Text style={[s.support, s.emptyText]}>Für diesen Tag sind keine Übungen geplant. Füge im Plan welche hinzu.</Text>}
+          {nothingLeft && <Text style={[s.support, s.emptyText]}>Für heute ist keine Übung übrig. Ein anderer Trainingstag passt vielleicht besser.</Text>}
           {day.exercises.map((item) => {
             const id = item.exercise.id;
             const weightKg = (setsOf(sets, id).at(-1) ?? suggestSet(item, 1, [], previous[id] ?? [])).weightKg;
@@ -85,6 +90,12 @@ export default function StartScreen() {
               </View>
             );
           })}
+          {!empty && !finished && (
+            <View style={s.adjust}>
+              <IconAction label="Heute anpassen" icon="options-outline" onPress={() => setCoaching(true)} />
+              {changes.length > 0 && <Text style={s.small}>Für heute angepasst</Text>}
+            </View>
+          )}
         </View>
 
         {firstTime && plan.id === SEED_PLAN_ID && (
@@ -104,6 +115,7 @@ export default function StartScreen() {
         )}
       </ScrollView>
       {interviewing && <PlanInterview onClose={() => setInterviewing(false)} />}
+      {coaching && <DayCoach planned={planned} onClose={() => setCoaching(false)} />}
       <View style={s.action}>
         <Button label={action} onPress={() => router.navigate(empty ? '/plan' : '/training')} />
       </View>
@@ -135,6 +147,7 @@ const s = StyleSheet.create({
   day: { flexShrink: 1, color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
   emptyText: { paddingBottom: 8 },
   item: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: C.rule },
+  adjust: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, borderTopWidth: 1, borderTopColor: C.rule },
   name: { flexShrink: 1, color: C.ink, fontFamily: F.regular, fontSize: 16, lineHeight: 22 },
   weight: { color: C.ink, fontFamily: F.number, fontSize: 20, lineHeight: 24 },
   inset: { paddingHorizontal: 16 },

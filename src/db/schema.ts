@@ -62,6 +62,17 @@ export const MIGRATIONS: string[] = [
   `,
   // Tag, an dem das Zielgewicht zuletzt von Hand gesetzt wurde. Es gilt dann vor dem Gewicht der letzten Einheit.
   `ALTER TABLE plan_exercises ADD COLUMN weight_set_on TEXT;`,
+  // Anpassungen, die nur an einem Tag gelten. Der Plan bleibt dabei unverändert.
+  `
+  CREATE TABLE day_changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    plan_id TEXT NOT NULL,
+    day_index INTEGER NOT NULL,
+    change_json TEXT NOT NULL
+  );
+  CREATE INDEX idx_day_changes ON day_changes (date, plan_id, day_index);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

@@ -36,7 +36,7 @@ export function ExerciseCard({ item, count, logged, previous, openSet, onOpen, o
       <View>
         <Text style={s.title}>{item.exercise.name}</Text>
         <Text style={s.support}>
-          Ziel {item.targetSets} × {item.targetRepsMin}–{item.targetRepsMax}{item.targetWeightKg > 0 ? `, ${formatKg(item.targetWeightKg)} kg` : ''}
+          {item.replaced ? 'Heute nicht mehr geplant' : `Ziel ${item.targetSets} × ${item.targetRepsMin}–${item.targetRepsMax}${item.targetWeightKg > 0 ? `, ${formatKg(item.targetWeightKg)} kg` : ''}`}
         </Text>
         <Text style={s.support}>{previous.length ? `Zuletzt am ${shortDate(previous[0].date)}: ${summary(previous)}` : 'Zuletzt: –'}</Text>
       </View>
@@ -76,7 +76,7 @@ export function ExerciseCard({ item, count, logged, previous, openSet, onOpen, o
       </View>
 
       <View style={s.actions}>
-        <IconAction label="Satz hinzufügen" icon="add" onPress={onAddSet} />
+        {!item.replaced && <IconAction label="Satz hinzufügen" icon="add" onPress={onAddSet} />}
         <IconAction label={pain ? `Schmerz: ${JOINT[pain]}` : 'Schmerz melden'} icon="warning-outline" onPress={() => setPainOpen(!painOpen)} />
       </View>
       {painOpen && (
