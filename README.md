@@ -2,6 +2,8 @@
 
 Offline-Trainings-App für Android (später iOS): Expo, TypeScript, SQLite, Zustand.
 
+Die App zum Herunterladen gibt es ab dem ersten Release auf https://deevilius.github.io/fitness-app/.
+
 ## Lokal starten
 
 Voraussetzung: Node.js 22 oder neuer.

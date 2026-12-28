@@ -1,7 +1,8 @@
-// Aufgerufen von "npm version" (pre, version) und vom Release-Workflow (tag, notes).
+// Aufgerufen von "npm version" (pre, version) und vom Release-Workflow (tag, notes, page).
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { bumpApp, notesFor, releaseChangelog, unreleased } from './changelog.mjs';
+import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { bumpApp, dateFor, notesFor, releaseChangelog, unreleased } from './changelog.mjs';
 
 const read = (file) => readFileSync(file, 'utf8');
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -10,9 +11,15 @@ const fail = (message) => {
   process.exit(1);
 };
 
-const [command, argument] = process.argv.slice(2);
+const [command, argument, target] = process.argv.slice(2);
 const packageVersion = JSON.parse(read('package.json')).version;
 const app = JSON.parse(read('app.json'));
+
+function currentNotes() {
+  const notes = notesFor(read('CHANGELOG.md'), app.expo.version);
+  if (!notes) fail(`CHANGELOG.md hat keinen Abschnitt für ${app.expo.version}.`);
+  return notes;
+}
 
 if (command === 'pre') {
   if (git('branch', '--show-current') !== 'main') fail('Releases entstehen nur auf main.');
@@ -28,9 +35,17 @@ if (command === 'pre') {
     fail(`Tag ${argument}, app.json ${app.expo.version} und package.json ${packageVersion} passen nicht zusammen.`);
   }
 } else if (command === 'notes') {
-  const notes = notesFor(read('CHANGELOG.md'), app.expo.version);
-  if (!notes) fail(`CHANGELOG.md hat keinen Abschnitt für ${app.expo.version}.`);
-  console.log(notes);
+  console.log(currentNotes());
+} else if (command === 'page' && argument && target) {
+  // Erst hier geladen: Die Seite importiert TypeScript, das ältere Node-Versionen nicht lesen.
+  const { downloadPage } = await import('./downloadPage.mjs');
+  const { version } = app.expo;
+  const date = dateFor(read('CHANGELOG.md'), version);
+  const page = downloadPage({ version, date, notes: currentNotes(), size: statSync(argument).size });
+  mkdirSync(target, { recursive: true });
+  writeFileSync(join(target, 'index.html'), page);
+  copyFileSync(argument, join(target, 'fitness.apk'));
+  copyFileSync('assets/icon.png', join(target, 'icon.png'));
 } else {
-  fail('Aufruf: node scripts/release.mjs pre | version | tag <tag> | notes');
+  fail('Aufruf: node scripts/release.mjs pre | version | tag <tag> | notes | page <apk> <zielordner>');
 }
