@@ -1,6 +1,6 @@
 import type { Exercise, KnownWeight, MuscleGroup, NewPlan } from '../db/types';
 import { EQUIPMENT, EXPERIENCE, GOAL, MUSCLE } from '../lib/labels';
-import { clauseOf, findTerms, meaningsFor, soundsPainful, type Meaning, type Reading } from '../lib/noteTerms';
+import { clauseOf, clearWishes, findTerms, meaningsFor, soundsPainful, type Meaning, type Reading } from '../lib/noteTerms';
 import { buildPlan, candidates, planFrame, settleDay, type Interview, type Wishes } from '../lib/planRules';
 import type { Complete } from './types';
 
@@ -41,13 +41,15 @@ Text: Mein Bruder hat früher viel Latzug gemacht
 Begriff: Latzug
 {"bedeutung":"${MEANING.other}"}`;
 
-/** Findet Begriffe im Freitext und lässt die KI entscheiden, was damit gemeint ist. Die Person kann das danach korrigieren. */
+/** Findet Begriffe im Freitext und lässt die KI entscheiden, was damit gemeint ist. Ohne KI gelten nur eindeutige Wünsche. Die Person kann das danach korrigieren. */
 export async function readNote(complete: Complete | null, note: string, exercises: Exercise[]): Promise<Reading[]> {
   const readings: Reading[] = [];
   // Einzeln gefragt ordnet das kleine Modell deutlich zuverlässiger zu als alle Begriffe auf einmal.
-  for (const term of findTerms(note, exercises)) {
+  const terms = findTerms(note, exercises);
+  const clear = complete ? [] : clearWishes(note, terms);
+  for (const [i, term] of terms.entries()) {
     const options = meaningsFor(term);
-    let meaning: Meaning | undefined = soundsPainful(note, term) ? 'pain' : undefined;
+    let meaning: Meaning | undefined = soundsPainful(note, term) ? 'pain' : clear[i];
     if (!meaning && complete) {
       const { bedeutung } = parse(await complete([
         { role: 'system', content: MEANING_PROMPT },

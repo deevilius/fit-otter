@@ -20,7 +20,7 @@ Regeln für Claude stehen in `CLAUDE.md` und `.claude/`. `AGENTS.md` stammt von 
 
 Das Interview unter „Plan“ benutzt Qwen3 1.7B, das die App beim ersten Mal von Hugging Face lädt (1,1 GB). Im Browser läuft es über `@wllama/wllama`, auf dem Handy über `llama.rn`. `llama.rn` ist ein nativer Baustein: In Expo Go fehlt er, dort entsteht der Plan ohne KI. Mit KI startet die App auf dem Handy über `npm run android`.
 
-Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Sätze und Gewichte fest. Die KI deutet den Freitext und wählt die Übungen aus den erlaubten aus (`src/ai/planCoach.ts`).
+Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Sätze und Gewichte fest. Die KI deutet den Freitext und wählt die Übungen aus den erlaubten aus (`src/ai/planCoach.ts`). Ohne KI wählt `clearWishes` in `src/lib/noteTerms.ts` eindeutige Wünsche wie „kein Seitheben“ vor, alles andere steht auf „Egal“, bis die Person es ändert.
 
 ## Training
 
