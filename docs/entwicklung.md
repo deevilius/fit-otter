@@ -22,6 +22,17 @@ Das Interview unter „Plan“ benutzt Qwen3 1.7B, das die App beim ersten Mal v
 
 Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Sätze und Gewichte fest. Die KI deutet den Freitext und wählt die Übungen aus den erlaubten aus (`src/ai/planCoach.ts`).
 
+## Vorschläge
+
+`src/lib/suggestions.ts` bewertet nach jedem Satz und bei jedem Start die Einheiten des aktiven Plans. Je Übung und Trainingstag gibt es höchstens einen Vorschlag, der erste zutreffende gilt. Außer bei Schmerz zählen nur Einheiten mit allen geplanten Sätzen:
+
+1. Schmerz gemeldet: Ersatzübung für dieselbe Muskelgruppe, die das Gelenk nicht belastet, sonst 10 % weniger Gewicht.
+2. Alle geplanten Sätze am oberen Ende des Zielbereichs oder jeder Satz mit RIR 4 und mehr: mehr Gewicht, ohne Gewicht mehr Sätze oder Wiederholungen.
+3. Zweimal hintereinander meist unter dem Zielbereich: 10 % weniger Gewicht.
+4. Drei Einheiten mit gleichem Gewicht ohne Fortschritt: 10 % weniger, beim nächsten Plateau eine andere Übung.
+
+Offene Vorschläge werden jedes Mal neu berechnet. Eine Entscheidung gilt für die Einheit, auf der der Vorschlag beruht, und ändert nur diesen Trainingstag. Ein Ersatz belastet nie ein Gelenk, das der Plan bisher ausspart.
+
 ## Release
 
 1. Einträge sammeln sich in `CHANGELOG.md` unter „Unveröffentlicht“.

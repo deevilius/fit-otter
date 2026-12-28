@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlanEditor } from '../components/PlanEditor';
 import { PlanInterview } from '../components/PlanInterview';
+import { SuggestionCard } from '../components/SuggestionCard';
 import { IconAction } from '../components/ui';
 import type { PlanDay, PlanExercise } from '../db/types';
 import { formatKg } from '../lib/format';
@@ -13,6 +14,7 @@ import { useAppStore } from '../store/useAppStore';
 
 export default function PlanScreen() {
   const plan = useAppStore((st) => st.plan);
+  const suggestions = useAppStore((st) => st.suggestions);
   const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState<{ day: PlanDay; item: PlanExercise | null } | null>(null);
   const [interviewing, setInterviewing] = useState(false);
@@ -26,6 +28,8 @@ export default function PlanScreen() {
         <IconAction label="Neuen Plan erstellen" icon="sparkles-outline" onPress={() => setInterviewing(true)} />
       </View>
       <ScrollView contentContainerStyle={s.content}>
+        {suggestions.length > 0 && <Text style={s.day}>{suggestions.length === 1 ? 'Vorschlag' : 'Vorschläge'} für deinen Plan</Text>}
+        {suggestions.map((x) => <SuggestionCard key={x.id} suggestion={x} />)}
         {plan.days.map((day) => (
           <View key={day.dayIndex} style={s.card}>
             <View style={s.dayHead}>

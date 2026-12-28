@@ -12,13 +12,13 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
-export function Button({ label, onPress, kind = 'primary', disabled = false }: {
-  label: string; onPress: () => void; kind?: 'primary' | 'text'; disabled?: boolean;
+export function Button({ label, onPress, kind = 'primary', disabled = false, compact = false, accessibilityLabel }: {
+  label: string; onPress: () => void; kind?: 'primary' | 'text'; disabled?: boolean; compact?: boolean; accessibilityLabel?: string;
 }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [kind === 'primary' ? s.primary : s.text, disabled && s.disabled, pressed && s.pressed]}>
-      <Text style={kind === 'primary' ? s.primaryText : s.action}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [kind === 'primary' ? s.primary : s.text, compact && s.compact, disabled && s.disabled, pressed && s.pressed]}>
+      <Text style={[kind === 'primary' ? s.primaryText : s.action, compact && s.compactText]}>{label}</Text>
     </Pressable>
   );
 }
@@ -72,6 +72,8 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: C.well },
   primary: { minHeight: 64, paddingHorizontal: 16, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ice },
   primaryText: { color: C.ground, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
+  compact: { flex: 1, minHeight: 48 },
+  compactText: { fontSize: 16, lineHeight: 22 },
   text: { minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   iconAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
   well: { flex: 1, minWidth: 0, alignItems: 'center', backgroundColor: C.well, borderRadius: R.control, padding: 6 },

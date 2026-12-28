@@ -1,4 +1,3 @@
-import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getExercises } from '../src/db/repositories/exercises';
 import { deleteSet, getLastWeights, getLastWorkout, getPreviousSets, getSets, getSuggestedDay, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
@@ -8,20 +7,7 @@ import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
 import type { Db, NewSet, Plan } from '../src/db/types';
 import { dayProgress, nextOpenSet, setCount, suggestSet } from '../src/lib/workout';
 import { formatKg, localDate, parseNumber, pastDay, weekOf } from '../src/lib/format';
-
-function memoryDb(): Db {
-  const raw = new DatabaseSync(':memory:');
-  return {
-    execAsync: async (sql) => raw.exec(sql),
-    runAsync: async (sql, p) => raw.prepare(sql).run(...p),
-    getAllAsync: async <T>(sql: string, p: (string | number | null)[]) => raw.prepare(sql).all(...p) as T[],
-    getFirstAsync: async <T>(sql: string, p: (string | number | null)[]) => (raw.prepare(sql).get(...p) as T) ?? null,
-    withTransactionAsync: async (task) => {
-      raw.exec('BEGIN');
-      try { await task(); raw.exec('COMMIT'); } catch (e) { raw.exec('ROLLBACK'); throw e; }
-    },
-  };
-}
+import { memoryDb } from './memoryDb';
 
 const set = (over: Partial<NewSet> = {}): NewSet => ({
   date: '2026-12-28', planId: SEED_PLAN_ID, dayIndex: 0, exerciseId: 'bench_press', setNumber: 1,
@@ -186,8 +172,12 @@ describe('Protokoll', () => {
     await saveSet(db, set({ date: '2026-12-24', weightKg: 37.5 }));
     await saveSet(db, set({ date: '2026-12-24', setNumber: 2, weightKg: 37.5 }));
     await saveSet(db, set());
-    expect((await getPreviousSets(db, 'bench_press', '2026-12-28')).map((s) => [s.date, s.setNumber])).toEqual([['2026-12-24', 1], ['2026-12-24', 2]]);
-    expect(await getPreviousSets(db, 'squat', '2026-12-28')).toEqual([]);
+    expect((await getPreviousSets(db, 'bench_press', '2026-12-28', plan.id, 0)).map((s) => [s.date, s.setNumber])).toEqual([['2026-12-24', 1], ['2026-12-24', 2]]);
+    expect(await getPreviousSets(db, 'squat', '2026-12-28', plan.id, 0)).toEqual([]);
+    // Ein anderer Trainingstag zählt nur, solange es für diesen noch keine Einheit gibt.
+    await saveSet(db, set({ date: '2026-12-26', dayIndex: 1, weightKg: 50 }));
+    expect((await getPreviousSets(db, 'bench_press', '2026-12-28', plan.id, 0))[0].weightKg).toBe(37.5);
+    expect((await getPreviousSets(db, 'bench_press', '2026-12-28', plan.id, 2))[0].weightKg).toBe(50);
   });
 
   it('schlägt den nächsten Trainingstag vor', async () => {

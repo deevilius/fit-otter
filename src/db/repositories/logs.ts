@@ -38,12 +38,21 @@ export async function setPainFlag(
     [pain, date, planId, dayIndex, exerciseId]);
 }
 
-/** Alle Sätze der letzten Einheit vor `date`, in der die Übung vorkam. */
-export async function getPreviousSets(db: Db, exerciseId: string, date: string): Promise<LoggedSet[]> {
+/**
+ * Alle Sätze der letzten Einheit vor `date`, in der die Übung vorkam. Derselbe Trainingstag geht vor, weil dieselbe
+ * Übung an zwei Tagen verschiedene Ziele haben kann.
+ */
+export async function getPreviousSets(db: Db, exerciseId: string, date: string, planId: string, dayIndex: number): Promise<LoggedSet[]> {
   return (await db.getAllAsync<LogRow>(
     `SELECT * FROM workout_logs WHERE exercise_id = ?1
-       AND (date, day_index) = (SELECT date, day_index FROM workout_logs WHERE exercise_id = ?1 AND date < ?2 ORDER BY date DESC, id DESC LIMIT 1)
-     ORDER BY set_number`, [exerciseId, date])).map(toSet);
+       AND (date, plan_id, day_index) = (SELECT date, plan_id, day_index FROM workout_logs WHERE exercise_id = ?1 AND date < ?2
+         ORDER BY (plan_id = ?3 AND day_index = ?4) DESC, date DESC, id DESC LIMIT 1)
+     ORDER BY set_number`, [exerciseId, date, planId, dayIndex])).map(toSet);
+}
+
+/** Alle Sätze eines Plans, nach Datum und Satznummer. */
+export async function getPlanLogs(db: Db, planId: string): Promise<LoggedSet[]> {
+  return (await db.getAllAsync<LogRow>('SELECT * FROM workout_logs WHERE plan_id = ? ORDER BY date, set_number', [planId])).map(toSet);
 }
 
 /** Gewicht und Tag des letzten Satzes je Übung, über alle Pläne. */

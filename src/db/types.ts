@@ -75,6 +75,28 @@ export interface LoggedSet extends NewSet {
   id: number;
 }
 
+/** Eine Planänderung. Die Typen entsprechen `action_type` in `plan_suggestions`. */
+export type SuggestionChange =
+  | { type: 'adjust_weight'; fromKg: number; toKg: number }
+  | { type: 'adjust_volume'; targetSets: number; targetRepsMin: number; targetRepsMax: number }
+  | { type: 'swap_exercise'; toExerciseId: string; targets: Targets };
+
+export interface NewSuggestion {
+  planId: string;
+  dayIndex: number;
+  exerciseId: string;
+  rule: 'pain' | 'progress' | 'too_heavy' | 'plateau';
+  /** Datum der Einheit, auf der der Vorschlag beruht. */
+  basis: string;
+  change: SuggestionChange;
+  reason: string;
+}
+
+export interface Suggestion extends NewSuggestion {
+  id: number;
+  status: 'pending' | 'accepted' | 'rejected';
+}
+
 /** Der Teil von expo-sqlite, den die Repositories brauchen. Tests nutzen node:sqlite dahinter. */
 export interface Db {
   execAsync(sql: string): Promise<void>;
