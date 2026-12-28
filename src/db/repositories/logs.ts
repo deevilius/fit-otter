@@ -1,4 +1,4 @@
-import type { Db, Joint, LoggedSet, NewSet, Plan } from '../types';
+import type { Db, Joint, LastWorkout, LoggedSet, NewSet, Plan } from '../types';
 
 interface LogRow {
   id: number; date: string; plan_id: string; day_index: number; exercise_id: string; set_number: number;
@@ -44,6 +44,20 @@ export async function getPreviousSets(db: Db, exerciseId: string, date: string):
     `SELECT * FROM workout_logs WHERE exercise_id = ?1
        AND (date, day_index) = (SELECT date, day_index FROM workout_logs WHERE exercise_id = ?1 AND date < ?2 ORDER BY date DESC, id DESC LIMIT 1)
      ORDER BY set_number`, [exerciseId, date])).map(toSet);
+}
+
+/** Tage mit mindestens einem Satz, `from` und `to` eingeschlossen. */
+export async function getTrainedDates(db: Db, from: string, to: string): Promise<string[]> {
+  return (await db.getAllAsync<{ date: string }>(
+    'SELECT DISTINCT date FROM workout_logs WHERE date BETWEEN ? AND ? ORDER BY date', [from, to])).map((r) => r.date);
+}
+
+/** Letzte Einheit des Plans vor `date`. */
+export async function getLastWorkout(db: Db, planId: string, date: string): Promise<LastWorkout | null> {
+  const last = await db.getFirstAsync<{ date: string; day_index: number; set_count: number }>(
+    `SELECT date, day_index, COUNT(*) AS set_count FROM workout_logs WHERE plan_id = ? AND date < ?
+     GROUP BY date, day_index ORDER BY date DESC, MAX(id) DESC LIMIT 1`, [planId, date]);
+  return last && { date: last.date, dayIndex: last.day_index, setCount: last.set_count };
 }
 
 /** Heute begonnener Tag, sonst der Tag nach dem zuletzt trainierten. */

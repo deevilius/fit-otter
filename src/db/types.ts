@@ -29,6 +29,12 @@ export interface PlanExercise extends Targets {
   exercise: Exercise;
 }
 
+export interface LastWorkout {
+  date: string;
+  dayIndex: number;
+  setCount: number;
+}
+
 export interface PlanDay {
   dayIndex: number;
   name: string;
