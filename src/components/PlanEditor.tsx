@@ -125,7 +125,7 @@ const s = StyleSheet.create({
   title: { color: C.ink, fontFamily: F.semi, fontSize: 24, lineHeight: 30 },
   small: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
   name: { color: C.ink, fontFamily: F.semi, fontSize: 16, lineHeight: 22 },
-  close: { width: 48, height: 48, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.well },
+  close: { width: 48, height: 48, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
   content: { paddingHorizontal: 16, gap: 16 },
   section: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
   list: { backgroundColor: C.surface, borderRadius: R.surface, overflow: 'hidden' },

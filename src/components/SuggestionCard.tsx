@@ -41,8 +41,8 @@ const s = StyleSheet.create({
   card: { backgroundColor: C.surface, borderRadius: R.surface, padding: 16, gap: 12 },
   name: { color: C.ink, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
   small: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
-  change: { color: C.ice, fontFamily: F.number, fontSize: 26, lineHeight: 32 },
-  swap: { color: C.ice, fontFamily: F.semi, fontSize: 18, lineHeight: 26 },
+  change: { color: C.highlight, fontFamily: F.semi, fontSize: 26, lineHeight: 32 },
+  swap: { color: C.highlight, fontFamily: F.semi, fontSize: 18, lineHeight: 26 },
   reason: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 21 },
   actions: { flexDirection: 'row', gap: 8 },
 });

@@ -108,7 +108,8 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
         footer={<Button kind="text" label="Ohne KI weiter" onPress={() => read(false)} />}>
         <View style={s.working} accessibilityLiveRegion="polite">
           <KeepAwake />
-          <ActivityIndicator color={C.ice} size="large" />
+          {/* Kein Klotz: Hier geht es oft um Schmerzen. */}
+          <ActivityIndicator color={C.accent} size="large" />
         </View>
       </Sheet>
     );
@@ -209,7 +210,7 @@ const s = StyleSheet.create({
   working: { alignItems: 'center', paddingVertical: 48 },
   card: { gap: 12, padding: 16, borderRadius: R.surface, backgroundColor: C.surface },
   name: { color: C.ink, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
-  change: { color: C.ice, fontFamily: F.semi, fontSize: 16, lineHeight: 24 },
+  change: { color: C.highlight, fontFamily: F.semi, fontSize: 16, lineHeight: 24 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   actions: { flexDirection: 'row', gap: 8 },
 });

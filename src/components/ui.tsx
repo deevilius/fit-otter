@@ -1,13 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, type ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatKg, parseNumber } from '../lib/format';
 import { C, F, R } from '../lib/theme';
+
+/** Bildschirmhöhe ohne Status- und Navigationsleiste. */
+export function useUsableHeight() {
+  const { top, bottom } = useSafeAreaInsets();
+  return useWindowDimensions().height - top - bottom;
+}
 
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[s.chip, selected && s.chipOn]}>
-      <Text style={[s.action, selected && { color: C.ice }]}>{label}</Text>
+      <Text style={[s.action, selected && { color: C.onAccent }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -46,13 +53,14 @@ export function useGuardedPress(onPress: () => void | Promise<void>) {
 }
 
 /** Große Taste fürs Training, gegen Doppeltipps gesperrt. */
-export function BigButton({ label, onPress, kind = 'primary', disabled = false }: {
-  label: string; onPress: () => void | Promise<void>; kind?: 'primary' | 'plain' | 'text'; disabled?: boolean;
+export function BigButton({ label, onPress, kind = 'primary', disabled = false, picture }: {
+  label: string; onPress: () => void | Promise<void>; kind?: 'primary' | 'plain' | 'text'; disabled?: boolean; picture?: ReactNode;
 }) {
   const press = useGuardedPress(onPress);
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={press}
-      style={({ pressed }) => [kind === 'text' ? s.text : s.big, kind === 'plain' && s.bigPlain, disabled && s.disabled, pressed && s.pressed]}>
+      style={({ pressed }) => [kind === 'text' ? s.text : s.big, kind === 'plain' && s.bigPlain, picture != null && s.bigPictured, disabled && s.disabled, pressed && s.pressed]}>
+      {picture}
       <Text style={kind === 'text' ? s.action : [s.bigText, kind === 'plain' && { color: C.ink }]}>{label}</Text>
     </Pressable>
   );
@@ -63,8 +71,8 @@ export function BigRow({ label, onPress, selected = false, done = false }: { lab
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={done ? `${label}, erledigt` : label} accessibilityState={{ selected }} onPress={onPress}
       style={({ pressed }) => [s.bigRow, selected && s.bigRowOn, pressed && s.pressed]}>
-      <Text style={[s.bigRowText, selected && { color: C.ice }]}>{label}</Text>
-      {done && <Check size={24} color={C.ice} />}
+      <Text style={s.bigRowText}>{label}</Text>
+      {done && <Check size={24} color={C.accent} />}
     </Pressable>
   );
 }
@@ -89,8 +97,8 @@ export const Check = ({ size, color }: { size: number; color: string }) => (
 const stepped = (value: string, delta: number, min: number) => formatKg(Math.max(min, (parseNumber(value) ?? min) + delta));
 
 /** Zahl zwischen zwei sehr großen Tasten. Tippen auf die Zahl öffnet die Zifferntastatur. */
-export function BigStepper({ name, unit, value, onChange, step, min = 0, valid, compact = false }: {
-  name: string; unit: string; value: string; onChange: (text: string) => void; step: number; min?: number; valid: boolean; compact?: boolean;
+export function BigStepper({ name, unit, value, onChange, step, min = 0, valid, compact = false, tight = false }: {
+  name: string; unit: string; value: string; onChange: (text: string) => void; step: number; min?: number; valid: boolean; compact?: boolean; tight?: boolean;
 }) {
   const key = (icon: 'remove' | 'add', label: string, delta: number) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${name} ${label}`} onPress={() => onChange(stepped(value, delta, min))}
@@ -102,7 +110,7 @@ export function BigStepper({ name, unit, value, onChange, step, min = 0, valid, 
     <View style={s.stepper}>
       {key('remove', 'verringern', -step)}
       <View style={s.stepperValue}>
-        <TextInput style={[s.stepperNumber, !valid && { color: C.problem }]} value={value} onChangeText={onChange} inputMode="decimal"
+        <TextInput style={[s.stepperNumber, tight && s.stepperTight, !valid && { color: C.problem }]} value={value} onChangeText={onChange} inputMode="decimal"
           selectTextOnFocus maxLength={6} maxFontSizeMultiplier={1.1} accessibilityLabel={name} />
         <Text style={s.stepperUnit} maxFontSizeMultiplier={1.1}>{unit}</Text>
       </View>
@@ -139,28 +147,30 @@ const s = StyleSheet.create({
   action: { color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.4 },
-  chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14, borderRadius: R.control, borderWidth: 1, borderColor: C.rule },
-  chipOn: { backgroundColor: C.well },
-  primary: { minHeight: 64, paddingHorizontal: 16, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ice },
-  primaryText: { color: C.ground, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
+  chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14, borderRadius: R.control, borderWidth: 2, borderColor: C.outline, backgroundColor: C.surface },
+  chipOn: { borderColor: C.accent, backgroundColor: C.accent },
+  primary: { minHeight: 64, paddingHorizontal: 16, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.accent },
+  primaryText: { color: C.onAccent, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
   compact: { flex: 1, minHeight: 48 },
   compactText: { fontSize: 16, lineHeight: 22 },
   text: { minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  big: { minHeight: 96, paddingHorizontal: 16, borderRadius: R.surface, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ice },
-  bigPlain: { backgroundColor: C.well },
-  bigText: { color: C.ground, fontFamily: F.semi, fontSize: 26, lineHeight: 32, textAlign: 'center' },
-  bigRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderRadius: R.control, borderWidth: 2, borderColor: C.surface, backgroundColor: C.surface },
-  bigRowOn: { borderColor: C.ice },
+  big: { minHeight: 96, flexDirection: 'row', gap: 16, paddingHorizontal: 24, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.accent },
+  bigPlain: { backgroundColor: C.surface },
+  bigPictured: { justifyContent: 'flex-start', gap: 20 },
+  bigText: { flexShrink: 1, color: C.onAccent, fontFamily: F.semi, fontSize: 26, lineHeight: 32, textAlign: 'center' },
+  bigRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderRadius: R.control, borderWidth: 3, borderColor: C.surface, backgroundColor: C.surface },
+  bigRowOn: { borderColor: C.accent },
   bigRowText: { flex: 1, minWidth: 0, color: C.ink, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  bigKey: { width: 88, height: 88, borderRadius: R.surface, alignItems: 'center', justifyContent: 'center', backgroundColor: C.well },
+  bigKey: { width: 88, height: 88, borderRadius: R.surface, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
   stepperValue: { flex: 1, minWidth: 0, alignItems: 'center' },
-  stepperNumber: { width: '100%', height: 60, padding: 0, color: C.ink, fontFamily: F.number, fontSize: 52, textAlign: 'center', fontVariant: ['tabular-nums'], includeFontPadding: false },
+  stepperNumber: { width: '100%', height: 60, padding: 0, color: C.ink, fontFamily: F.semi, fontSize: 52, textAlign: 'center', fontVariant: ['tabular-nums'], includeFontPadding: false },
+  stepperTight: { height: 48, fontSize: 44 },
   stepperUnit: { color: C.muted, fontFamily: F.regular, fontSize: 16, lineHeight: 22 },
   iconAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
   well: { flex: 1, minWidth: 0, alignItems: 'center', backgroundColor: C.well, borderRadius: R.control, padding: 6 },
   wellLabel: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 18 },
-  wellValue: { width: '100%', height: 64, padding: 0, color: C.ink, fontFamily: F.number, fontSize: 56, textAlign: 'center', fontVariant: ['tabular-nums'], includeFontPadding: false },
+  wellValue: { width: '100%', height: 64, padding: 0, color: C.ink, fontFamily: F.semi, fontSize: 56, textAlign: 'center', fontVariant: ['tabular-nums'], includeFontPadding: false },
   keys: { flexDirection: 'row', gap: 6, alignSelf: 'stretch' },
   key: { flex: 1, height: 56, borderRadius: R.key, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
 });
