@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getExercises } from '../src/db/repositories/exercises';
-import { deleteSet, getLastWorkout, getPreviousSets, getSets, getSuggestedDay, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
-import { addPlanExercise, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
+import { deleteSet, getLastWeights, getLastWorkout, getPreviousSets, getSets, getSuggestedDay, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
+import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
 import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
 import type { Db, NewSet, Plan } from '../src/db/types';
@@ -136,6 +136,29 @@ describe('Plan', () => {
     for (const e of plan.days[1].exercises) await removePlanExercise(db, e.id);
     await addPlanExercise(db, plan.id, 1, 'squat', { targetSets: 3, targetRepsMin: 5, targetRepsMax: 8, targetWeightKg: 50 }, '2026-12-28');
     expect((await getActivePlan(db))!.days[1].exercises.map((e) => e.exercise.id)).toEqual(['squat']);
+  });
+});
+
+describe('Neuer Plan', () => {
+  const next = { name: 'Neu', days: [{ name: 'Tag 1', exercises: [{ exerciseId: 'squat', targetSets: 4, targetRepsMin: 4, targetRepsMax: 6, targetWeightKg: 50, weightSetOn: '2026-12-27' }] }] };
+
+  it('wird aktiv, übersteht den Neustart und lässt Logs und alten Plan stehen', async () => {
+    await saveSet(db, set({ weightKg: 40 }));
+    await saveSet(db, set({ setNumber: 2, weightKg: 42.5 }));
+    await createPlan(db, 'plan_1', next);
+    await migrate(db);
+    await seed(db);
+    const active = (await getActivePlan(db))!;
+    expect(active).toMatchObject({ id: 'plan_1', name: 'Neu', targetDaysPerWeek: 1 });
+    expect(active.days[0].exercises[0]).toMatchObject({ targetSets: 4, targetWeightKg: 50, weightSetOn: '2026-12-27', exercise: { id: 'squat' } });
+    expect(await getSets(db, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(2);
+    expect(await getLastWeights(db)).toEqual({ bench_press: { kg: 42.5, date: '2026-12-28' } });
+  });
+
+  it('wird ganz oder gar nicht gespeichert', async () => {
+    const broken = { ...next, days: [...next.days, { name: 'Tag 2', exercises: [{ ...next.days[0].exercises[0], exerciseId: 'gibt_es_nicht' }] }] };
+    await expect(createPlan(db, 'plan_1', broken)).rejects.toThrow();
+    expect((await getActivePlan(db))!.id).toBe(SEED_PLAN_ID);
   });
 });
 

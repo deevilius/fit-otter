@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Check } from '../components/ui';
+import { PlanInterview } from '../components/PlanInterview';
+import { Button, Check, IconAction } from '../components/ui';
+import { SEED_PLAN_ID } from '../db/seed';
 import { formatKg, longDate, pastDay, weekOf } from '../lib/format';
 import { C, F, R } from '../lib/theme';
 import { dayProgress, nextOpenSet, setsOf, suggestSet } from '../lib/workout';
@@ -12,6 +15,7 @@ const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 export default function StartScreen() {
   const { plan, today, dayIndex, sets, previous, trainedDates, lastWorkout } = useAppStore();
   const insets = useSafeAreaInsets();
+  const [interviewing, setInterviewing] = useState(false);
   const day = plan?.days.find((d) => d.dayIndex === dayIndex);
   if (!plan || !day) return null;
 
@@ -74,7 +78,12 @@ export default function StartScreen() {
           })}
         </View>
 
-        {firstTime && <Text style={[s.support, s.inset]}>Das ist ein Beispielplan. Übungen und Gewichte kannst du unter Plan an dich anpassen.</Text>}
+        {firstTime && plan.id === SEED_PLAN_ID && (
+          <View style={s.inset}>
+            <Text style={s.support}>Das ist ein Beispielplan. Beantworte ein paar Fragen, und du bekommst einen eigenen.</Text>
+            <IconAction label="Eigenen Plan erstellen" icon="sparkles-outline" onPress={() => setInterviewing(true)} />
+          </View>
+        )}
         {lastWorkout && lastDay && (
           <View style={[s.between, s.inset]}>
             <View style={s.flex}>
@@ -85,6 +94,7 @@ export default function StartScreen() {
           </View>
         )}
       </ScrollView>
+      {interviewing && <PlanInterview onClose={() => setInterviewing(false)} />}
       <View style={s.action}>
         <Button label={action} onPress={() => router.navigate(empty ? '/plan' : '/training')} />
       </View>

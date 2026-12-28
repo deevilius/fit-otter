@@ -39,6 +39,15 @@ export const EXERCISES: Exercise[] = [
   ex('overhead_triceps', 'Trizepsstrecken über Kopf', 'triceps', [], 'dumbbell', ['elbow', 'shoulder'], ['triceps_pushdown'], 7),
   ex('crunch_machine', 'Bauchmaschine', 'core', [], 'machine', [], ['cable_crunch', 'leg_raise'], 6),
   ex('cable_crunch', 'Crunches am Kabelzug', 'core', [], 'cable', [], ['crunch_machine', 'leg_raise'], 6),
+  ex('bw_squat', 'Kniebeuge ohne Gerät', 'quads', ['glutes'], 'bodyweight', ['knee', 'hip'], ['lunge', 'goblet_squat', 'leg_press'], 6),
+  ex('lunge', 'Ausfallschritte', 'quads', ['glutes', 'hamstrings'], 'dumbbell', ['knee', 'hip'], ['goblet_squat', 'bw_squat', 'leg_press'], 9),
+  ex('db_rdl', 'Rumänisches Kreuzheben (Kurzhantel)', 'hamstrings', ['glutes', 'back'], 'dumbbell', ['lower_back', 'hip'], ['romanian_deadlift', 'leg_curl', 'leg_curl_slide'], 9),
+  ex('leg_curl_slide', 'Beinbeuger mit Handtuch am Boden', 'hamstrings', ['glutes', 'core'], 'bodyweight', ['knee'], ['leg_curl', 'glute_bridge'], 6),
+  ex('glute_bridge', 'Beckenheben', 'glutes', ['hamstrings'], 'bodyweight', [], ['hip_thrust', 'leg_curl_slide'], 6),
+  ex('pike_push_up', 'Pike-Liegestütze', 'shoulders', ['triceps'], 'bodyweight', ['shoulder', 'wrist'], ['db_shoulder_press', 'shoulder_press_machine'], 6),
+  ex('superman', 'Rückenstrecker am Boden', 'back', ['glutes'], 'bodyweight', ['lower_back'], ['row_machine', 'lat_pulldown'], 5),
+  ex('narrow_push_up', 'Enge Liegestütze', 'triceps', ['chest'], 'bodyweight', ['elbow', 'wrist', 'shoulder'], ['triceps_pushdown', 'overhead_triceps'], 6),
+  ex('crunch', 'Crunches', 'core', [], 'bodyweight', [], ['crunch_machine', 'leg_raise'], 5),
   ex('leg_raise', 'Beinheben', 'core', [], 'bodyweight', ['hip'], ['crunch_machine', 'cable_crunch'], 6),
 ];
 

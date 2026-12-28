@@ -3,7 +3,7 @@ import { getDb } from '../db/client';
 import { getExercises } from '../db/repositories/exercises';
 import * as logs from '../db/repositories/logs';
 import * as plans from '../db/repositories/plans';
-import type { Exercise, Joint, LastWorkout, LoggedSet, Plan, Targets } from '../db/types';
+import type { Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, Targets } from '../db/types';
 import { localDate, weekOf } from '../lib/format';
 
 export interface SetInput {
@@ -38,6 +38,9 @@ interface AppState {
   savePlanExercise: (id: number, exerciseId: string, targets: Targets) => Promise<void>;
   addPlanExercise: (dayIndex: number, exerciseId: string, targets: Targets) => Promise<void>;
   removePlanExercise: (id: number) => Promise<void>;
+  /** Bekannte Gewichte für einen neuen Plan: im jetzigen Plan später gesetzt, sonst zuletzt trainiert. */
+  knownWeights: () => Promise<Record<string, KnownWeight>>;
+  adoptPlan: (plan: NewPlan) => Promise<void>;
 }
 
 export const useAppStore = create<AppState>((set, get) => {
@@ -152,6 +155,24 @@ export const useAppStore = create<AppState>((set, get) => {
     removePlanExercise: async (id) => {
       await plans.removePlanExercise(await getDb(), id);
       await reloadPlan();
+    },
+
+    knownWeights: async () => {
+      const known: Record<string, KnownWeight> = {};
+      const last = await logs.getLastWeights(await getDb());
+      for (const [id, { kg }] of Object.entries(last)) known[id] = { kg, setOn: null };
+      for (const e of (get().plan?.days ?? []).flatMap((d) => d.exercises)) {
+        const { weightSetOn, targetWeightKg: kg, exercise: { id } } = e;
+        if (weightSetOn && kg > 0 && weightSetOn >= (last[id]?.date ?? '')) known[id] = { kg, setOn: weightSetOn };
+      }
+      return known;
+    },
+
+    adoptPlan: async (newPlan) => {
+      const db = await getDb();
+      await plans.createPlan(db, `plan_${Date.now()}`, newPlan);
+      const plan = await plans.getActivePlan(db);
+      if (plan) set(await loadDay(plan, get().today, plan.days[0].dayIndex));
     },
   };
 });
