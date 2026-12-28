@@ -49,7 +49,8 @@ export default function Layout() {
         tabBarLabelStyle: { fontFamily: F.semi, fontSize: 13, lineHeight: 18 },
         tabBarHideOnKeyboard: true,
       }}>
-        <Tabs.Screen name="index" options={{ title: 'Heute', tabBarIcon: ({ color, size }) => <Ionicons name="barbell-outline" color={color as string} size={size} /> }} />
+        <Tabs.Screen name="index" options={{ title: 'Start', tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" color={color as string} size={size} /> }} />
+        <Tabs.Screen name="training" options={{ title: 'Training', tabBarIcon: ({ color, size }) => <Ionicons name="barbell-outline" color={color as string} size={size} /> }} />
         <Tabs.Screen name="plan" options={{ title: 'Plan', tabBarIcon: ({ color, size }) => <Ionicons name="list" color={color as string} size={size} /> }} />
       </Tabs>
     </>

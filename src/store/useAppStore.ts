@@ -3,8 +3,8 @@ import { getDb } from '../db/client';
 import { getExercises } from '../db/repositories/exercises';
 import * as logs from '../db/repositories/logs';
 import * as plans from '../db/repositories/plans';
-import type { Exercise, Joint, LoggedSet, Plan, Targets } from '../db/types';
-import { localDate } from '../lib/format';
+import type { Exercise, Joint, LastWorkout, LoggedSet, Plan, Targets } from '../db/types';
+import { localDate, weekOf } from '../lib/format';
 
 export interface SetInput {
   exerciseId: string;
@@ -23,6 +23,9 @@ interface AppState {
   exercises: Exercise[];
   sets: LoggedSet[];
   previous: Record<string, LoggedSet[]>;
+  /** Tage dieser Woche mit mindestens einem Satz. */
+  trainedDates: string[];
+  lastWorkout: LastWorkout | null;
   /** Schmerzangabe je Übung, auch bevor der erste Satz gespeichert ist. */
   pain: Record<string, Joint | null>;
 
@@ -38,6 +41,11 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set, get) => {
+  async function loadTrainedDates(today: string) {
+    const week = weekOf(today);
+    return logs.getTrainedDates(await getDb(), week[0], week[6]);
+  }
+
   async function loadDay(plan: Plan, today: string, dayIndex: number) {
     const db = await getDb();
     const sets = await logs.getSets(db, today, plan.id, dayIndex);
@@ -47,12 +55,18 @@ export const useAppStore = create<AppState>((set, get) => {
     }
     const pain: Record<string, Joint | null> = {};
     for (const s of sets) pain[s.exerciseId] = s.painFlag;
-    return { plan, today, dayIndex, sets, previous, pain };
+    const trainedDates = await loadTrainedDates(today);
+    const lastWorkout = await logs.getLastWorkout(db, plan.id, today);
+    return { plan, today, dayIndex, sets, previous, pain, trainedDates, lastWorkout };
   }
 
   async function reloadSets() {
     const { plan, today, dayIndex } = get();
-    if (plan) set({ sets: await logs.getSets(await getDb(), today, plan.id, dayIndex) });
+    if (!plan) return;
+    const sets = await logs.getSets(await getDb(), today, plan.id, dayIndex);
+    const trainedDates = await loadTrainedDates(today);
+    // Wurde inzwischen ein anderer Tag geladen, gehören diese Sätze nicht mehr dazu.
+    if (get().today === today && get().dayIndex === dayIndex) set({ sets, trainedDates });
   }
 
   async function reloadPlan() {
@@ -71,6 +85,8 @@ export const useAppStore = create<AppState>((set, get) => {
     exercises: [],
     sets: [],
     previous: {},
+    trainedDates: [],
+    lastWorkout: null,
     pain: {},
 
     init: async () => {

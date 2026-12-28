@@ -11,6 +11,15 @@ export const setsOf = (sets: LoggedSet[], exerciseId: string) => sets.filter((l)
 export const setCount = (item: PlanExercise, sets: LoggedSet[], extra: number) =>
   Math.max(item.targetSets + extra, ...setsOf(sets, item.exercise.id).map((l) => l.setNumber));
 
+/** Erledigte und geplante Sätze eines Tages. Zusätzliche Sätze zählen nicht mit. */
+export function dayProgress(day: PlanExercise[], sets: LoggedSet[]) {
+  return {
+    done: day.reduce((sum, e) => sum + Math.min(e.targetSets, setsOf(sets, e.exercise.id).length), 0),
+    total: day.reduce((sum, e) => sum + e.targetSets, 0),
+    minutes: day.reduce((sum, e) => sum + e.exercise.avgDurationMin, 0),
+  };
+}
+
 /** Vorbelegung eines offenen Satzes. `logged` und `previous` gehören zur selben Übung. */
 export function suggestSet(item: PlanExercise, setNumber: number, logged: LoggedSet[], previous: LoggedSet[]) {
   const before = logged.filter((l) => l.setNumber < setNumber).sort((a, b) => b.setNumber - a.setNumber)[0];

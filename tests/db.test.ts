@@ -1,13 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getExercises } from '../src/db/repositories/exercises';
-import { deleteSet, getPreviousSets, getSets, getSuggestedDay, saveSet, setPainFlag } from '../src/db/repositories/logs';
+import { deleteSet, getLastWorkout, getPreviousSets, getSets, getSuggestedDay, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
 import { addPlanExercise, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
 import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
 import type { Db, NewSet, Plan } from '../src/db/types';
-import { nextOpenSet, setCount, suggestSet } from '../src/lib/workout';
-import { formatKg, localDate, parseNumber } from '../src/lib/format';
+import { dayProgress, nextOpenSet, setCount, suggestSet } from '../src/lib/workout';
+import { formatKg, localDate, parseNumber, pastDay, weekOf } from '../src/lib/format';
 
 function memoryDb(): Db {
   const raw = new DatabaseSync(':memory:');
@@ -177,7 +177,43 @@ describe('Protokoll', () => {
   });
 });
 
+describe('Startseite', () => {
+  it('kennt die trainierten Tage der Woche, jeden nur einmal', async () => {
+    for (const date of ['2026-12-27', '2026-12-28', '2026-12-30', '2027-01-04']) await saveSet(db, set({ date }));
+    await saveSet(db, set({ date: '2026-12-30', setNumber: 2 }));
+    expect(await getTrainedDates(db, '2026-12-28', '2027-01-03')).toEqual(['2026-12-28', '2026-12-30']);
+  });
+
+  it('findet die letzte Einheit vor heute mit ihrer Satzzahl', async () => {
+    expect(await getLastWorkout(db, plan.id, '2026-12-30')).toBeNull();
+    await saveSet(db, set({ dayIndex: 0 }));
+    await saveSet(db, set({ dayIndex: 1, exerciseId: 'lat_pulldown' }));
+    await saveSet(db, set({ dayIndex: 1, exerciseId: 'lat_pulldown', setNumber: 2 }));
+    await saveSet(db, set({ date: '2026-12-30', dayIndex: 2 }));
+    expect(await getLastWorkout(db, plan.id, '2026-12-30')).toEqual({ date: '2026-12-28', dayIndex: 1, setCount: 2 });
+  });
+
+  it('zählt zusätzliche Sätze nicht zum Tagesziel', async () => {
+    for (let setNumber = 1; setNumber <= 4; setNumber++) await saveSet(db, set({ setNumber }));
+    const { done, total } = dayProgress(plan.days[0].exercises, await getSets(db, '2026-12-28', plan.id, 0));
+    expect([done, total]).toEqual([3, 15]);
+  });
+});
+
 describe('Formatierung', () => {
+  it('bildet die Woche von Montag bis Sonntag, auch über den Jahreswechsel und die Zeitumstellung', () => {
+    const week = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
+    expect(weekOf('2026-12-28')).toEqual(week);
+    expect(weekOf('2027-01-03')).toEqual(week);
+    expect(weekOf('2026-03-29')).toEqual(['2026-03-23', '2026-03-24', '2026-03-25', '2026-03-26', '2026-03-27', '2026-03-28', '2026-03-29']);
+  });
+
+  it('benennt vergangene Tage', () => {
+    expect(pastDay('2026-12-29', '2026-12-30')).toBe('gestern');
+    expect(pastDay('2026-12-28', '2026-12-30')).toBe('am Montag');
+    expect(pastDay('2026-12-23', '2026-12-30')).toBe('am 23.12.');
+  });
+
   it('versteht Komma und Punkt', () => {
     expect([parseNumber('22,5'), parseNumber('22.5'), parseNumber('abc'), parseNumber('-3'), parseNumber('')]).toEqual([22.5, 22.5, null, null, null]);
     expect(formatKg(22.5)).toBe('22,5');

@@ -3,8 +3,9 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, ty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseCard } from '../components/ExerciseCard';
 import type { Plan, PlanDay } from '../db/types';
+import { longDate } from '../lib/format';
 import { C, F, R } from '../lib/theme';
-import { nextOpenSet, setCount, setsOf, type SetRef } from '../lib/workout';
+import { dayProgress, nextOpenSet, setCount, setsOf, type SetRef } from '../lib/workout';
 import { useAppStore } from '../store/useAppStore';
 
 export default function TodayScreen() {
@@ -37,16 +38,13 @@ function Workout({ plan, day }: { plan: Plan; day: PlanDay }) {
   }, [openExercise]);
 
   const doneOf = (id: string, target: number) => Math.min(target, setsOf(sets, id).length);
-  const total = day.exercises.reduce((sum, e) => sum + e.targetSets, 0);
-  const done = day.exercises.reduce((sum, e) => sum + doneOf(e.exercise.id, e.targetSets), 0);
-  const minutes = day.exercises.reduce((sum, e) => sum + e.exercise.avgDurationMin, 0);
-  const date = new Date(`${today}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  const { done, total, minutes } = dayProgress(day.exercises, sets);
 
   return (
     <KeyboardAvoidingView behavior="padding" style={s.screen}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <View>
-          <Text style={s.date}>{date}</Text>
+          <Text style={s.date}>{longDate(today)}</Text>
           <Text style={s.title}>{day.name}</Text>
         </View>
         <View style={s.progress}>
