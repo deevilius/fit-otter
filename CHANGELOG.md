@@ -9,6 +9,7 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 - Nach jeder Übung fragt die App „Wie war’s?“ mit Leicht, Genau richtig oder Schwer. Das ersetzt das Feld RIR
 - Start und Plan zeigen weniger Zahlen. Gewicht, Sätze und Wiederholungen im Plan erscheinen nach dem Antippen einer Übung
 - Training für heute anpassen: Schreib zum Beispiel „Schulter zwickt, habe nur 35 Minuten“, und die App schlägt Ersatzübungen, weniger Sätze oder Auslassen vor. Der Plan bleibt unverändert, und die Anpassung lässt sich zurücksetzen
+- Behoben: Ohne KI erkennt das Interview klare Wünsche wie „mehr Rücken“ oder „kein Seitheben“ und wählt sie vor
 - Behoben: Nach einem Übungstausch mitten im Training bleiben die schon gemachten Sätze sichtbar und zählen mit
 - Behoben: Rückenstrecker werden nicht mehr als Ersatz fürs Rudern vorgeschlagen
 - Vorschläge für den Plan nach festen Regeln: mehr oder weniger Gewicht, ein Satz mehr oder eine andere Übung bei Schmerzen und Stillstand. Jeder Vorschlag lässt sich annehmen oder ablehnen

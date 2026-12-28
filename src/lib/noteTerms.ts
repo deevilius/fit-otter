@@ -96,8 +96,80 @@ export const PAIN = /schmerz|(?<!\p{L})weh(?!\p{L})|zwick|zieht|verletz|operi|(?
 /** Eindeutige Schmerzwörter im selben Satzteil. Darauf verlässt sich die App nicht nur bei der KI. */
 export function soundsPainful(note: string, term: Term): boolean {
   if (!meaningsFor(term).includes('pain')) return false;
-  const word = term.word.toLowerCase();
-  return note.toLowerCase().split(/[,.;!?\n]|(?<!\p{L})(?:und|aber)(?!\p{L})/u).some((part) => part.includes(word) && PAIN.test(part));
+  // „Bankdrücken“ enthält „rücken“, meint aber nicht den Rücken.
+  const word = new RegExp(`(?<!d)${term.word.toLowerCase().replace(/[^\p{L}\d ]/gu, '\\$&')}`, 'u');
+  return note.toLowerCase().split(/[,.;!?\n]|(?<!\p{L})(?:und|aber)(?!\p{L})/u).some((part) => word.test(part) && PAIN.test(part));
+}
+
+const JOINER = /([,.;!?\n]|(?<!\p{L})(?:und|oder|sowie|aber|sondern)(?!\p{L}))/u;
+const FILL = '(?:(?:für|am|an|im|in|mit|auf|den|dem|der|die|das|meine?[nrm]?) )*';
+const START = '^(?:(?:bitte|ich|möchte|will|würde|hätte|mag|gerne?|etwas|einfach) )*';
+const WANT = START + '(?:noch )?(?:mehr|lieber|am liebsten|gerne?|fokus|schwerpunkt) ' + FILL;
+const WANT_END = '(?: (?:bitte|training|trainieren|machen|aufbauen|stärken))*$';
+const REFUSE = START + '(?:lieber )?(?:keine?[nmrs]?|ohne) ' + FILL;
+const REFUSE_END = '(?: (?:bitte|mehr|machen|trainieren))*$';
+/** Ein fehlendes Gerät wird nicht eingeplant. „Ich habe keine Klimmzüge“ dagegen wäre unklar. */
+const NO_GEAR = '^(?:(?:ich|leider|zu hause|daheim) )*habe? (?:(?:ich|leider|zu hause|daheim) )*keine?[nmrs]? ';
+const REFUSED_AFTER = ' (?:bitte )?(?:nicht|weglassen|auslassen|vermeiden|meiden|streichen|mag ich (?:gar |überhaupt )?nicht)$';
+/** Weiter gefasst als PAIN: Hier geht es nur darum, im Zweifel nachzufragen. */
+const COMPLAINT = /operation|verspann|arthrose|stich|stech|schonen|schonung|entlast|aufpass|achten|kugelt|eingeschränk|gereizt|taub/u;
+
+const kind = (term: Term) => (term.equipment.length > 0 ? 'gear' : term.exerciseIds.length > 0 ? 'move' : 'body');
+
+/**
+ * Eindeutige Wünsche wie „mehr Rücken“ oder „kein Seitheben“, je Begriff in derselben Reihenfolge. Der ganze Satzteil muss
+ * einem bekannten Muster folgen oder eine Aufzählung fortsetzen. `undefined`: Die Person muss entscheiden.
+ */
+export function clearWishes(note: string, terms: Term[]): (Meaning | undefined)[] {
+  const pieces = note.toLowerCase().replaceAll(':', ' ').replace(/[^\S\n]+/g, ' ').split(JOINER).map((p) => p.trim());
+  const found = terms.map(() => new Set<Meaning | undefined>());
+  const words = terms.map((t) => t.word.toLowerCase().replace(/\s+/g, ' ').replace(/[^\p{L}\d ]/gu, '\\$&'));
+  const has = (part: string, pattern: string) => new RegExp(pattern, 'u').test(part);
+  /** Was sich auf den nächsten Begriff einer Aufzählung überträgt, und welche Begriffe es schon geerbt haben. */
+  let carried: { meaning: Meaning; kind: string } | undefined;
+  let heirs: number[] = [];
+  let joiner = '';
+  let painElsewhere = false;
+
+  for (const [i, part] of pieces.entries()) {
+    if (i % 2 === 1) { joiner += part; continue; }
+    if (!part) continue;
+    const list = /^(?:,|und|oder|sowie)+$/.test(joiner);
+    const comma = joiner.includes(',');
+    joiner = '';
+    let next: typeof carried;
+    let inherited = false;
+    let body = false;
+    terms.forEach((term, t) => {
+      const word = words[t];
+      if (!has(part, `(?<!\\p{L})${word}(?!\\p{L})`)) return;
+      if (kind(term) === 'body') body = true;
+      let meaning: Meaning | undefined;
+      if (has(part, `^${FILL}${word}$`)) {
+        // „Kein Kreuzheben, Rücken“ ist mehrdeutig, „mehr Rücken, Waden“ nicht.
+        const fits = carried?.meaning === 'more' || (!comma && carried?.kind === kind(term) && part === term.word.toLowerCase());
+        if (list && fits) meaning = carried?.meaning;
+        inherited = meaning !== undefined;
+      } else if (has(part, WANT + word + WANT_END)) meaning = 'more';
+      else if (has(part, REFUSE + word + REFUSE_END) || has(part, `^${FILL}${word}${REFUSED_AFTER}`)
+        || (kind(term) === 'gear' && has(part, `${NO_GEAR}${word}$`))) meaning = 'avoid';
+      // In „mehr Rücken, Brust und Beine weniger“ gehört Brust vielleicht schon zum Ende.
+      else if (list && has(part, `^${word}`)) heirs.forEach((h) => found[h].add(undefined));
+      found[t].add(meaning);
+      if (meaning) next = { meaning, kind: kind(term) };
+      if (inherited) heirs.push(t);
+    });
+    if (!inherited) heirs = [];
+    if (!body && (PAIN.test(part) || COMPLAINT.test(part))) painElsewhere = true;
+    carried = next;
+  }
+  return terms.map((term, t) => {
+    const [meaning] = found[t];
+    if (found[t].size !== 1 || !meaning || !meaningsFor(term).includes(meaning)) return undefined;
+    // In „mehr Schulter, die zwickt“ steht der Schmerz im nächsten Satzteil. Eine schmerzende Übung fällt mit „weglassen“ ohnehin weg.
+    const affected = kind(term) === 'body' || (kind(term) === 'move' && meaning === 'more');
+    return painElsewhere && affected ? undefined : meaning;
+  });
 }
 
 /** Der Satzteil, in dem der Begriff steht. Steht er dort fast allein, etwa in einer Aufzählung, der ganze Text. */
