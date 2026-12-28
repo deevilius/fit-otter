@@ -1,4 +1,4 @@
-import type { Db, Plan, PlanDay, Targets } from '../types';
+import type { Db, NewPlan, Plan, PlanDay, Targets } from '../types';
 import { toExercise, type ExerciseRow } from './exercises';
 
 type PlanExerciseRow = Omit<ExerciseRow, 'id'> & {
@@ -6,10 +6,10 @@ type PlanExerciseRow = Omit<ExerciseRow, 'id'> & {
   target_sets: number; target_reps_min: number; target_reps_max: number; target_weight_kg: number; weight_set_on: string | null;
 };
 
-/** Es gibt vorerst genau einen Plan pro Gerät. */
+/** Es gilt der zuletzt angelegte Plan. Ältere bleiben in der Datenbank, weil Logs auf sie verweisen. */
 export async function getActivePlan(db: Db): Promise<Plan | null> {
   const plan = await db.getFirstAsync<{ plan_id: string; name: string; target_days_per_week: number }>(
-    'SELECT * FROM workout_plans ORDER BY rowid LIMIT 1', []);
+    'SELECT * FROM workout_plans ORDER BY rowid DESC LIMIT 1', []);
   if (!plan) return null;
 
   const dayRows = await db.getAllAsync<{ day_index: number; name: string }>(
@@ -37,6 +37,22 @@ export async function getActivePlan(db: Db): Promise<Plan | null> {
     })),
   }));
   return { id: plan.plan_id, name: plan.name, targetDaysPerWeek: plan.target_days_per_week, days };
+}
+
+/** Legt einen Plan an und macht ihn damit zum aktiven. */
+export async function createPlan(db: Db, planId: string, plan: NewPlan): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('INSERT INTO workout_plans (plan_id, name, target_days_per_week) VALUES (?, ?, ?)', [planId, plan.name, plan.days.length]);
+    for (const [dayIndex, day] of plan.days.entries()) {
+      await db.runAsync('INSERT INTO plan_days (plan_id, day_index, name) VALUES (?, ?, ?)', [planId, dayIndex, day.name]);
+      for (const [orderIndex, e] of day.exercises.entries()) {
+        await db.runAsync(
+          `INSERT INTO plan_exercises (plan_id, day_index, order_index, exercise_id, target_sets, target_reps_min, target_reps_max, target_weight_kg, weight_set_on)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [planId, dayIndex, orderIndex, e.exerciseId, e.targetSets, e.targetRepsMin, e.targetRepsMax, e.targetWeightKg, e.weightSetOn]);
+      }
+    }
+  });
 }
 
 export async function savePlanExercise(db: Db, id: number, exerciseId: string, t: Targets, today: string): Promise<void> {

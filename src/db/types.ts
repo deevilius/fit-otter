@@ -48,6 +48,17 @@ export interface Plan {
   days: PlanDay[];
 }
 
+/** Bekanntes Gewicht einer Übung. `setOn` nur, wenn es nach der letzten Einheit im Plan gesetzt wurde. */
+export interface KnownWeight {
+  kg: number;
+  setOn: string | null;
+}
+
+export interface NewPlan {
+  name: string;
+  days: { name: string; exercises: (Targets & { exerciseId: string; weightSetOn: string | null })[] }[];
+}
+
 export interface NewSet {
   date: string; // lokales Datum, YYYY-MM-DD
   planId: string;

@@ -12,8 +12,8 @@ export default function TodayScreen() {
   const { plan, today, dayIndex } = useAppStore();
   const day = plan?.days.find((d) => d.dayIndex === dayIndex);
   if (!plan || !day) return null;
-  // Beim Wechsel von Datum oder Trainingstag beginnt die Auswahl von vorn.
-  return <Workout key={`${today}-${dayIndex}`} plan={plan} day={day} />;
+  // Beim Wechsel von Plan, Datum oder Trainingstag beginnt die Auswahl von vorn.
+  return <Workout key={`${plan.id}-${today}-${dayIndex}`} plan={plan} day={day} />;
 }
 
 function Workout({ plan, day }: { plan: Plan; day: PlanDay }) {
@@ -66,12 +66,12 @@ function Workout({ plan, day }: { plan: Plan; day: PlanDay }) {
 
       <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <View style={s.days}>
-          {plan.days.map((d) => {
+          {plan.days.map((d, i) => {
             const selected = d.dayIndex === day.dayIndex;
             return (
-              <Pressable key={d.dayIndex} accessibilityRole="button" accessibilityState={{ selected }}
+              <Pressable key={d.dayIndex} accessibilityRole="button" accessibilityLabel={d.name} accessibilityState={{ selected }}
                 style={[s.day, selected && { backgroundColor: C.well }]} onPress={() => selectDay(d.dayIndex)}>
-                <Text style={[s.dayText, selected && { color: C.ice }]}>{d.name.replace('Ganzkörper ', 'Tag ')}</Text>
+                <Text style={[s.dayText, selected && { color: C.ice }]}>{d.name.startsWith('Ganzkörper ') ? d.name.replace('Ganzkörper ', 'Tag ') : `Tag ${i + 1}`}</Text>
               </Pressable>
             );
           })}

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlanEditor } from '../components/PlanEditor';
+import { PlanInterview } from '../components/PlanInterview';
 import { IconAction } from '../components/ui';
 import type { PlanDay, PlanExercise } from '../db/types';
 import { formatKg } from '../lib/format';
@@ -14,6 +15,7 @@ export default function PlanScreen() {
   const plan = useAppStore((st) => st.plan);
   const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState<{ day: PlanDay; item: PlanExercise | null } | null>(null);
+  const [interviewing, setInterviewing] = useState(false);
   if (!plan) return null;
 
   return (
@@ -21,6 +23,7 @@ export default function PlanScreen() {
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <Text style={s.small}>Trainingsplan</Text>
         <Text style={s.title}>{plan.name}</Text>
+        <IconAction label="Neuen Plan erstellen" icon="sparkles-outline" onPress={() => setInterviewing(true)} />
       </View>
       <ScrollView contentContainerStyle={s.content}>
         {plan.days.map((day) => (
@@ -47,6 +50,7 @@ export default function PlanScreen() {
           </View>
         ))}
       </ScrollView>
+      {interviewing && <PlanInterview onClose={() => setInterviewing(false)} />}
       {editing && <PlanEditor day={editing.day} item={editing.item} onClose={() => setEditing(null)} />}
     </View>
   );
@@ -55,7 +59,7 @@ export default function PlanScreen() {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.ground },
   flex: { flex: 1, minWidth: 0 },
-  header: { paddingHorizontal: 16, paddingBottom: 16 },
+  header: { paddingHorizontal: 16, paddingBottom: 8 },
   title: { color: C.ink, fontFamily: F.semi, fontSize: 24, lineHeight: 30 },
   small: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
   content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },

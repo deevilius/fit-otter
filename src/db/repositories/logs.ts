@@ -46,6 +46,13 @@ export async function getPreviousSets(db: Db, exerciseId: string, date: string):
      ORDER BY set_number`, [exerciseId, date])).map(toSet);
 }
 
+/** Gewicht und Tag des letzten Satzes je Übung, über alle Pläne. */
+export async function getLastWeights(db: Db): Promise<Record<string, { kg: number; date: string }>> {
+  const rows = await db.getAllAsync<{ exercise_id: string; weight_kg: number; date: string }>(
+    'SELECT exercise_id, weight_kg, date FROM workout_logs ORDER BY date, id', []);
+  return Object.fromEntries(rows.map((r) => [r.exercise_id, { kg: r.weight_kg, date: r.date }]));
+}
+
 /** Tage mit mindestens einem Satz, `from` und `to` eingeschlossen. */
 export async function getTrainedDates(db: Db, from: string, to: string): Promise<string[]> {
   return (await db.getAllAsync<{ date: string }>(
