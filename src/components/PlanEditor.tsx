@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Exercise, PlanDay, PlanExercise } from '../db/types';
 import { formatKg, parseNumber } from '../lib/format';
 import { EQUIPMENT, MUSCLE } from '../lib/labels';
+import { fitsPlace, strengthPlace } from '../lib/planRules';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
 import { Button, NumberWell } from './ui';
@@ -39,7 +40,8 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
 
   const used = new Set(day.exercises.map((e) => e.exercise.id));
   const free = exercises.filter((e) => !used.has(e.id));
-  const alternatives = free.filter((e) => item?.exercise.alternatives.includes(e.id));
+  const place = strengthPlace(day);
+  const alternatives = free.filter((e) => item?.exercise.alternatives.includes(e.id) && (!place || fitsPlace(e, place)));
   const others = free.filter((e) => !alternatives.includes(e));
 
   const option = (e: Exercise) => (

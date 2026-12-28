@@ -1,5 +1,5 @@
-import type { Equipment, Joint, MuscleGroup } from '../db/types';
-import type { Experience, Goal, Place } from './planRules';
+import type { Activity, CardioPlace, Equipment, Joint, MuscleGroup, Place } from '../db/types';
+import type { DayChoice, Experience, Goal } from './planRules';
 
 export const MUSCLE: Record<MuscleGroup, string> = {
   chest: 'Brust', back: 'Rücken', shoulders: 'Schultern', biceps: 'Bizeps', triceps: 'Trizeps', quads: 'Oberschenkel vorn',
@@ -15,4 +15,29 @@ export const GOAL: Record<Goal, string> = { muscle: 'Muskeln aufbauen', strength
 export const EXPERIENCE: Record<Experience, string> = {
   beginner: 'Ich fange gerade an', returning: 'Ich steige wieder ein', advanced: 'Ich trainiere regelmäßig',
 };
-export const PLACE: Record<Place, string> = { gym: 'Im Fitnessstudio', dumbbells: 'Zu Hause mit Kurzhanteln', none: 'Ohne Geräte' };
+export const PLACE: Record<Place | CardioPlace, string> = {
+  gym: 'Fitnessstudio', dumbbells: 'Zu Hause mit Kurzhanteln', none: 'Zu Hause ohne Geräte', home: 'Zu Hause', outside: 'Draußen',
+};
+export const ACTIVITY: Record<Activity, string> = {
+  treadmill: 'Laufband', rower: 'Rudergerät', elliptical: 'Crosstrainer', gym_bike: 'Fahrrad', home_bike: 'Heimtrainer',
+  running: 'Joggen', cycling: 'Radfahren', walking: 'Walken',
+};
+export const WEEKDAY = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+/** Name eines Trainingstags, wenn möglich mit Wochentag. */
+export const dayLabel = (d: { weekday: number | null; name: string }) => (d.weekday === null ? d.name : `${WEEKDAY[d.weekday]}: ${d.name}`);
+
+const cardio = (place: CardioPlace, ...activities: Activity[]) =>
+  activities.map((activity) => ({ label: ACTIVITY[activity], choice: { kind: 'cardio', place, activity } as DayChoice }));
+/** Auswahl für einen Wochentag, nach Ort gruppiert. */
+export const DAY_OPTIONS: { place: string; options: { label: string; choice: DayChoice }[] }[] = [
+  { place: 'Im Fitnessstudio', options: [{ label: 'Krafttraining', choice: { kind: 'strength', place: 'gym' } }, ...cardio('gym', 'treadmill', 'rower', 'elliptical', 'gym_bike')] },
+  {
+    place: 'Zu Hause',
+    options: [
+      { label: 'Kraft mit Kurzhanteln', choice: { kind: 'strength', place: 'dumbbells' } },
+      { label: 'Kraft ohne Geräte', choice: { kind: 'strength', place: 'none' } },
+      ...cardio('home', 'rower', 'home_bike'),
+    ],
+  },
+  { place: 'Draußen', options: cardio('outside', 'running', 'cycling', 'walking') },
+];

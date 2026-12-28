@@ -1,23 +1,30 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
 import { DayBell, Klotz } from '../components/Klotz';
 import { PlanInterview } from '../components/PlanInterview';
 import { BigButton, Check, IconAction } from '../components/ui';
+import type { Activity, PlanDay } from '../db/types';
 import { SEED_PLAN_ID } from '../db/seed';
+import { dayLabel, PLACE, WEEKDAY } from '../lib/labels';
 import { longDate, pastDay, weekOf } from '../lib/format';
 import { moodFor } from '../lib/klotz';
 import { C, F, R } from '../lib/theme';
+import { minutesOf, missedDay, suggestDay } from '../lib/week';
 import { dayProgress, exerciseDone, nextOpenSet } from '../lib/workout';
 import { useAppStore, useToday } from '../store/useAppStore';
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const ACTIVITY_ICON: Record<Activity, ComponentProps<typeof Ionicons>['name']> = {
+  treadmill: 'walk', elliptical: 'walk', running: 'walk', walking: 'walk', rower: 'water', gym_bike: 'bicycle', home_bike: 'bicycle', cycling: 'bicycle',
+};
+const iconFor = (day: PlanDay) => (day.cardio ? ACTIVITY_ICON[day.cardio.activity] : 'barbell');
 
 export default function StartScreen() {
-  const { plan, today, dayIndex, sets, trainedDates, lastWorkout, suggestions, changes, pain } = useAppStore();
+  const { plan, today, dayIndex, sets, trainedDates, lastWorkout, suggestions, changes, pain, resting, cardio, doneDays, selectDay, selectToday } = useAppStore();
   const insets = useSafeAreaInsets();
   const [interviewing, setInterviewing] = useState(false);
   const [coaching, setCoaching] = useState(false);
@@ -26,14 +33,25 @@ export default function StartScreen() {
   if (!plan || !day || !planned) return null;
 
   const { done, minutes } = dayProgress(day.exercises, sets);
-  const empty = planned.exercises.length === 0;
-  const nothingLeft = !empty && day.exercises.length === 0;
-  const finished = day.exercises.length > 0 && !nextOpenSet(day.exercises, sets, {});
+  const empty = !planned.cardio && planned.exercises.length === 0;
+  const nothingLeft = !empty && !planned.cardio && day.exercises.length === 0;
+  const finished = planned.cardio ? !!cardio?.finished : day.exercises.length > 0 && !nextOpenSet(day.exercises, sets, {});
+  const begun = done > 0 || cardio !== null;
+  const fixed = plan.days.some((d) => d.weekday !== null);
+  const scheduled = suggestDay(plan, today, null);
+  // Etwas anderes gewählt, aber noch nicht begonnen.
+  const elsewhere = fixed && !resting && sets.length === 0 && !cardio && (scheduled.resting || scheduled.dayIndex !== dayIndex);
+  const missed = sets.length > 0 || cardio ? null : missedDay(plan, today, doneDays);
   const firstTime = !lastWorkout && trainedDates.length === 0;
   const lastDay = plan.days.find((d) => d.dayIndex === lastWorkout?.dayIndex);
 
-  const title = firstTime ? 'Willkommen!' : finished ? 'Geschafft für heute!' : done > 0 ? 'Weiter geht’s!' : 'Bereit fürs Training?';
-  const action = empty ? 'Plan öffnen' : finished ? 'Training ansehen' : done > 0 ? 'Training fortsetzen' : 'Training starten';
+  const title = resting ? 'Heute ist Ruhetag' : firstTime && !begun ? 'Willkommen!' : finished ? 'Geschafft für heute!' : begun ? 'Weiter geht’s!' : 'Bereit fürs Training?';
+  const action = resting ? 'Trotzdem trainieren' : empty ? 'Plan öffnen' : finished ? 'Training ansehen' : begun ? 'Training fortsetzen' : 'Training starten';
+
+  const train = async (index: number) => {
+    await selectDay(index);
+    router.navigate('/training');
+  };
 
   return (
     <View style={s.screen}>
@@ -43,7 +61,7 @@ export default function StartScreen() {
             <Text style={s.small}>{longDate(today)}</Text>
             <Text style={s.title} accessibilityRole="header">{title}</Text>
           </View>
-          {!Object.values(pain).some(Boolean) && <Klotz mood={moodFor(finished ? 'finished' : 'start')} height={104} />}
+          {!Object.values(pain).some(Boolean) && <Klotz mood={moodFor(resting ? 'rest' : finished ? 'finished' : 'start')} height={104} />}
         </View>
 
         <View style={s.week}>
@@ -52,13 +70,15 @@ export default function StartScreen() {
             {weekOf(today).map((date, i) => {
               const trained = trainedDates.includes(date);
               const isToday = date === today;
+              const plannedHere = plan.days.find((d) => d.weekday === i);
               return (
                 <View key={date} style={s.date} accessible
-                  accessibilityLabel={`${longDate(date)}${isToday ? ', heute' : ''}${trained ? ', trainiert' : ''}`}>
+                  accessibilityLabel={`${longDate(date)}${isToday ? ', heute' : ''}${plannedHere ? `, ${plannedHere.name}` : fixed ? ', Ruhetag' : ''}${trained ? ', trainiert' : ''}`}>
                   <DayBell size={44} trained={trained} />
                   <View style={[s.weekday, isToday && s.weekdayToday]}>
                     <Text style={[s.weekdayText, isToday && { color: C.onAccent }]}>{WEEKDAYS[i]}</Text>
                   </View>
+                  {fixed && <View style={s.plannedIcon}>{plannedHere && <Ionicons name={iconFor(plannedHere)} size={20} color={C.ink} />}</View>}
                 </View>
               );
             })}
@@ -73,11 +93,23 @@ export default function StartScreen() {
           </Pressable>
         )}
 
+        {missed && missed.dayIndex !== dayIndex && (
+          <Pressable accessibilityRole="button" onPress={() => train(missed.dayIndex)} style={({ pressed }) => [s.hint, pressed && { opacity: 0.6 }]}>
+            <Ionicons name="refresh" size={22} color={C.accent} />
+            <Text style={[s.strong, s.flex]}>Nachholen: {missed.name} von {WEEKDAY[missed.weekday!]}</Text>
+            <Ionicons name="chevron-forward" size={20} color={C.muted} />
+          </Pressable>
+        )}
+
+        {elsewhere && <IconAction label="Zurück zu heute" icon="arrow-back" onPress={selectToday} />}
+        {resting && <Text style={s.next}>Als Nächstes</Text>}
         <View style={s.card}>
           <View style={s.cardHead}>
-            <Text style={s.day}>{day.name}</Text>
-            {!empty && done === 0 && <Text style={s.support}>ca. {minutes} Min.</Text>}
+            <Text style={s.day}>{resting ? dayLabel(day) : day.name}</Text>
+            {planned.cardio ? <Text style={s.support}>{cardio?.finished ? minutesOf(cardio.seconds) : planned.cardio.minutes} Min.</Text>
+              : !empty && done === 0 && <Text style={s.support}>ca. {minutes} Min.</Text>}
           </View>
+          {planned.place && <Text style={[s.support, s.emptyText]}>{PLACE[planned.place]}</Text>}
           {empty && <Text style={[s.support, s.emptyText]}>Für diesen Tag sind keine Übungen geplant. Füge im Plan welche hinzu.</Text>}
           {nothingLeft && <Text style={[s.support, s.emptyText]}>Für heute ist keine Übung übrig. Ein anderer Trainingstag passt vielleicht besser.</Text>}
           {day.exercises.map((item) => {
@@ -89,7 +121,7 @@ export default function StartScreen() {
               </View>
             );
           })}
-          {!empty && !finished && (
+          {!empty && !finished && !resting && !planned.cardio && (
             <View style={s.adjust}>
               <IconAction label="Heute anpassen" icon="options-outline" onPress={() => setCoaching(true)} />
               {changes.length > 0 && <Text style={s.small}>Für heute angepasst</Text>}
@@ -113,7 +145,7 @@ export default function StartScreen() {
       {interviewing && <PlanInterview onClose={() => setInterviewing(false)} />}
       {coaching && <DayCoach planned={planned} onClose={() => setCoaching(false)} />}
       <View style={s.action}>
-        <BigButton label={action} onPress={() => router.navigate(empty ? '/plan' : '/training')} />
+        <BigButton label={action} onPress={() => (resting ? train(dayIndex) : router.navigate(empty ? '/plan' : '/training'))} />
       </View>
     </View>
   );
@@ -134,6 +166,8 @@ const s = StyleSheet.create({
   weekday: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: R.pill },
   weekdayToday: { backgroundColor: C.accent },
   weekdayText: { color: C.ink, fontFamily: F.semi, fontSize: 14, lineHeight: 18 },
+  plannedIcon: { height: 20 },
+  next: { marginBottom: -8, color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
   hint: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderRadius: R.surface, backgroundColor: C.surface },
   card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },

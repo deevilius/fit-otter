@@ -3,6 +3,11 @@ export type MuscleGroup =
   | 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'core';
 export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight';
 
+/** Womit an einem Krafttag trainiert wird. */
+export type Place = 'gym' | 'dumbbells' | 'none';
+export type CardioPlace = 'gym' | 'home' | 'outside';
+export type Activity = 'treadmill' | 'rower' | 'elliptical' | 'gym_bike' | 'home_bike' | 'running' | 'cycling' | 'walking';
+
 export interface Exercise {
   id: string;
   name: string;
@@ -37,16 +42,41 @@ export interface LastWorkout {
   setCount: number;
 }
 
+export interface Cardio {
+  activity: Activity;
+  minutes: number;
+}
+
 export interface PlanDay {
   dayIndex: number;
   name: string;
+  /** 0 = Montag. `null` in Plänen ohne feste Wochentage. */
+  weekday: number | null;
+  place: Place | CardioPlace | null;
+  /** Nur an Ausdauertagen. Sie haben keine Übungen. */
+  cardio: Cardio | null;
   exercises: PlanExercise[];
+}
+
+/** Ein Ausdauertraining. Die Uhr läuft, solange `runningSince` (Millisekunden) gesetzt ist. */
+export interface CardioLog {
+  date: string;
+  planId: string;
+  dayIndex: number;
+  activity: Activity;
+  /** Gestoppte Zeit ohne den laufenden Abschnitt. */
+  seconds: number;
+  runningSince: number | null;
+  distanceKm: number | null;
+  finished: boolean;
 }
 
 export interface Plan {
   id: string;
   name: string;
   targetDaysPerWeek: number;
+  /** Unbekannt bei Plänen aus älteren Versionen. */
+  createdOn: string | null;
   days: PlanDay[];
 }
 
@@ -58,7 +88,13 @@ export interface KnownWeight {
 
 export interface NewPlan {
   name: string;
-  days: { name: string; exercises: (Targets & { exerciseId: string; weightSetOn: string | null })[] }[];
+  days: {
+    name: string;
+    weekday?: number;
+    place?: Place | CardioPlace;
+    cardio?: Cardio;
+    exercises: (Targets & { exerciseId: string; weightSetOn: string | null })[];
+  }[];
 }
 
 export interface NewSet {

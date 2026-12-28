@@ -1,7 +1,7 @@
 import type { Exercise, Joint, LoggedSet, NewSuggestion, Plan, PlanExercise, Suggestion, SuggestionChange, Targets } from '../db/types';
 import { formatKg } from './format';
 import { JOINT } from './labels';
-import { exercisePool, NO_WISHES, START_KG } from './planRules';
+import { exercisePool, NO_WISHES, START_KG, strengthPlace } from './planRules';
 
 /** So viele Einheiten ohne Fortschritt nach einem Ausgangswert gelten als Plateau. */
 const PLATEAU_SESSIONS = 3;
@@ -58,13 +58,14 @@ function onPlateau(sessions: Session[]): boolean {
 }
 
 /**
- * Ersatz für die gleiche Muskelgruppe, der `painful` nicht belastet und zu den Geräten im Plan passt.
+ * Ersatz für die gleiche Muskelgruppe, der `painful` nicht belastet und am Ort des Trainingstags möglich ist. Kennt der Plan
+ * den Ort nicht, zählen die Geräte im Plan.
  * Belastet der Plan ein Gelenk gar nicht, bleibt es dabei: Es kann im Interview ausgeschlossen worden sein.
  */
-export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, painful: Joint[]): Exercise | null {
+export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, painful: Joint[], dayIndex: number): Exercise | null {
   const planned = plan.days.flatMap((d) => d.exercises.map((e) => e.exercise));
-  const place = planned.some((e) => ['barbell', 'machine', 'cable'].includes(e.equipment)) ? 'gym'
-    : planned.some((e) => e.equipment === 'dumbbell') ? 'dumbbells' : 'none';
+  const place = strengthPlace(plan.days.find((d) => d.dayIndex === dayIndex)) ?? (planned.some((e) => ['barbell', 'machine', 'cable'].includes(e.equipment)) ? 'gym'
+    : planned.some((e) => e.equipment === 'dumbbell') ? 'dumbbells' : 'none');
   const loaded = new Set(planned.flatMap((e) => e.jointStress));
   const sameDay = new Set(plan.days.filter((d) => d.exercises.some((e) => e.exercise.id === old.id))
     .flatMap((d) => d.exercises.map((e) => e.exercise.id)));
@@ -114,7 +115,7 @@ function suggestFor({ plan, exercises, item, sessions, latest, decided, painful,
   const joint = latest.sets.find((l) => l.painFlag)?.painFlag;
   if (joint) {
     if (already.some((d) => d.rule === 'pain' && d.basis === latest.date)) return null;
-    const to = substitute(plan, exercises, exercise, painful);
+    const to = substitute(plan, exercises, exercise, painful, dayIndex);
     if (to) {
       return suggestion('pain', latest.date, swapTo(item, to, lastKg),
         `Du hast Schmerzen gemeldet (${JOINT[joint]}). ${to.name} trainiert dieselbe Muskelgruppe und belastet diese Stelle weniger.`);
@@ -167,7 +168,7 @@ function suggestFor({ plan, exercises, item, sessions, latest, decided, painful,
   const since = plateaus.map((d) => d.basis).sort().at(-1) ?? '';
   if (onPlateau(sessions.filter((s) => s.date > since))) {
     const why = `Seit ${PLATEAU_SESSIONS} Einheiten geht es hier nicht voran.`;
-    const to = plateaus.length > 0 || !canReduce ? substitute(plan, exercises, exercise, painful) : null;
+    const to = plateaus.length > 0 || !canReduce ? substitute(plan, exercises, exercise, painful, dayIndex) : null;
     if (to) return suggestion('plateau', last.date, swapTo(item, to, lastKg), `${why} ${to.name} setzt für dieselbe Muskelgruppe einen neuen Reiz.`);
     if (canReduce) {
       return suggestion('plateau', last.date, { type: 'adjust_weight', fromKg: kg, toKg: less },

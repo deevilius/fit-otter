@@ -1,17 +1,26 @@
-import type { Equipment, Exercise, Joint, KnownWeight, MuscleGroup, NewPlan, Targets } from '../db/types';
+import type { Activity, CardioPlace, Equipment, Exercise, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
+import { ACTIVITY } from './labels';
 
 export type Goal = 'muscle' | 'strength' | 'fitness';
 export type Experience = 'beginner' | 'returning' | 'advanced';
-export type Place = 'gym' | 'dumbbells' | 'none';
-export type DaysPerWeek = 2 | 3 | 4 | 5;
+export type StrengthDays = 1 | 2 | 3 | 4 | 5 | 6;
 export type Minutes = 30 | 45 | 60 | 75;
+
+/** Was an einem Wochentag ansteht. */
+export type DayChoice = { kind: 'strength'; place: Place } | { kind: 'cardio'; place: CardioPlace; activity: Activity };
+/** Montag bis Sonntag, `null` ist ein Ruhetag. */
+export type Week = (DayChoice | null)[];
+export const EMPTY_WEEK: Week = Array.from({ length: 7 }, () => null);
+export const MAX_STRENGTH_DAYS = 6;
+export const countDays = (week: Week, kind: DayChoice['kind']) => week.filter((d) => d?.kind === kind).length;
 
 export interface Interview {
   goal: Goal;
   experience: Experience;
-  daysPerWeek: DaysPerWeek;
+  week: Week;
+  /** Dauer eines Krafttrainings. */
   minutes: Minutes;
-  place: Place;
+  cardioMinutes: number;
   joints: Joint[];
   /** Freitext. Die KI deutet ihn, die Person bestätigt die Deutung. */
   note: string;
@@ -31,13 +40,16 @@ export interface DayFrame {
   name: string;
   /** Je Platz eine Muskelgruppe, wichtigste zuerst. */
   slots: MuscleGroup[];
+  weekday: number;
+  place: Place;
+  /** Übungen, die am Ort dieses Tages möglich sind. */
+  pool: Exercise[];
 }
 export interface PlanFrame {
   name: string;
   days: DayFrame[];
   /** Muskelgruppen, für die mit diesen Angaben keine Übung übrig bleibt. */
   missing: MuscleGroup[];
-  pool: Exercise[];
 }
 
 const FULL_A: MuscleGroup[] = ['quads', 'chest', 'back', 'hamstrings', 'shoulders', 'core', 'biceps', 'triceps', 'glutes', 'calves'];
@@ -54,7 +66,8 @@ interface Split {
   name: string;
   days: [string, MuscleGroup[]][];
 }
-const SPLITS: Record<DaysPerWeek, Split> = {
+const SPLITS: Record<StrengthDays, Split> = {
+  1: { name: 'Ganzkörper', days: [['Ganzkörper', FULL_A]] },
   2: { name: 'Ganzkörper', days: [['Ganzkörper A', FULL_A], ['Ganzkörper B', FULL_B]] },
   3: { name: 'Ganzkörper', days: [['Ganzkörper A', FULL_A], ['Ganzkörper B', FULL_B], ['Ganzkörper C', FULL_C]] },
   4: {
@@ -64,6 +77,13 @@ const SPLITS: Record<DaysPerWeek, Split> = {
   5: {
     name: 'Fünfer-Split',
     days: [['Oberkörper', UPPER_A], ['Unterkörper', LOWER_A], ['Brust, Schultern, Trizeps', PUSH], ['Rücken und Bizeps', PULL], ['Beine', LOWER_B]],
+  },
+  6: {
+    name: 'Sechser-Split',
+    days: [
+      ['Brust, Schultern, Trizeps A', PUSH], ['Rücken und Bizeps A', PULL], ['Beine A', LOWER_A],
+      ['Brust, Schultern, Trizeps B', PUSH], ['Rücken und Bizeps B', PULL], ['Beine B', LOWER_B],
+    ],
   },
 };
 
@@ -87,17 +107,20 @@ export const COMPOUND = new Set([
 const RANK = [...COMPOUND];
 const rank = (e: Exercise) => (COMPOUND.has(e.id) ? RANK.indexOf(e.id) : RANK.length);
 
+/** Ort eines Krafttags, soweit bekannt. */
+export const strengthPlace = (day?: { place: Place | CardioPlace | null }): Place | null =>
+  (day?.place === 'gym' || day?.place === 'dumbbells' || day?.place === 'none' ? day.place : null);
+
+/** Geht die Übung mit dem, was es dort gibt? */
+export const fitsPlace = (e: Exercise, place: Place) => place === 'gym'
+  || (!NOT_AT_HOME.has(e.id) && (e.equipment === 'bodyweight' || (place === 'dumbbells' && e.equipment === 'dumbbell')));
+
 /** Übungen, die zu Ort, Beschwerden, Wünschen und Erfahrung passen, Grundübungen zuerst. */
 export function exercisePool(
-  exercises: Exercise[], interview: Pick<Interview, 'place' | 'joints' | 'experience'>, wishes: Wishes,
+  exercises: Exercise[], interview: Pick<Interview, 'joints' | 'experience'> & { place: Place }, wishes: Wishes,
 ): Exercise[] {
   const joints = new Set([...interview.joints, ...wishes.joints]);
-  const fits = exercises.filter((e) => {
-    if (e.jointStress.some((j) => joints.has(j)) || wishes.avoid.includes(e.id)) return false;
-    if (interview.place === 'gym') return true;
-    if (NOT_AT_HOME.has(e.id)) return false;
-    return e.equipment === 'bodyweight' || (interview.place === 'dumbbells' && e.equipment === 'dumbbell');
-  });
+  const fits = exercises.filter((e) => !e.jointStress.some((j) => joints.has(j)) && !wishes.avoid.includes(e.id) && fitsPlace(e, interview.place));
   const lastResort = (e: Exercise) =>
     !wishes.exercises.includes(e.id)
     && ((interview.experience === 'beginner' && DEMANDING.has(e.id)) || (interview.place === 'gym' && MAKESHIFT.has(e.id)));
@@ -105,34 +128,39 @@ export function exercisePool(
     .sort((a, b) => rank(a) - rank(b));
 }
 
-/** Verteilt die Muskelgruppen auf die Trainingstage. Schwerpunkte rücken an jedem Tag, an dem sie vorkommen, nach vorn. */
+/** Verteilt die Muskelgruppen auf die Krafttage der Woche. Schwerpunkte rücken an jedem Tag, an dem sie vorkommen, nach vorn. */
 export function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes): PlanFrame {
-  const pool = exercisePool(exercises, interview, wishes);
-  const available = (m: MuscleGroup) => pool.filter((e) => e.muscleGroup === m).length;
-  const fill = (split: Split) => split.days.map(([name, muscles]) => {
+  const strength = interview.week.flatMap((choice, weekday) => (choice?.kind === 'strength'
+    ? [{ weekday, place: choice.place, pool: exercisePool(exercises, { ...interview, place: choice.place }, wishes) }] : []));
+  const count = strength.length;
+  const cardio = countDays(interview.week, 'cardio');
+  if (count === 0) return { name: `${cardio}× Ausdauer pro Woche`, days: [], missing: [] };
+  if (count > MAX_STRENGTH_DAYS) throw new Error(`Höchstens ${MAX_STRENGTH_DAYS} Krafttage pro Woche sind möglich.`);
+
+  const fill = (split: Split): DayFrame[] => split.days.map(([name, muscles], i) => {
+    const available = (m: MuscleGroup) => strength[i].pool.filter((e) => e.muscleGroup === m).length;
     const ordered = [...muscles.filter((m) => wishes.focus.includes(m)), ...muscles.filter((m) => !wishes.focus.includes(m))];
     const slots: MuscleGroup[] = [];
     for (const m of ordered) {
       if (slots.length < SLOTS[interview.minutes] && slots.filter((x) => x === m).length < available(m)) slots.push(m);
     }
-    return { name, slots };
-  }).filter((d) => d.slots.length > 0);
-  let split = SPLITS[interview.daysPerWeek];
+    return { name, slots, ...strength[i] };
+  });
+  let split = SPLITS[count as StrengthDays];
   let days = fill(split);
   if (days.some((d) => d.slots.length < 3)) {
     // Beschwerden oder fehlende Geräte lassen einzelne Tage fast leer: lieber jeden Tag der ganze Körper.
     split = {
       name: 'Ganzkörper',
-      days: Array.from({ length: interview.daysPerWeek }, (_, i) => [`Ganzkörper ${'ABCDE'[i]}`, [FULL_A, FULL_B, FULL_C][i % 3]]),
+      days: Array.from({ length: count }, (_, i) => [count === 1 ? 'Ganzkörper' : `Ganzkörper ${'ABCDEF'[i]}`, [FULL_A, FULL_B, FULL_C][i % 3]]),
     };
     days = fill(split);
   }
 
   return {
-    name: `${split.name} ${interview.daysPerWeek}× pro Woche`,
-    days,
-    missing: [...new Set(split.days.flatMap(([, muscles]) => muscles))].filter((m) => available(m) === 0),
-    pool,
+    name: cardio > 0 ? `${count}× Kraft, ${cardio}× Ausdauer` : `${split.name} ${count}× pro Woche`,
+    days: days.filter((d) => d.slots.length > 0),
+    missing: [...new Set(split.days.flatMap(([, muscles]) => muscles))].filter((m) => !strength.some((d) => d.pool.some((e) => e.muscleGroup === m))),
   };
 }
 
@@ -148,7 +176,8 @@ export function candidates(pool: Exercise[], muscle: MuscleGroup, usedOnOtherDay
 }
 
 /** Macht aus den Vorschlägen der KI einen gültigen Tag: Unpassendes und Doppeltes wird durch die nächste passende Übung ersetzt. */
-export function settleDay(pool: Exercise[], day: DayFrame, picks: (string | undefined)[], usedOnOtherDays: string[], wishes: Wishes): Exercise[] {
+export function settleDay(day: DayFrame, picks: (string | undefined)[], usedOnOtherDays: string[], wishes: Wishes): Exercise[] {
+  const { pool } = day;
   const chosen: Exercise[] = [];
   day.slots.forEach((muscle, i) => {
     const free = (list: Exercise[]) => list.filter((e) => !chosen.includes(e));
@@ -191,17 +220,23 @@ export function targetsFor(e: Exercise, interview: Interview, main: boolean, foc
   return { targetSets: sets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: knownKg ?? START_KG[e.id] ?? 0 };
 }
 
+/** Setzt Kraft- und Ausdauertage zur Woche zusammen. `chosen` sind die Übungen je Krafttag. */
 export function buildPlan(
   frame: PlanFrame, chosen: Exercise[][], interview: Interview, wishes: Wishes, known: Record<string, KnownWeight>,
 ): NewPlan {
+  const cardio: NewPlan['days'] = interview.week.flatMap((choice, weekday) => (choice?.kind === 'cardio' ? [{
+    name: ACTIVITY[choice.activity], weekday, place: choice.place, cardio: { activity: choice.activity, minutes: interview.cardioMinutes }, exercises: [],
+  }] : []));
   return {
     name: frame.name,
-    days: frame.days.map((day, i) => ({
+    days: [...cardio, ...frame.days.map((day, i) => ({
       name: day.name,
+      weekday: day.weekday,
+      place: day.place,
       exercises: fitTime(chosen[i], interview.minutes).map((e, position) => ({
         exerciseId: e.id, weightSetOn: known[e.id]?.setOn ?? null,
         ...targetsFor(e, interview, position < 2, wishes.focus.includes(e.muscleGroup), known[e.id]?.kg),
       })),
-    })),
+    }))].sort((a, b) => a.weekday! - b.weekday!),
   };
 }

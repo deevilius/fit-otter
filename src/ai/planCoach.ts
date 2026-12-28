@@ -1,7 +1,7 @@
 import type { Exercise, KnownWeight, MuscleGroup, NewPlan } from '../db/types';
 import { EQUIPMENT, EXPERIENCE, GOAL, MUSCLE } from '../lib/labels';
 import { clauseOf, clearWishes, findTerms, meaningsFor, soundsPainful, type Meaning, type Reading } from '../lib/noteTerms';
-import { buildPlan, candidates, planFrame, settleDay, type Interview, type Wishes } from '../lib/planRules';
+import { buildPlan, candidates, countDays, planFrame, settleDay, type Interview, type Wishes } from '../lib/planRules';
 import type { Complete } from './types';
 
 export function parse(json: string): Record<string, unknown> {
@@ -82,7 +82,7 @@ export async function createProposal(
   onStep: (label: string) => void = () => {},
 ): Promise<Proposal> {
   const frame = planFrame(exercises, interview, wishes);
-  if (frame.days.length === 0) throw new Error('Mit diesen Angaben bleibt keine Übung übrig. Gib weniger Beschwerden an.');
+  if (frame.days.length === 0 && countDays(interview.week, 'strength') > 0) throw new Error('Mit diesen Angaben bleibt keine Übung übrig. Gib weniger Beschwerden an.');
 
   const chosen: Exercise[][] = [];
   for (const day of frame.days) {
@@ -90,9 +90,9 @@ export async function createProposal(
     let picks: (string | undefined)[] = [];
     if (complete) {
       onStep(`Wählt Übungen für ${day.name}`);
-      picks = await pickExercises(complete, interview, day.slots, frame.pool, used, wishes);
+      picks = await pickExercises(complete, interview, day.slots, day.pool, used, wishes);
     }
-    chosen.push(settleDay(frame.pool, day, picks, used, wishes));
+    chosen.push(settleDay(day, picks, used, wishes));
   }
   return { plan: buildPlan(frame, chosen, interview, wishes, known), missing: frame.missing, byAi: complete !== null };
 }

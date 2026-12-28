@@ -6,6 +6,11 @@ export function localDate(d: Date): string {
 
 const parseDate = (iso: string) => new Date(`${iso}T12:00:00`);
 
+export function dayBefore(iso: string): string {
+  const d = parseDate(iso);
+  return localDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12));
+}
+
 /** Montag bis Sonntag der Woche, in der `iso` liegt. */
 export function weekOf(iso: string): string[] {
   const day = parseDate(iso);
