@@ -2,13 +2,23 @@
 
 Offline-Trainings-App für Android (später iOS): Expo, TypeScript, SQLite, Zustand.
 
+## Lokal starten
+
+Voraussetzung: Node.js 22 oder neuer.
+
 ```
 npm install
-npm start          # Entwicklungsserver
-npm run web        # Vorschau im Browser
-npm test           # Datenbank- und Formatierungstests
-npm run typecheck
+npm start
 ```
+
+Danach im Terminal:
+
+- `w` öffnet die App im Browser. Am besten in den Entwicklertools die Handyansicht einschalten.
+- QR-Code mit Expo Go auf dem Handy scannen. Handy und Rechner müssen im selben WLAN sein.
+
+`npm run android` baut die App nativ für Emulator oder Handy per USB und braucht Android Studio mit SDK und JDK 17.
+
+Prüfen mit `npm test` (Datenbank und Logik) und `npm run typecheck`.
 
 - `src/app`: Routen (Expo Router), verweisen nur auf `src/screens`
 - `src/db`: Schema mit Migrationen, Übungskatalog, Repositories
