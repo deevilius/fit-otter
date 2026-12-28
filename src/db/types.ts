@@ -26,6 +26,8 @@ export interface PlanExercise extends Targets {
   dayIndex: number;
   orderIndex: number;
   weightSetOn: string | null;
+  /** Heute schon trainiert, steht aber nach einem Tausch nicht mehr im Training. */
+  replaced?: true;
   exercise: Exercise;
 }
 
@@ -96,6 +98,13 @@ export interface Suggestion extends NewSuggestion {
   id: number;
   status: 'pending' | 'accepted' | 'rejected';
 }
+
+/** Geänderte Satzzahl. Sie gilt nur, solange an dieser Stelle eine Übung aus `exerciseIds` steht. */
+export interface DaySets { itemId: number; exerciseIds: string[]; targetSets: number }
+/** Eine Anpassung, die nur für einen Tag gilt. `itemId` ist die Zeile in `plan_exercises`, 0 Sätze heißt auslassen. */
+export type DayChange =
+  | { type: 'swap_exercise'; itemId: number; fromExerciseId: string; toExerciseId: string; targets: Targets }
+  | { type: 'shorten_workout'; sets: DaySets[] };
 
 /** Der Teil von expo-sqlite, den die Repositories brauchen. Tests nutzen node:sqlite dahinter. */
 export interface Db {

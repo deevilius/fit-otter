@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { addDayChanges, clearDayChanges, getDayChanges } from '../src/db/repositories/dayChanges';
 import { getExercises } from '../src/db/repositories/exercises';
 import { deleteSet, getLastWeights, getLastWorkout, getPreviousSets, getSets, getSuggestedDay, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
 import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
-import type { Db, NewSet, Plan } from '../src/db/types';
-import { dayProgress, nextOpenSet, setCount, suggestSet } from '../src/lib/workout';
+import type { DayChange, Db, NewSet, Plan } from '../src/db/types';
+import { dayProgress, nextOpenSet, setCount, suggestSet, withLogged } from '../src/lib/workout';
 import { formatKg, localDate, parseNumber, pastDay, weekOf } from '../src/lib/format';
 import { memoryDb } from './memoryDb';
 
@@ -58,6 +59,40 @@ describe('Update einer installierten App', () => {
     await seed(old);
     expect((await getActivePlan(old))!.days[0].exercises[0].weightSetOn).toBeNull();
     expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+  });
+});
+
+describe('Anpassungen für einen Tag', () => {
+  it('kommen auch in eine App mit Version 2, ohne Plan und Logs zu verlieren', async () => {
+    const old = memoryDb();
+    for (const sql of MIGRATIONS.slice(0, 2)) await old.execAsync(sql);
+    await old.execAsync('PRAGMA user_version = 2');
+    await seed(old);
+    await saveSet(old, set());
+    await migrate(old);
+    expect((await getActivePlan(old))!.days).toHaveLength(3);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+    expect(await getDayChanges(old, '2026-12-28', SEED_PLAN_ID, 0)).toEqual([]);
+  });
+
+  it('gelten nur für Datum und Trainingstag und lassen sich zurücksetzen', async () => {
+    const change: DayChange = { type: 'shorten_workout', sets: [{ itemId: 1, exerciseIds: ['leg_press'], targetSets: 2 }] };
+    await addDayChanges(db, '2026-12-28', plan.id, 0, [change, change]);
+    expect(await getDayChanges(db, '2026-12-28', plan.id, 0)).toEqual([change, change]);
+    expect(await getDayChanges(db, '2026-12-29', plan.id, 0)).toEqual([]);
+    expect(await getDayChanges(db, '2026-12-28', plan.id, 1)).toEqual([]);
+    await clearDayChanges(db, '2026-12-28', plan.id, 0);
+    expect(await getDayChanges(db, '2026-12-28', plan.id, 0)).toEqual([]);
+  });
+});
+
+describe('Nach einem Tausch mitten im Training', () => {
+  it('bleiben die gemachten Sätze sichtbar und zählen mit, ohne neue zu verlangen', () => {
+    const sets = [1, 3].map((n) => ({ ...set({ exerciseId: 'push_up', setNumber: n }), id: n }));
+    const day = withLogged(plan.days[0].exercises, sets, EXERCISES);
+    expect(day.map((e) => e.exercise.id)[0]).toBe('push_up');
+    expect(dayProgress(day, sets)).toMatchObject({ done: 2, total: 17, minutes: dayProgress(plan.days[0].exercises, []).minutes });
+    expect(nextOpenSet(day, sets, {}, 'push_up')).toEqual({ exerciseId: 'leg_press', setNumber: 1 });
   });
 });
 

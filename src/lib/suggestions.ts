@@ -1,4 +1,4 @@
-import type { Exercise, Joint, LoggedSet, NewSuggestion, Plan, PlanExercise, Suggestion, SuggestionChange } from '../db/types';
+import type { Exercise, Joint, LoggedSet, NewSuggestion, Plan, PlanExercise, Suggestion, SuggestionChange, Targets } from '../db/types';
 import { formatKg } from './format';
 import { JOINT } from './labels';
 import { exercisePool, NO_WISHES, START_KG } from './planRules';
@@ -7,6 +7,8 @@ import { exercisePool, NO_WISHES, START_KG } from './planRules';
 const PLATEAU_SESSIONS = 3;
 const MAX_SETS = 4;
 const MAX_REPS = 20;
+/** Rückenstrecker trainieren den unteren Rücken. Sie ersetzen kein Rudern oder Ziehen und umgekehrt. */
+const LOWER_BACK = new Set(['superman']);
 /** So viele Wiederholungen in Reserve heißt: das Gewicht ist zu leicht. */
 const EASY_RIR = 4;
 
@@ -67,21 +69,23 @@ export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, pai
   const sameDay = new Set(plan.days.filter((d) => d.exercises.some((e) => e.exercise.id === old.id))
     .flatMap((d) => d.exercises.map((e) => e.exercise.id)));
   const free = exercisePool(exercises, { place, joints: painful, experience: 'beginner' }, NO_WISHES)
-    .filter((e) => e.muscleGroup === old.muscleGroup && !sameDay.has(e.id) && e.jointStress.every((j) => loaded.has(j)));
+    .filter((e) => e.muscleGroup === old.muscleGroup && LOWER_BACK.has(e.id) === LOWER_BACK.has(old.id)
+      && !sameDay.has(e.id) && e.jointStress.every((j) => loaded.has(j)));
   const rank = (e: Exercise) =>
     (planned.some((p) => p.id === e.id) ? 100 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50);
   return free.sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 
-function swapTo(item: PlanExercise, to: Exercise, lastKg: Record<string, number>): SuggestionChange {
+/** Zielwerte für eine Ersatzübung mit dem zuletzt benutzten Gewicht oder einem leichten Startwert. */
+export function swapTargets(item: PlanExercise, to: Exercise, lastKg: Record<string, number>): Targets {
   const wasBodyweight = item.exercise.equipment === 'bodyweight';
   const isBodyweight = to.equipment === 'bodyweight';
   const [min, max] = wasBodyweight === isBodyweight ? [item.targetRepsMin, item.targetRepsMax] : isBodyweight ? [8, 15] : [8, 12];
-  return {
-    type: 'swap_exercise', toExerciseId: to.id,
-    targets: { targetSets: item.targetSets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: lastKg[to.id] ?? START_KG[to.id] ?? 0 },
-  };
+  return { targetSets: item.targetSets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: lastKg[to.id] ?? START_KG[to.id] ?? 0 };
 }
+
+const swapTo = (item: PlanExercise, to: Exercise, lastKg: Record<string, number>): SuggestionChange =>
+  ({ type: 'swap_exercise', toExerciseId: to.id, targets: swapTargets(item, to, lastKg) });
 
 interface Input {
   plan: Plan;

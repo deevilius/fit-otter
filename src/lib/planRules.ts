@@ -79,7 +79,7 @@ const MAKESHIFT = new Set([
 const NOT_AT_HOME = new Set(['pull_up', 'incline_db_press']);
 
 // Mehrgelenkübungen, je Muskelgruppe die bewährteste zuerst.
-const COMPOUND = new Set([
+export const COMPOUND = new Set([
   'bench_press', 'db_bench_press', 'incline_db_press', 'chest_press_machine', 'lat_pulldown', 'seated_row', 'row_machine', 'db_row',
   'barbell_row', 'overhead_press', 'db_shoulder_press', 'shoulder_press_machine', 'squat', 'goblet_squat', 'leg_press', 'lunge',
   'deadlift', 'romanian_deadlift', 'db_rdl', 'hip_thrust',

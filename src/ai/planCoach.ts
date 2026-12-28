@@ -4,7 +4,7 @@ import { clauseOf, findTerms, meaningsFor, soundsPainful, type Meaning, type Rea
 import { buildPlan, candidates, planFrame, settleDay, type Interview, type Wishes } from '../lib/planRules';
 import type { Complete } from './types';
 
-function parse(json: string): Record<string, unknown> {
+export function parse(json: string): Record<string, unknown> {
   try {
     const value: unknown = JSON.parse(json);
     return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};

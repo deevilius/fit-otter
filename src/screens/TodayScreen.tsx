@@ -1,23 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DayCoach } from '../components/DayCoach';
 import { ExerciseCard } from '../components/ExerciseCard';
+import { IconAction } from '../components/ui';
 import type { Plan, PlanDay } from '../db/types';
 import { longDate } from '../lib/format';
 import { C, F, R } from '../lib/theme';
 import { dayProgress, nextOpenSet, setCount, setsOf, type SetRef } from '../lib/workout';
-import { useAppStore } from '../store/useAppStore';
+import { useAppStore, useToday } from '../store/useAppStore';
 
 export default function TodayScreen() {
-  const { plan, today, dayIndex } = useAppStore();
-  const day = plan?.days.find((d) => d.dayIndex === dayIndex);
-  if (!plan || !day) return null;
-  // Beim Wechsel von Plan, Datum oder Trainingstag beginnt die Auswahl von vorn.
-  return <Workout key={`${plan.id}-${today}-${dayIndex}`} plan={plan} day={day} />;
+  const { plan, today, dayIndex, changes } = useAppStore();
+  const day = useToday();
+  const [coaching, setCoaching] = useState(false);
+  const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
+  if (!plan || !day || !planned) return null;
+  return (
+    <>
+      {/* Beim Wechsel von Plan, Datum oder Trainingstag und nach einer Anpassung beginnt die Auswahl von vorn. */}
+      <Workout key={`${plan.id}-${today}-${dayIndex}-${changes.length}`} plan={plan} planned={planned} day={day} onCoach={() => setCoaching(true)} />
+      {coaching && <DayCoach planned={planned} onClose={() => setCoaching(false)} />}
+    </>
+  );
 }
 
-function Workout({ plan, day }: { plan: Plan; day: PlanDay }) {
-  const { today, sets, previous, selectDay } = useAppStore();
+function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
+  const { today, sets, previous, changes, selectDay, resetDay } = useAppStore();
   const insets = useSafeAreaInsets();
   const [chosen, setChosen] = useState<SetRef | null>(null);
   const [current, setCurrent] = useState<string>();
@@ -76,7 +85,15 @@ function Workout({ plan, day }: { plan: Plan; day: PlanDay }) {
             );
           })}
         </View>
-        {day.exercises.length === 0 && <Text style={s.support}>Für diesen Tag sind keine Übungen geplant. Füge im Plan welche hinzu.</Text>}
+        {planned.exercises.length > 0 && (
+          <View style={s.coach}>
+            <IconAction label="Heute anpassen" icon="options-outline" onPress={onCoach} />
+            {changes.length > 0 && <IconAction label="Zurücksetzen" icon="arrow-undo-outline" onPress={resetDay} />}
+          </View>
+        )}
+        {changes.length > 0 && <Text style={s.support}>Das Training ist für heute angepasst. Dein Plan bleibt unverändert.</Text>}
+        {planned.exercises.length === 0 && <Text style={s.support}>Für diesen Tag sind keine Übungen geplant. Füge im Plan welche hinzu.</Text>}
+        {planned.exercises.length > 0 && day.exercises.length === 0 && <Text style={s.support}>Für heute ist keine Übung übrig. Ein anderer Trainingstag passt vielleicht besser.</Text>}
         {day.exercises.length > 0 && !open && <Text style={s.finished}>Alle Sätze sind erledigt.</Text>}
         {day.exercises.map((item) => {
           const id = item.exercise.id;
@@ -113,6 +130,7 @@ const s = StyleSheet.create({
   group: { flexDirection: 'row', gap: 3 },
   segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: C.rule },
   content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
+  coach: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16 },
   days: { height: 48, flexDirection: 'row', borderRadius: R.control, borderWidth: 1, borderColor: C.rule, overflow: 'hidden' },
   day: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: R.control - 1 },
   dayText: { color: C.muted, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },

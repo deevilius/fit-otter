@@ -1,8 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { downloadModel, getModelStatus, openModel } from '../ai/llm';
 import { createProposal, readNote, type Proposal } from '../ai/planCoach';
 import type { LoadedModel } from '../ai/types';
@@ -13,6 +11,7 @@ import { meaningsFor, wishesFrom, type Meaning, type Reading } from '../lib/note
 import type { Interview } from '../lib/planRules';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
+import { KeepAwake, Sheet } from './Sheet';
 import { Button, Chip } from './ui';
 
 type Choice = 'goal' | 'experience' | 'daysPerWeek' | 'minutes' | 'place';
@@ -37,21 +36,9 @@ type Phase =
   | { name: 'preview'; proposal: Proposal }
   | { name: 'failed'; message: string };
 
-/** Hält den Bildschirm an. useKeepAwake wirft im Web, wenn die Anzeige schneller wieder verschwindet, als die Sperre greift. */
-const KeepAwake = () => {
-  useEffect(() => {
-    const tag = 'plan-interview';
-    const active = activateKeepAwakeAsync(tag);
-    active.catch(() => {}); // ohne Sperre geht der Bildschirm eben aus
-    return () => { active.then(() => deactivateKeepAwake(tag)).catch(() => {}); };
-  }, []);
-  return null;
-};
-
 /** Kurzes Interview, aus dem ein neuer Trainingsplan entsteht. */
 export function PlanInterview({ onClose }: { onClose: () => void }) {
   const { exercises, plan, knownWeights, adoptPlan } = useAppStore();
-  const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Partial<Interview>>({});
   const [joints, setJoints] = useState<Joint[]>([]);
@@ -292,36 +279,16 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal animationType="slide" onRequestClose={back} statusBarTranslucent navigationBarTranslucent>
-      <KeyboardAvoidingView behavior="padding" style={s.screen}>
-        <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Zurück" style={s.key} onPress={back}>
-            <Ionicons name="arrow-back" size={26} color={C.ink} />
-          </Pressable>
-          <Text style={[s.small, s.flex]}>{phase.name === 'questions' ? `Frage ${step + 1} von ${NOTE_STEP + 1}` : 'Neuer Plan'}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Schließen" style={s.key} onPress={onClose}>
-            <Ionicons name="close" size={26} color={C.ink} />
-          </Pressable>
-        </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content, !footer && { paddingBottom: insets.bottom + 24 }]}>
-          <Text style={s.title} accessibilityRole="header">{title}</Text>
-          {body}
-        </ScrollView>
-        {footer && <View style={[s.footer, { paddingBottom: insets.bottom + 8 }]}>{footer}</View>}
-      </KeyboardAvoidingView>
-    </Modal>
+    <Sheet caption={phase.name === 'questions' ? `Frage ${step + 1} von ${NOTE_STEP + 1}` : 'Neuer Plan'} title={title} footer={footer}
+      onBack={back} onClose={onClose}>
+      {body}
+    </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.ground },
-  flex: { flex: 1, minWidth: 0 },
   center: { textAlign: 'center' },
   pressed: { opacity: 0.6 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 16 },
-  key: { width: 48, height: 48, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.well },
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
-  title: { color: C.ink, fontFamily: F.semi, fontSize: 24, lineHeight: 30 },
   small: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
   support: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 21 },
   name: { flexShrink: 1, color: C.ink, fontFamily: F.semi, fontSize: 16, lineHeight: 22 },
@@ -347,5 +314,4 @@ const s = StyleSheet.create({
   exercise: { flex: 1, minWidth: 0, color: C.ink, fontFamily: F.regular, fontSize: 16, lineHeight: 22 },
   target: { alignItems: 'flex-end' },
   weight: { color: C.ink, fontFamily: F.number, fontSize: 20, lineHeight: 24 },
-  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
 });

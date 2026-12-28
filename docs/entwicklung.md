@@ -33,6 +33,16 @@ Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Sätze und Gewic
 
 Offene Vorschläge werden jedes Mal neu berechnet. Eine Entscheidung gilt für die Einheit, auf der der Vorschlag beruht, und ändert nur diesen Trainingstag. Ein Ersatz belastet nie ein Gelenk, das der Plan bisher ausspart.
 
+## Coach
+
+„Heute anpassen“ auf Start und Training liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
+
+1. `src/lib/dayRules.ts` erkennt Zeitangaben, Müdigkeit und eindeutige Sätze wie „Beinpresse ist besetzt“ selbst.
+2. Nur zu unklaren Begriffen fragt `src/ai/dayCoach.ts` die KI, falls sie schon geladen ist. Danach prüft die Person die Deutung. Der Coach lädt die KI nicht herunter.
+3. `proposeDay` berechnet die Vorschläge: erst Ersatz oder Auslassen, dann ein Satz weniger bei Müdigkeit, zuletzt Kürzen auf die Zeit. Zusatzübungen verlieren ihre Sätze vor den Grundübungen, gemachte Sätze bleiben immer erhalten.
+
+Nach jeder Entscheidung wird neu gerechnet.
+
 ## Release
 
 1. Einträge sammeln sich in `CHANGELOG.md` unter „Unveröffentlicht“.
