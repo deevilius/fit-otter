@@ -6,6 +6,7 @@ import { migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
 import type { Db, Exercise, Joint, LoggedSet, Plan, PlanExercise, Suggestion } from '../src/db/types';
 import { planSuggestions, substitute } from '../src/lib/suggestions';
+import { EFFORT } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
 
 const TODAY = '2026-12-28';
@@ -44,7 +45,8 @@ describe('Steigerung', () => {
   });
 
   it('erkennt an der RIR ein zu leichtes Gewicht', () => {
-    expect(suggest(bench, session('bench_press', '2026-12-21', 40, [9, 9, 9], { rir: 4 }))).toMatchObject([{ change: { toKg: 42.5 } }]);
+    expect(suggest(bench, session('bench_press', '2026-12-21', 40, [9, 9, 9], { rir: EFFORT.easy }))).toMatchObject([{ change: { toKg: 42.5 } }]);
+    expect(suggest(bench, session('bench_press', '2026-12-21', 40, [9, 9, 9], { rir: EFFORT.right }))).toEqual([]);
     expect(suggest(bench, session('bench_press', '2026-12-21', 40, [9, 9, 9], { rir: 3 }))).toEqual([]);
     expect(suggest(bench, session('bench_press', '2026-12-21', 40, [7, 7, 7], { rir: 4 }))).toEqual([]);
   });

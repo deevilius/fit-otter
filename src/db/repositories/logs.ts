@@ -38,6 +38,13 @@ export async function setPainFlag(
     [pain, date, planId, dayIndex, exerciseId]);
 }
 
+/** Setzt die Anstrengung für alle Sätze einer Übung an diesem Tag. */
+export async function setEffort(db: Db, date: string, planId: string, dayIndex: number, exerciseId: string, rir: number): Promise<void> {
+  await db.runAsync(
+    'UPDATE workout_logs SET rir = ? WHERE date = ? AND plan_id = ? AND day_index = ? AND exercise_id = ?',
+    [rir, date, planId, dayIndex, exerciseId]);
+}
+
 /**
  * Alle Sätze der letzten Einheit vor `date`, in der die Übung vorkam. Derselbe Trainingstag geht vor, weil dieselbe
  * Übung an zwei Tagen verschiedene Ziele haben kann.

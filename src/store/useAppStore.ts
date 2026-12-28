@@ -10,7 +10,7 @@ import type { DayChange, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, N
 import { applyDayChanges } from '../lib/dayRules';
 import { localDate, weekOf } from '../lib/format';
 import { planSuggestions } from '../lib/suggestions';
-import { withLogged } from '../lib/workout';
+import { EFFORT, withLogged, type Effort } from '../lib/workout';
 
 export interface SetInput {
   exerciseId: string;
@@ -46,6 +46,8 @@ interface AppState {
   saveSet: (input: SetInput) => Promise<void>;
   deleteSet: (id: number) => Promise<void>;
   setPain: (exerciseId: string, joint: Joint | null) => Promise<void>;
+  /** Anstrengung für alle heutigen Sätze einer Übung. */
+  setEffort: (exerciseId: string, effort: Effort) => Promise<void>;
   savePlanExercise: (id: number, exerciseId: string, targets: Targets) => Promise<void>;
   addPlanExercise: (dayIndex: number, exerciseId: string, targets: Targets) => Promise<void>;
   removePlanExercise: (id: number) => Promise<void>;
@@ -190,6 +192,13 @@ export const useAppStore = create<AppState>((set, get) => {
       if (!plan) return;
       set({ pain: { ...pain, [exerciseId]: joint } });
       await enqueue(async () => logs.setPainFlag(await getDb(), today, plan.id, dayIndex, exerciseId, joint));
+      await reloadSets();
+    },
+
+    setEffort: async (exerciseId, effort) => {
+      const { plan, today, dayIndex } = get();
+      if (!plan) return;
+      await enqueue(async () => logs.setEffort(await getDb(), today, plan.id, dayIndex, exerciseId, EFFORT[effort]));
       await reloadSets();
     },
 

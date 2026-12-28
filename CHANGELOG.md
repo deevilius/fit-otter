@@ -4,6 +4,10 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Training viel einfacher: Es ist immer nur eine Übung zu sehen, mit großen Tasten für Gewicht, Wiederholungen und „Geschafft“. Übersicht, Schmerz melden und „Heute anpassen“ liegen hinter zwei Tasten am unteren Rand
+- Nach jedem Satz läuft eine große Pausenuhr, die sich verlängern oder überspringen lässt
+- Nach jeder Übung fragt die App „Wie war’s?“ mit Leicht, Genau richtig oder Schwer. Das ersetzt das Feld RIR
+- Start und Plan zeigen weniger Zahlen. Gewicht, Sätze und Wiederholungen im Plan erscheinen nach dem Antippen einer Übung
 - Training für heute anpassen: Schreib zum Beispiel „Schulter zwickt, habe nur 35 Minuten“, und die App schlägt Ersatzübungen, weniger Sätze oder Auslassen vor. Der Plan bleibt unverändert, und die Anpassung lässt sich zurücksetzen
 - Behoben: Nach einem Übungstausch mitten im Training bleiben die schon gemachten Sätze sichtbar und zählen mit
 - Behoben: Rückenstrecker werden nicht mehr als Ersatz fürs Rudern vorgeschlagen
@@ -11,6 +15,6 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 - Eigenen Trainingsplan aus einem kurzen Interview erstellen. Die KI läuft auf dem Gerät und wird dafür einmalig geladen (1,1 GB), ohne sie stellt die App den Plan nach festen Regeln zusammen
 - Neun weitere Übungen, vor allem für zu Hause
 - Startseite mit Wochenübersicht, nächstem Training und letzter Einheit. Der Tab „Heute“ heißt jetzt „Training“
-- Trainingstag mit Sätzen, Gewicht, Wiederholungen, RIR und Schmerzmarkierung protokollieren
+- Trainingstag mit Sätzen, Gewicht, Wiederholungen und Schmerzmarkierung protokollieren
 - Trainingsplan ansehen und Übungen ändern, tauschen, ergänzen und entfernen
 - Vorgabe für den nächsten Satz aus der letzten Einheit oder dem Plan

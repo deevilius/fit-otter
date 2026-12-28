@@ -135,7 +135,7 @@ function suggestFor({ plan, exercises, item, sessions, latest, decided, painful,
   if (allAtTop || allEasy) {
     const why = allAtTop
       ? `Du hast in allen ${targetSets} Sätzen mindestens ${targetRepsMax} Wiederholungen geschafft.`
-      : `In jedem Satz wären noch mindestens ${EASY_RIR} Wiederholungen gegangen.`;
+      : 'Alle Sätze waren leicht.';
     if (exercise.equipment === 'bodyweight' && kg === 0) {
       // Ein Satz mehr würde das heute fertige Training wieder öffnen.
       if (last.date === today) return null;

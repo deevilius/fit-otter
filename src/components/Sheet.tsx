@@ -32,14 +32,21 @@ export function Sheet({ caption, title, footer, onBack, onClose, children }: {
   );
 }
 
-/** Hält den Bildschirm an. useKeepAwake wirft im Web, wenn die Anzeige schneller wieder verschwindet, als die Sperre greift. */
-export const KeepAwake = () => {
+// Sperren und Lösen laufen nacheinander. Sonst löst das Aufräumen beim Verlängern die gerade neu gesetzte Sperre.
+let awake: Promise<void> = Promise.resolve();
+const queueAwake = (task: () => Promise<void>) => { awake = awake.then(task).catch(() => {}); }; // ohne Sperre geht der Bildschirm eben aus
+
+/**
+ * Hält den Bildschirm an. useKeepAwake wirft im Web, wenn die Anzeige schneller wieder verschwindet, als die Sperre greift.
+ * Mit `until` (Millisekunden) darf er danach wieder ausgehen. Jeder Zweck braucht ein eigenes `tag`.
+ */
+export const KeepAwake = ({ tag = 'ki-arbeitet', until }: { tag?: string; until?: number }) => {
   useEffect(() => {
-    const tag = 'ki-arbeitet';
-    const active = activateKeepAwakeAsync(tag);
-    active.catch(() => {}); // ohne Sperre geht der Bildschirm eben aus
-    return () => { active.then(() => deactivateKeepAwake(tag)).catch(() => {}); };
-  }, []);
+    queueAwake(() => activateKeepAwakeAsync(tag));
+    const release = () => queueAwake(() => deactivateKeepAwake(tag));
+    const timer = until === undefined ? undefined : setTimeout(release, Math.max(0, until - Date.now()));
+    return () => { clearTimeout(timer); release(); };
+  }, [tag, until]);
   return null;
 };
 
