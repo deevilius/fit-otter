@@ -1,0 +1,69 @@
+name: APK bauen
+description: Baut die APK und nutzt dabei schon übersetzte C++-Teile, vor allem die KI-Bibliothek llama.rn.
+
+inputs:
+  save:
+    description: Neu Übersetztes speichern. Nur Speicher vom Branch main können spätere Releases lesen.
+    default: 'false'
+  only-if-missing:
+    description: Nichts bauen, wenn für diese Paketversionen schon ein Speicher da ist.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    # Die Versionsnummer der App steht auch in package-lock.json, ändert am C++-Code aber nichts.
+    - name: Speicher benennen
+      id: key
+      shell: bash
+      run: |
+        hash="$(node -p "
+          const { packages } = require('./package-lock.json');
+          delete packages[''];
+          require('crypto').createHash('sha256').update(JSON.stringify(packages)).digest('hex')")"
+        echo "key=native-arm64-v1-$hash" >> "$GITHUB_OUTPUT"
+    # Passt der Speicher nicht genau, hilft der letzte trotzdem: ccache und ThinLTO prüfen jede Datei einzeln.
+    - name: Speicher laden
+      id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/native-cache
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: native-arm64-v1-
+    - uses: actions/setup-node@v7
+      if: inputs.only-if-missing != 'true' || steps.cache.outputs.cache-hit != 'true'
+      with:
+        node-version: 24
+        cache: npm
+    - uses: actions/setup-java@v6
+      if: inputs.only-if-missing != 'true' || steps.cache.outputs.cache-hit != 'true'
+      with:
+        distribution: temurin
+        java-version: 17
+    - name: APK bauen
+      if: inputs.only-if-missing != 'true' || steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        NODE_ENV: production
+        CCACHE_DIR: /home/runner/native-cache/ccache
+        CCACHE_MAXSIZE: 2G
+        # Das NDK wird jedes Mal frisch installiert. Es zählt sein Inhalt, nicht das Datum.
+        CCACHE_COMPILERCHECK: content
+        CCACHE_SLOPPINESS: pch_defines,time_macros
+        RNLLAMA_THINLTO_CACHE_DIR: /home/runner/native-cache/thinlto
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ccache
+        mkdir -p "$CCACHE_DIR" "$RNLLAMA_THINLTO_CACHE_DIR"
+        ccache --zero-stats
+        npm ci --include=dev
+        npx expo prebuild --platform android --no-install
+        (cd android && ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a)
+        ccache --show-stats
+        du -sh "$CCACHE_DIR" "$RNLLAMA_THINLTO_CACHE_DIR"
+    - name: Speicher sichern
+      if: inputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/native-cache
+        key: ${{ steps.key.outputs.key }}

@@ -67,6 +67,8 @@ Die Download-Seite entsteht in `scripts/downloadPage.mjs` und enthält immer nur
 
 Ohne Signaturschlüssel bricht der Workflow vor dem Bau ab. Ist er nachgetragen, genügt „Re-run“. Im Actions-Tab lässt sich „Release“ auch von Hand starten, dann gibt es nur eine Test-APK als Artefakt und keine Veröffentlichung. Auch dafür muss der Schlüssel hinterlegt sein.
 
+Am längsten dauert dabei die KI-Bibliothek `llama.rn`, deren C++-Code jedes Mal übersetzt wird. `.github/workflows/native-cache.yml` hält das Ergebnis auf `main` bereit, das Release lädt es nur noch. Nach neuen Paketversionen füllt sich der Speicher auf `main` von selbst neu. Ein Release direkt danach oder ohne Speicher klappt auch, dauert aber bis zu einer halben Stunde.
+
 Die APK ist für 64-Bit-ARM gebaut, also für praktisch alle Android-Handys der letzten Jahre. Sie läuft nicht im x86-Emulator.
 
 ## Signaturschlüssel einmalig anlegen
