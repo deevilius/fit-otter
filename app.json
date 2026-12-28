@@ -2,7 +2,7 @@
   "expo": {
     "name": "Fitness",
     "slug": "fitness-app",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -19,7 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "de.offlinefitness.app",
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -32,7 +32,14 @@
       "expo-sqlite",
       "expo-system-ui",
       "llama.rn",
-      ["expo-splash-screen", { "backgroundColor": "#FFC83D", "image": "./assets/splash-icon.png", "imageWidth": 200 }]
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFC83D",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200
+        }
+      ]
     ]
   }
 }
