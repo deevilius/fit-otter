@@ -97,8 +97,8 @@ export const Check = ({ size, color }: { size: number; color: string }) => (
 const stepped = (value: string, delta: number, min: number) => formatKg(Math.max(min, (parseNumber(value) ?? min) + delta));
 
 /** Zahl zwischen zwei sehr großen Tasten. Tippen auf die Zahl öffnet die Zifferntastatur. */
-export function BigStepper({ name, unit, value, onChange, step, min = 0, valid, compact = false, tight = false }: {
-  name: string; unit: string; value: string; onChange: (text: string) => void; step: number; min?: number; valid: boolean; compact?: boolean; tight?: boolean;
+export function BigStepper({ name, unit, value, onChange, step, min = 0, valid, compact = false, tight = false, placeholder }: {
+  placeholder?: string; name: string; unit: string; value: string; onChange: (text: string) => void; step: number; min?: number; valid: boolean; compact?: boolean; tight?: boolean;
 }) {
   const key = (icon: 'remove' | 'add', label: string, delta: number) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${name} ${label}`} onPress={() => onChange(stepped(value, delta, min))}
@@ -111,7 +111,7 @@ export function BigStepper({ name, unit, value, onChange, step, min = 0, valid, 
       {key('remove', 'verringern', -step)}
       <View style={s.stepperValue}>
         <TextInput style={[s.stepperNumber, tight && s.stepperTight, !valid && { color: C.problem }]} value={value} onChangeText={onChange} inputMode="decimal"
-          selectTextOnFocus maxLength={6} maxFontSizeMultiplier={1.1} accessibilityLabel={name} />
+          selectTextOnFocus maxLength={6} maxFontSizeMultiplier={1.1} accessibilityLabel={name} placeholder={placeholder} placeholderTextColor={C.ghost} />
         <Text style={s.stepperUnit} maxFontSizeMultiplier={1.1}>{unit}</Text>
       </View>
       {key('add', 'erhöhen', step)}

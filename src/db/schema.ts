@@ -73,6 +73,27 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_day_changes ON day_changes (date, plan_id, day_index);
   `,
+  // Feste Wochentage (0 = Montag) und Ausdauertage. Ohne Wochentag bleibt der Plan eine Abfolge.
+  // `running_since` ist der Start der laufenden Uhr in Millisekunden, `seconds` die Zeit davor.
+  `
+  ALTER TABLE workout_plans ADD COLUMN created_on TEXT;
+  ALTER TABLE plan_days ADD COLUMN weekday INTEGER;
+  ALTER TABLE plan_days ADD COLUMN place TEXT;
+  ALTER TABLE plan_days ADD COLUMN activity TEXT;
+  ALTER TABLE plan_days ADD COLUMN target_minutes INTEGER;
+  CREATE TABLE cardio_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    plan_id TEXT NOT NULL,
+    day_index INTEGER NOT NULL,
+    activity TEXT NOT NULL,
+    seconds INTEGER NOT NULL DEFAULT 0,
+    running_since INTEGER,
+    distance_km REAL,
+    finished INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (date, plan_id, day_index)
+  );
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

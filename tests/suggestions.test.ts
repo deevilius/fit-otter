@@ -15,7 +15,8 @@ const row = (id: string, over: Partial<PlanExercise> = {}): PlanExercise => ({
   id: 1, dayIndex: 0, orderIndex: 0, weightSetOn: null, exercise: find(id),
   targetSets: 3, targetRepsMin: 8, targetRepsMax: 12, targetWeightKg: 40, ...over,
 });
-const planOf = (...exercises: PlanExercise[]): Plan => ({ id: 'p', name: 'Test', targetDaysPerWeek: 3, days: [{ dayIndex: 0, name: 'A', exercises }] });
+const NO_WEEKDAY = { weekday: null, place: null, cardio: null };
+const planOf = (...exercises: PlanExercise[]): Plan => ({ id: 'p', name: 'Test', targetDaysPerWeek: 3, createdOn: null, days: [{ ...NO_WEEKDAY, dayIndex: 0, name: 'A', exercises }] });
 
 let nextId = 1;
 const session = (exerciseId: string, date: string, weightKg: number, reps: number[], over: { rir?: number; painFlag?: Joint; dayIndex?: number } = {}): LoggedSet[] =>
@@ -144,11 +145,11 @@ describe('Schmerz und Ersatz', () => {
   it('bleibt bei den Geräten des Plans und nimmt nichts, was am selben Tag schon dran ist', () => {
     const home = planOf(row('db_shoulder_press'), row('push_up'));
     for (const e of home.days[0].exercises.map((x) => x.exercise)) {
-      const to = substitute(home, EXERCISES, e, []);
+      const to = substitute(home, EXERCISES, e, [], 0);
       expect(['dumbbell', 'bodyweight'], e.id).toContain(to!.equipment);
       expect(to!.muscleGroup).toBe(e.muscleGroup);
     }
-    expect(substitute(planOf(row('bench_press'), row('chest_press_machine')), EXERCISES, find('bench_press'), ['shoulder'])).toBeNull();
+    expect(substitute(planOf(row('bench_press'), row('chest_press_machine')), EXERCISES, find('bench_press'), ['shoulder'], 0)).toBeNull();
   });
 
   it('hebt ein von Hand gesenktes Gewicht nicht wieder an', () => {
@@ -158,9 +159,9 @@ describe('Schmerz und Ersatz', () => {
 
   it('bringt kein Gelenk ins Spiel, das gemeldet wurde oder im Plan fehlt', () => {
     const plan = planOf(row('chest_press_machine'), row('lateral_raise'));
-    expect(substitute(plan, EXERCISES, find('chest_press_machine'), [])!.jointStress).toContain('shoulder');
-    expect(substitute(plan, EXERCISES, find('chest_press_machine'), ['shoulder'])).toBeNull();
-    expect(substitute(planOf(row('chest_press_machine')), EXERCISES, find('chest_press_machine'), [])).toBeNull();
+    expect(substitute(plan, EXERCISES, find('chest_press_machine'), [], 0)!.jointStress).toContain('shoulder');
+    expect(substitute(plan, EXERCISES, find('chest_press_machine'), ['shoulder'], 0)).toBeNull();
+    expect(substitute(planOf(row('chest_press_machine')), EXERCISES, find('chest_press_machine'), [], 0)).toBeNull();
   });
 
   it('gibt zwei Übungen nicht denselben Ersatz', () => {
@@ -174,9 +175,9 @@ describe('Schmerz und Ersatz', () => {
 
 describe('Gleiche Übung an zwei Tagen', () => {
   const twice: Plan = {
-    id: 'p', name: 'Test', targetDaysPerWeek: 2, days: [
-      { dayIndex: 0, name: 'A', exercises: [row('bench_press', { targetSets: 4, targetRepsMin: 4, targetRepsMax: 6 })] },
-      { dayIndex: 1, name: 'B', exercises: [row('bench_press', { id: 2, dayIndex: 1, targetRepsMin: 6, targetRepsMax: 10 })] },
+    id: 'p', name: 'Test', targetDaysPerWeek: 2, createdOn: null, days: [
+      { ...NO_WEEKDAY, dayIndex: 0, name: 'A', exercises: [row('bench_press', { targetSets: 4, targetRepsMin: 4, targetRepsMax: 6 })] },
+      { ...NO_WEEKDAY, dayIndex: 1, name: 'B', exercises: [row('bench_press', { id: 2, dayIndex: 1, targetRepsMin: 6, targetRepsMax: 10 })] },
     ],
   };
 
@@ -250,7 +251,7 @@ describe('Entscheidung', () => {
     expect((await getActivePlan(db))!.days[1].exercises.at(-1)).toMatchObject({ targetSets: 4, targetWeightKg: 45 });
     await log([10, 10, 10], 'shoulder');
     expect(await evaluate()).not.toEqual([]);
-    await createPlan(db, 'neu', { name: 'Neu', days: [{ name: 'A', exercises: [] }] });
+    await createPlan(db, 'neu', { name: 'Neu', days: [{ name: 'A', exercises: [] }] }, TODAY);
     expect(await evaluate()).toEqual([]);
   });
 

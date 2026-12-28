@@ -4,6 +4,12 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Woche selbst zusammenstellen: Beim Erstellen eines Plans wählst du für jeden Wochentag Krafttraining, Ausdauer oder Ruhetag, im Fitnessstudio, zu Hause oder draußen
+- Ausdauertage zum Beispiel mit Joggen, Radfahren oder Rudergerät. Eine große Uhr läuft mit, am Ende trägst du Minuten und auf Wunsch Kilometer ein
+- Die Startseite zeigt, was heute dran ist, kennt Ruhetage und bietet ein verpasstes Training dieser Woche zum Nachholen an
+- Trainings unter „Plan“ auf einen anderen Wochentag legen oder mit einem anderen Tag tauschen. Übungen und Gewichte bleiben erhalten
+- Ersatzübungen passen zum Ort des Trainingstags
+
 ## 1.2.0 (2026-12-28)
 
 - Neues Aussehen: helle, kräftige Farben und Klotz, eine Kugelhantel mit Gesicht. Er trainiert mit, schläft in der Pause und jubelt am Ende. Die Farbe des Bildschirms zeigt, ob gerade ein Satz, die Pause oder der Abschluss dran ist. App-Symbol und Startbild sind auch neu

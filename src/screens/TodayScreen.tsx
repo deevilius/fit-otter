@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CardioView } from '../components/CardioView';
 import { DayCoach } from '../components/DayCoach';
 import { EffortView } from '../components/EffortView';
 import { Klotz } from '../components/Klotz';
@@ -12,7 +13,7 @@ import { SetView } from '../components/SetView';
 import { KeepAwake } from '../components/Sheet';
 import { BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
 import type { Plan, PlanDay, PlanExercise } from '../db/types';
-import { JOINT } from '../lib/labels';
+import { dayLabel, JOINT } from '../lib/labels';
 import { finishedKlotz, groundFor, moodFor, type Moment } from '../lib/klotz';
 import { C, F, R } from '../lib/theme';
 import {
@@ -21,17 +22,46 @@ import {
 import { useAppStore, useToday } from '../store/useAppStore';
 
 export default function TodayScreen() {
-  const { plan, today, dayIndex, changes } = useAppStore();
+  const { plan, today, dayIndex, changes, resting, cardio } = useAppStore();
   const day = useToday();
   const [coaching, setCoaching] = useState(false);
   const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
   if (!plan || !day || !planned) return null;
+  if (resting || planned.cardio) return <QuietDay key={`${plan.id}-${cardio?.date ?? today}-${dayIndex}-${resting}`} plan={plan} day={planned} />;
   return (
     <>
       {/* Beim Wechsel von Plan, Datum oder Trainingstag und nach einer Anpassung beginnt die Auswahl von vorn. */}
       <Workout key={`${plan.id}-${today}-${dayIndex}-${changes.length}`} plan={plan} planned={planned} day={day} onCoach={() => setCoaching(true)} />
       {coaching && <DayCoach planned={planned} onClose={() => setCoaching(false)} />}
     </>
+  );
+}
+
+/** Tage ohne Sätze: Ruhetag und Ausdauer. */
+function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
+  const { resting, cardio, selectDay } = useAppStore();
+  const insets = useSafeAreaInsets();
+  const klotz = finishedKlotz(useUsableHeight());
+  const [overview, setOverview] = useState(false);
+  const moment: Moment = resting ? 'rest' : cardio?.finished ? 'finished' : 'set';
+  return (
+    <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, backgroundColor: groundFor(moment) }]}>
+      {!resting && day.cardio ? <CardioView day={day} target={day.cardio} log={cardio} /> : (
+        <>
+          <View style={s.finished}>
+            {klotz > 0 && <Klotz mood={moodFor('rest')} height={klotz} />}
+            <Text style={s.finishedTitle} accessibilityRole="header">Heute ist Ruhetag</Text>
+            <Text style={s.support}>Als Nächstes {dayLabel(day)}</Text>
+          </View>
+          <View style={s.main}><BigButton label="Trotzdem trainieren" onPress={() => selectDay(day.dayIndex)} /></View>
+        </>
+      )}
+      <View style={s.bar}><BarKey label="Übersicht" onPress={() => setOverview(true)} /></View>
+      {overview && (
+        <OverviewSheet plan={plan} day={resting ? { ...day, dayIndex: -1, name: 'Ruhetag', exercises: [] } : day} sets={[]} onClose={() => setOverview(false)}
+          onExercise={() => {}} onAddSet={() => {}} onDay={(dayIndex) => { setOverview(false); void selectDay(dayIndex); }} />
+      )}
+    </KeyboardAvoidingView>
   );
 }
 

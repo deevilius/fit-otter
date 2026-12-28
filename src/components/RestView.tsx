@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { formatClock } from '../lib/format';
 import { moodFor, restKlotz } from '../lib/klotz';
 import { C, F } from '../lib/theme';
 import { restLeft } from '../lib/workout';
+import { Clock } from './Clock';
 import { Klotz } from './Klotz';
 import { BigButton, useUsableHeight } from './ui';
 
@@ -28,12 +28,7 @@ export function RestView({ endsAt, next, pain, failed, onExtend, onDone, onUndo 
       <ScrollView style={s.flex} contentContainerStyle={s.content}>
         <Text style={s.title} accessibilityRole="header">Kurz verschnaufen</Text>
         {klotz > 0 && !pain && !failed && <Klotz mood={moodFor('rest')} height={klotz} />}
-        {/* Fredoka hat verschieden breite Ziffern. Feste Breiten halten die Uhr ruhig. */}
-        <View style={s.clock} accessible accessibilityRole="timer" accessibilityLabel={formatClock(left)}>
-          {[...formatClock(left)].map((char, i) => (
-            <Text key={i} style={[s.digit, char === ':' && s.colon]} maxFontSizeMultiplier={1.1}>{char}</Text>
-          ))}
-        </View>
+        <Clock seconds={left} />
         <View>
           <Text style={s.support}>Gleich</Text>
           <Text style={s.next}>{next}</Text>
@@ -56,9 +51,6 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, gap: 12 },
   title: { color: C.ink, fontFamily: F.semi, fontSize: 28, lineHeight: 34 },
-  clock: { flexDirection: 'row' },
-  digit: { width: 68, color: C.ink, fontFamily: F.semi, fontSize: 104, lineHeight: 116, textAlign: 'center' },
-  colon: { width: 34 },
   support: { color: C.muted, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   next: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26, textAlign: 'center' },
   footer: { paddingHorizontal: 16, gap: 4 },

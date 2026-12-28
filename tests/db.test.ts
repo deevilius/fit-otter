@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDayChanges, clearDayChanges, getDayChanges } from '../src/db/repositories/dayChanges';
 import { getExercises } from '../src/db/repositories/exercises';
-import { deleteSet, getLastWeights, getLastWorkout, getPreviousSets, getSets, getSuggestedDay, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
+import { deleteSet, getLastWeights, getLastStarted, getLastWorkout, getPreviousSets, getSets, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
 import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
 import type { DayChange, Db, NewSet, Plan } from '../src/db/types';
 import { dayProgress, nextOpenSet, setCount, suggestSet, withLogged } from '../src/lib/workout';
+import { suggestDay } from '../src/lib/week';
 import { formatKg, localDate, parseNumber, pastDay, weekOf } from '../src/lib/format';
 import { memoryDb } from './memoryDb';
 
@@ -166,7 +167,7 @@ describe('Neuer Plan', () => {
   it('wird aktiv, übersteht den Neustart und lässt Logs und alten Plan stehen', async () => {
     await saveSet(db, set({ weightKg: 40 }));
     await saveSet(db, set({ setNumber: 2, weightKg: 42.5 }));
-    await createPlan(db, 'plan_1', next);
+    await createPlan(db, 'plan_1', next, '2026-12-28');
     await migrate(db);
     await seed(db);
     const active = (await getActivePlan(db))!;
@@ -178,7 +179,7 @@ describe('Neuer Plan', () => {
 
   it('wird ganz oder gar nicht gespeichert', async () => {
     const broken = { ...next, days: [...next.days, { name: 'Tag 2', exercises: [{ ...next.days[0].exercises[0], exerciseId: 'gibt_es_nicht' }] }] };
-    await expect(createPlan(db, 'plan_1', broken)).rejects.toThrow();
+    await expect(createPlan(db, 'plan_1', broken, '2026-12-28')).rejects.toThrow();
     expect((await getActivePlan(db))!.id).toBe(SEED_PLAN_ID);
   });
 });
@@ -215,13 +216,14 @@ describe('Protokoll', () => {
     expect((await getPreviousSets(db, 'bench_press', '2026-12-28', plan.id, 2))[0].weightKg).toBe(50);
   });
 
-  it('schlägt den nächsten Trainingstag vor', async () => {
-    expect(await getSuggestedDay(db, plan, '2026-12-28')).toBe(0);
+  it('schlägt ohne Wochentage den nächsten Trainingstag vor', async () => {
+    const suggested = async (today: string) => suggestDay(plan, today, await getLastStarted(db, plan.id, today)).dayIndex;
+    expect(await suggested('2026-12-28')).toBe(0);
     await saveSet(db, set());
-    expect(await getSuggestedDay(db, plan, '2026-12-28')).toBe(0);
-    expect(await getSuggestedDay(db, plan, '2026-12-29')).toBe(1);
+    expect(await suggested('2026-12-28')).toBe(0);
+    expect(await suggested('2026-12-29')).toBe(1);
     await saveSet(db, set({ date: '2026-12-30', dayIndex: 2, exerciseId: 'squat' }));
-    expect(await getSuggestedDay(db, plan, '2027-01-01')).toBe(0);
+    expect(await suggested('2027-01-01')).toBe(0);
   });
 });
 

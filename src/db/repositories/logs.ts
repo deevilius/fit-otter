@@ -1,4 +1,5 @@
-import type { Db, Joint, LastWorkout, LoggedSet, NewSet, Plan } from '../types';
+import { dayBefore } from '../../lib/format';
+import type { Db, Joint, LastWorkout, LoggedSet, NewSet } from '../types';
 
 interface LogRow {
   id: number; date: string; plan_id: string; day_index: number; exercise_id: string; set_number: number;
@@ -69,26 +70,39 @@ export async function getLastWeights(db: Db): Promise<Record<string, { kg: numbe
   return Object.fromEntries(rows.map((r) => [r.exercise_id, { kg: r.weight_kg, date: r.date }]));
 }
 
-/** Tage mit mindestens einem Satz, `from` und `to` eingeschlossen. */
+// Sätze und abgeschlossene Ausdauertrainings, je Datum und Trainingstag eine Zeile.
+const WORKOUTS = `
+  SELECT date, plan_id, day_index, COUNT(*) AS set_count, MAX(id) AS last_id, 1 AS strength FROM workout_logs GROUP BY date, plan_id, day_index
+  UNION ALL
+  SELECT date, plan_id, day_index, 0, id, 0 FROM cardio_logs WHERE finished = 1`;
+
+/** Tage mit mindestens einem Satz oder Ausdauertraining, `from` und `to` eingeschlossen. */
 export async function getTrainedDates(db: Db, from: string, to: string): Promise<string[]> {
   return (await db.getAllAsync<{ date: string }>(
-    'SELECT DISTINCT date FROM workout_logs WHERE date BETWEEN ? AND ? ORDER BY date', [from, to])).map((r) => r.date);
+    `SELECT DISTINCT date FROM (${WORKOUTS}) WHERE date BETWEEN ? AND ? ORDER BY date`, [from, to])).map((r) => r.date);
+}
+
+/** Trainingstage des Plans, die von `from` bis `to` trainiert wurden. */
+export async function getDoneDays(db: Db, planId: string, from: string, to: string): Promise<number[]> {
+  return (await db.getAllAsync<{ day_index: number }>(
+    `SELECT DISTINCT day_index FROM (${WORKOUTS}) WHERE plan_id = ? AND date BETWEEN ? AND ? ORDER BY day_index`, [planId, from, to])).map((r) => r.day_index);
 }
 
 /** Letzte Einheit des Plans vor `date`. */
 export async function getLastWorkout(db: Db, planId: string, date: string): Promise<LastWorkout | null> {
   const last = await db.getFirstAsync<{ date: string; day_index: number; set_count: number }>(
-    `SELECT date, day_index, COUNT(*) AS set_count FROM workout_logs WHERE plan_id = ? AND date < ?
-     GROUP BY date, day_index ORDER BY date DESC, MAX(id) DESC LIMIT 1`, [planId, date]);
+    `SELECT date, day_index, set_count FROM (${WORKOUTS}) WHERE plan_id = ? AND date < ?
+     ORDER BY date DESC, strength DESC, last_id DESC LIMIT 1`, [planId, date]);
   return last && { date: last.date, dayIndex: last.day_index, setCount: last.set_count };
 }
 
-/** Heute begonnener Tag, sonst der Tag nach dem zuletzt trainierten. */
-export async function getSuggestedDay(db: Db, plan: Plan, date: string): Promise<number> {
-  const last = await db.getFirstAsync<{ date: string; day_index: number }>(
-    'SELECT date, day_index FROM workout_logs WHERE plan_id = ? ORDER BY date DESC, id DESC LIMIT 1', [plan.id]);
-  if (!last) return plan.days[0].dayIndex;
-  const position = plan.days.findIndex((d) => d.dayIndex === last.day_index);
-  if (last.date === date && position >= 0) return last.day_index;
-  return plan.days[(position + 1) % plan.days.length].dayIndex;
+/** Zuletzt begonnenes Training des Plans. Eine offene Uhr von heute oder gestern geht vor, am selben Tag dann Kraft. */
+export async function getLastStarted(db: Db, planId: string, today: string): Promise<{ date: string; dayIndex: number; open: boolean } | null> {
+  const last = await db.getFirstAsync<{ date: string; day_index: number; open: number }>(
+    `SELECT date, day_index, (priority = 2 AND date >= ?2) AS open FROM (
+       SELECT date, day_index, id, 1 AS priority FROM workout_logs WHERE plan_id = ?1
+       UNION ALL
+       SELECT date, day_index, id, CASE WHEN finished = 1 THEN 0 ELSE 2 END FROM cardio_logs WHERE plan_id = ?1)
+     ORDER BY open DESC, date DESC, priority DESC, id DESC LIMIT 1`, [planId, dayBefore(today)]);
+  return last && { date: last.date, dayIndex: last.day_index, open: last.open === 1 };
 }

@@ -6,28 +6,35 @@ import { createProposal, readNote, type Proposal } from '../ai/planCoach';
 import type { LoadedModel } from '../ai/types';
 import type { Joint } from '../db/types';
 import { formatKg } from '../lib/format';
-import { EXPERIENCE, GOAL, JOINT, MUSCLE, PLACE } from '../lib/labels';
+import { EXPERIENCE, GOAL, JOINT, MUSCLE, PLACE, WEEKDAY } from '../lib/labels';
 import { meaningsFor, wishesFrom, type Meaning, type Reading } from '../lib/noteTerms';
-import type { Interview } from '../lib/planRules';
+import { countDays, EMPTY_WEEK, MAX_STRENGTH_DAYS, type DayChoice, type Interview, type Week } from '../lib/planRules';
 import { moodFor } from '../lib/klotz';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
 import { Klotz } from './Klotz';
 import { KeepAwake, Sheet } from './Sheet';
 import { Button, Chip } from './ui';
+import { DayOptions, WeekRows } from './WeekPicker';
 
-type Choice = 'goal' | 'experience' | 'daysPerWeek' | 'minutes' | 'place';
+type Choice = 'goal' | 'experience' | 'minutes' | 'cardioMinutes';
+type Step = 'week' | Choice | 'joints' | 'note';
 const entries = <K extends string>(labels: Record<K, string>) => (Object.keys(labels) as K[]).map((value) => ({ value, label: labels[value] }));
 
-const CHOICES: { key: Choice; question: string; options: { value: string | number; label: string }[] }[] = [
-  { key: 'goal', question: 'Was möchtest du erreichen?', options: entries(GOAL) },
-  { key: 'experience', question: 'Wie viel Erfahrung hast du mit Krafttraining?', options: entries(EXPERIENCE) },
-  { key: 'daysPerWeek', question: 'Wie oft pro Woche willst du trainieren?', options: [2, 3, 4, 5].map((n) => ({ value: n, label: `${n}-mal` })) },
-  { key: 'minutes', question: 'Wie viel Zeit hast du pro Training?', options: [30, 45, 60, 75].map((n) => ({ value: n, label: `${n} Minuten` })) },
-  { key: 'place', question: 'Wo trainierst du?', options: entries(PLACE) },
-];
-const JOINTS_STEP = CHOICES.length;
-const NOTE_STEP = JOINTS_STEP + 1;
+const minutes = (...values: number[]) => values.map((n) => ({ value: n, label: `${n} Minuten` }));
+const CHOICES: Record<Choice, { question: string; options: { value: string | number; label: string }[] }> = {
+  goal: { question: 'Was möchtest du erreichen?', options: entries(GOAL) },
+  experience: { question: 'Wie viel Erfahrung hast du mit Krafttraining?', options: entries(EXPERIENCE) },
+  minutes: { question: 'Wie viel Zeit hast du pro Krafttraining?', options: minutes(30, 45, 60, 75) },
+  cardioMinutes: { question: 'Wie lange soll ein Ausdauertraining dauern?', options: minutes(20, 30, 45, 60) },
+};
+
+/** Nur Fragen, die zur gewählten Woche passen. */
+function stepsFor(week: Week): Step[] {
+  const cardio: Step[] = countDays(week, 'cardio') > 0 ? ['cardioMinutes'] : [];
+  return cardio.length > 0 && countDays(week, 'strength') === 0 ? ['week', ...cardio]
+    : ['week', 'goal', 'experience', 'minutes', ...cardio, 'joints', 'note'];
+}
 const MEANING_LABEL: Record<Meaning, string> = { more: 'Mehr davon', pain: 'Tut weh', avoid: 'Weglassen', other: 'Egal' };
 
 type Phase =
@@ -42,7 +49,10 @@ type Phase =
 export function PlanInterview({ onClose }: { onClose: () => void }) {
   const { exercises, plan, knownWeights, adoptPlan } = useAppStore();
   const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Partial<Interview>>({});
+  const [week, setWeek] = useState<Week>(EMPTY_WEEK);
+  /** Wochentag, für den gerade gewählt wird. */
+  const [picking, setPicking] = useState<number | null>(null);
+  const [answers, setAnswers] = useState<Partial<Pick<Interview, Choice>>>({});
   const [joints, setJoints] = useState<Joint[]>([]);
   const [note, setNote] = useState('');
   const [phase, setPhase] = useState<Phase>({ name: 'questions' });
@@ -59,7 +69,10 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
   };
   useEffect(() => stop, []);
 
-  const interview = { ...answers, joints, note } as Interview;
+  const steps = stepsFor(week);
+  const current = steps[step];
+  const strengthDays = countDays(week, 'strength');
+  const interview = { ...answers, week, joints, note } as Interview;
 
   const start = async (work: (signal: AbortSignal, show: (next: Phase) => void) => Promise<void>) => {
     run.current?.abort();
@@ -73,10 +86,10 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const build = async (readings: Reading[], show: (next: Phase) => void) => {
+  const build = async (readings: Reading[], show: (next: Phase) => void, input = interview) => {
     show({ name: 'working', label: 'Stellt deinen Plan zusammen' });
     const used = model.current;
-    const proposal = await createProposal(exercises, interview, wishesFrom(readings, exercises), await knownWeights(),
+    const proposal = await createProposal(exercises, input, wishesFrom(readings, exercises), await knownWeights(),
       used?.complete ?? null, (label) => show({ name: 'working', label }));
     show({ name: 'preview', proposal });
     // Rund 1,5 GB Arbeitsspeicher, die ab hier niemand mehr braucht.
@@ -107,7 +120,8 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
     if (!signal.aborted) await create(true);
   });
 
-  const finishQuestions = () => start(async (signal, show) => {
+  const finishQuestions = (input = interview) => start(async (signal, show) => {
+    if (strengthDays === 0) return build([], show, input); // für Ausdauer gibt es nichts auszuwählen
     show({ name: 'working', label: 'Einen Moment' });
     const status = await getModelStatus().catch(() => 'unsupported' as const);
     if (signal.aborted) return;
@@ -121,6 +135,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
   };
 
   const back = () => {
+    if (picking !== null) return setPicking(null);
     if (phase.name === 'questions') return step > 0 ? setStep(step - 1) : onClose();
     stop();
     setPhase({ name: 'questions' });
@@ -141,8 +156,31 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
   let body: ReactNode = null;
   let footer: ReactNode = null;
 
-  if (phase.name === 'questions' && step < CHOICES.length) {
-    const { key, question, options } = CHOICES[step];
+  if (phase.name === 'questions' && picking !== null) {
+    title = WEEKDAY[picking];
+    const choose = (choice: DayChoice | null) => {
+      setWeek(week.map((d, i) => (i === picking ? choice : d)));
+      setPicking(null);
+    };
+    body = <DayOptions value={week[picking]} onChoose={choose} />;
+  } else if (phase.name === 'questions' && current === 'week') {
+    title = 'Wie sieht deine Woche aus?';
+    const tooMany = strengthDays > MAX_STRENGTH_DAYS;
+    body = (
+      <>
+        <Text style={s.support}>Tippe auf einen Tag und wähle, was du dort machen möchtest.</Text>
+        <WeekRows week={week} onPick={setPicking} />
+      </>
+    );
+    footer = (
+      <>
+        {tooMany && <Text style={[s.support, s.center]}>Lass mindestens einen Tag ohne Krafttraining, damit sich deine Muskeln erholen.</Text>}
+        <Button label="Weiter" disabled={tooMany || week.every((d) => d === null)} onPress={() => setStep(1)} />
+      </>
+    );
+  } else if (phase.name === 'questions' && current !== 'joints' && current !== 'note' && current !== 'week') {
+    const key = current;
+    const { question, options } = CHOICES[key];
     title = question;
     body = (
       <View style={s.options}>
@@ -151,7 +189,12 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
           return (
             <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected }}
               style={({ pressed }) => [s.option, selected && s.optionOn, pressed && s.pressed]}
-              onPress={() => { setAnswers({ ...answers, [key]: value }); setStep(step + 1); }}>
+              onPress={() => {
+                const next = { ...answers, [key]: value };
+                setAnswers(next);
+                if (step + 1 < steps.length) setStep(step + 1);
+                else void finishQuestions({ ...interview, ...next } as Interview);
+              }}>
               <Text style={s.name}>{label}</Text>
               <Ionicons name="chevron-forward" size={20} color={C.muted} />
             </Pressable>
@@ -159,11 +202,11 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
         })}
       </View>
     );
-  } else if (phase.name === 'questions' && step === JOINTS_STEP) {
+  } else if (phase.name === 'questions' && current === 'joints') {
     title = 'Hast du irgendwo Beschwerden?';
     body = (
       <>
-        <Text style={s.support}>Übungen, die diese Stellen stark belasten, lässt der Plan weg. Kläre Schmerzen, die bleiben, bitte ärztlich ab.</Text>
+        <Text style={s.support}>Übungen, die diese Stellen stark belasten, lässt der Plan weg. Kläre Schmerzen, die bleiben, bitte ärztlich ab.{countDays(week, 'cardio') > 0 && ' Deine Ausdauertage ändern sich dadurch nicht.'}</Text>
         <View style={s.chips}>
           {entries(JOINT).map(({ value, label }) => (
             <Chip key={value} label={label} selected={joints.includes(value)}
@@ -172,7 +215,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
         </View>
       </>
     );
-    footer = <Button label={joints.length > 0 ? 'Weiter' : 'Keine Beschwerden'} onPress={() => setStep(NOTE_STEP)} />;
+    footer = <Button label={joints.length > 0 ? 'Weiter' : 'Keine Beschwerden'} onPress={() => setStep(step + 1)} />;
   } else if (phase.name === 'questions') {
     title = 'Was ist dir noch wichtig?';
     body = (
@@ -182,7 +225,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
           placeholder="Mehr Rücken, lieber Kurzhanteln, kein Kreuzheben" placeholderTextColor={C.muted} />
       </>
     );
-    footer = <Button label="Plan erstellen" onPress={finishQuestions} />;
+    footer = <Button label="Plan erstellen" onPress={() => finishQuestions()} />;
   } else if (phase.name === 'model') {
     title = 'KI auf dein Gerät laden';
     body = (
@@ -241,15 +284,16 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
     body = (
       <>
         <Text style={s.support}>
-          {proposal.byAi ? 'Übungen von der KI ausgewählt. ' : 'Ohne KI nach festen Regeln zusammengestellt. '}
-          Die Gewichte sind leichte Startwerte oder deine zuletzt benutzten. Du kannst danach alles unter Plan ändern.
+          {strengthDays === 0 ? 'Du kannst Tage und Dauer danach unter Plan ändern.' : proposal.byAi ? 'Übungen von der KI ausgewählt. ' : 'Ohne KI nach festen Regeln zusammengestellt. '}
+          {strengthDays > 0 && 'Die Gewichte sind leichte Startwerte oder deine zuletzt benutzten. Du kannst danach alles unter Plan ändern.'}
         </Text>
         {proposal.missing.length > 0 && (
           <Text style={s.support}>Keine passende Übung gibt es mit deinen Angaben für: {proposal.missing.map((m) => MUSCLE[m]).join(', ')}.</Text>
         )}
-        {proposal.plan.days.map((day) => (
-          <View key={day.name} style={s.card}>
-            <Text style={s.day}>{day.name}</Text>
+        {WEEKDAY.map((weekday, i) => ({ weekday, day: proposal.plan.days.find((d) => d.weekday === i) })).map(({ weekday, day }) => (day ? (
+          <View key={weekday} style={s.card}>
+            <Text style={s.small}>{weekday}{day.place && `, ${PLACE[day.place]}`}</Text>
+            <Text style={s.day}>{day.name}{day.cardio && `, ${day.cardio.minutes} Minuten`}</Text>
             {day.exercises.map((e) => (
               <View key={e.exerciseId} style={s.item}>
                 <Text style={s.exercise}>{exercises.find((x) => x.id === e.exerciseId)?.name}</Text>
@@ -260,7 +304,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
               </View>
             ))}
           </View>
-        ))}
+        ) : <Text key={weekday} style={[s.small, s.rest]}>{weekday}: Ruhetag</Text>))}
       </>
     );
     footer = (
@@ -281,7 +325,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Sheet caption={phase.name === 'questions' ? `Frage ${step + 1} von ${NOTE_STEP + 1}` : 'Neuer Plan'} title={title} footer={footer}
+    <Sheet caption={phase.name === 'questions' ? `Frage ${step + 1} von ${steps.length}` : 'Neuer Plan'} title={title} footer={footer}
       onBack={back} onClose={onClose}>
       {body}
     </Sheet>
@@ -312,6 +356,7 @@ const s = StyleSheet.create({
   reading: { gap: 12, padding: 16, borderRadius: R.surface, backgroundColor: C.surface },
   card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16 },
   day: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26, paddingBottom: 12 },
+  rest: { paddingHorizontal: 16 },
   item: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: C.rule },
   exercise: { flex: 1, minWidth: 0, color: C.ink, fontFamily: F.regular, fontSize: 16, lineHeight: 22 },
   target: { alignItems: 'flex-end' },

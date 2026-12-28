@@ -1,15 +1,17 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import { getDb } from '../db/client';
+import * as cardioLogs from '../db/repositories/cardio';
 import * as dayChanges from '../db/repositories/dayChanges';
 import { getExercises } from '../db/repositories/exercises';
 import * as logs from '../db/repositories/logs';
 import * as plans from '../db/repositories/plans';
 import * as suggestions from '../db/repositories/suggestions';
-import type { DayChange, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, Suggestion, Targets } from '../db/types';
+import type { Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, PlanDay, Suggestion, Targets } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
 import { localDate, weekOf } from '../lib/format';
 import { planSuggestions } from '../lib/suggestions';
+import { suggestDay } from '../lib/week';
 import { EFFORT, withLogged, type Effort } from '../lib/workout';
 
 export interface SetInput {
@@ -25,12 +27,18 @@ interface AppState {
   error: string | null;
   today: string;
   dayIndex: number;
+  /** Heute ist Ruhetag und nichts anderes gewählt. `dayIndex` ist dann das nächste Training. */
+  resting: boolean;
   plan: Plan | null;
   exercises: Exercise[];
   sets: LoggedSet[];
   previous: Record<string, LoggedSet[]>;
-  /** Tage dieser Woche mit mindestens einem Satz. */
+  /** Tage dieser Woche mit Training. */
   trainedDates: string[];
+  /** Trainingstage des Plans, die diese Woche schon gemacht wurden. */
+  doneDays: number[];
+  /** Heutiges Ausdauertraining des gewählten Tages. */
+  cardio: CardioLog | null;
   lastWorkout: LastWorkout | null;
   /** Schmerzangabe je Übung, auch bevor der erste Satz gespeichert ist. */
   pain: Record<string, Joint | null>;
@@ -43,6 +51,8 @@ interface AppState {
   init: () => Promise<void>;
   refreshDate: () => Promise<void>;
   selectDay: (dayIndex: number) => Promise<void>;
+  /** Zurück zu dem, was heute dran ist. */
+  selectToday: () => Promise<void>;
   saveSet: (input: SetInput) => Promise<void>;
   deleteSet: (id: number) => Promise<void>;
   setPain: (exerciseId: string, joint: Joint | null) => Promise<void>;
@@ -54,15 +64,22 @@ interface AppState {
   /** Bekannte Gewichte für einen neuen Plan: im jetzigen Plan später gesetzt, sonst zuletzt trainiert. */
   knownWeights: () => Promise<Record<string, KnownWeight>>;
   adoptPlan: (plan: NewPlan) => Promise<void>;
+  startCardio: () => Promise<void>;
+  pauseCardio: () => Promise<void>;
+  finishCardio: (seconds: number, distanceKm: number | null) => Promise<void>;
+  discardCardio: () => Promise<void>;
+  moveDay: (dayIndex: number, weekday: number) => Promise<void>;
+  setCardioMinutes: (dayIndex: number, minutes: number) => Promise<void>;
   decideSuggestion: (id: number, accept: boolean) => Promise<void>;
   adjustDay: (changes: DayChange[]) => Promise<void>;
   resetDay: () => Promise<void>;
 }
 
 export const useAppStore = create<AppState>((set, get) => {
-  async function loadTrainedDates(today: string) {
+  async function loadWeek(plan: Plan, today: string) {
+    const db = await getDb();
     const week = weekOf(today);
-    return logs.getTrainedDates(await getDb(), week[0], week[6]);
+    return { trainedDates: await logs.getTrainedDates(db, week[0], week[6]), doneDays: await logs.getDoneDays(db, plan.id, week[0], week[6]) };
   }
 
   async function loadDay(plan: Plan, today: string, dayIndex: number) {
@@ -77,9 +94,15 @@ export const useAppStore = create<AppState>((set, get) => {
     }
     const pain: Record<string, Joint | null> = {};
     for (const s of sets) pain[s.exerciseId] = s.painFlag;
-    const trainedDates = await loadTrainedDates(today);
+    const cardio = await cardioLogs.getCardio(db, today, plan.id, dayIndex);
     const lastWorkout = await logs.getLastWorkout(db, plan.id, today);
-    return { plan, today, dayIndex, changes, sets, previous, pain, trainedDates, lastWorkout };
+    return { plan, today, dayIndex, changes, sets, previous, pain, cardio, ...await loadWeek(plan, today), lastWorkout };
+  }
+
+  /** Lädt das Training, das heute dran ist. */
+  async function loadToday(plan: Plan, today: string) {
+    const { dayIndex, resting } = suggestDay(plan, today, await logs.getLastStarted(await getDb(), plan.id, today));
+    return { ...await loadDay(plan, today, dayIndex), resting };
   }
 
   // Sätze und Vorschläge werden nacheinander geschrieben. Sonst entstünden Vorschläge doppelt, oder ein Satz geriete in
@@ -112,9 +135,9 @@ export const useAppStore = create<AppState>((set, get) => {
     const { plan, today, dayIndex } = get();
     if (!plan) return;
     const sets = await logs.getSets(await getDb(), today, plan.id, dayIndex);
-    const trainedDates = await loadTrainedDates(today);
+    const week = await loadWeek(plan, today);
     // Wurde inzwischen ein anderer Tag geladen, gehören diese Sätze nicht mehr dazu.
-    if (get().today === today && get().dayIndex === dayIndex) set({ sets, trainedDates });
+    if (get().today === today && get().dayIndex === dayIndex) set({ sets, ...week });
     void evaluate();
   }
 
@@ -130,16 +153,32 @@ export const useAppStore = create<AppState>((set, get) => {
     await evaluate();
   }
 
+  /** Schreibt am Ausdauertraining und lädt es neu. Es gehört zu dem Tag, an dem die Uhr gestartet wurde. */
+  async function changeCardio(write: (db: Db, date: string, planId: string, day: PlanDay & { cardio: Cardio }) => Promise<void>) {
+    const { plan, today, dayIndex, cardio: log } = get();
+    const day = plan?.days.find((d) => d.dayIndex === dayIndex);
+    if (!plan || !day?.cardio) return;
+    const { cardio } = day;
+    const date = log?.date ?? today;
+    await enqueue(async () => write(await getDb(), date, plan.id, { ...day, cardio }));
+    await reloadDay();
+    // Ist das Training von gestern erledigt, geht es mit dem von heute weiter.
+    if (date !== today && !get().cardio) set(await loadToday(plan, today));
+  }
+
   return {
     status: 'loading',
     error: null,
     today: localDate(new Date()),
     dayIndex: 0,
+    resting: false,
     plan: null,
     exercises: [],
     sets: [],
     previous: {},
     trainedDates: [],
+    doneDays: [],
+    cardio: null,
     lastWorkout: null,
     pain: {},
     changes: [],
@@ -152,7 +191,7 @@ export const useAppStore = create<AppState>((set, get) => {
         const plan = await plans.getActivePlan(db);
         if (!plan) throw new Error('Kein Trainingsplan gefunden.');
         const today = localDate(new Date());
-        const day = await loadDay(plan, today, await logs.getSuggestedDay(db, plan, today));
+        const day = await loadToday(plan, today);
         set({ ...day, exercises: await getExercises(db), status: 'ready' });
         void evaluate();
       } catch (e) {
@@ -164,13 +203,18 @@ export const useAppStore = create<AppState>((set, get) => {
       const { plan, today } = get();
       const now = localDate(new Date());
       if (!plan || now === today) return;
-      set(await loadDay(plan, now, await logs.getSuggestedDay(await getDb(), plan, now)));
+      set(await loadToday(plan, now));
       void evaluate();
     },
 
     selectDay: async (dayIndex) => {
       const { plan, today } = get();
-      if (plan) set(await loadDay(plan, today, dayIndex));
+      if (plan) set({ ...await loadDay(plan, today, dayIndex), resting: false });
+    },
+
+    selectToday: async () => {
+      const { plan, today } = get();
+      if (plan) set(await loadToday(plan, today));
     },
 
     saveSet: async (input) => {
@@ -232,10 +276,33 @@ export const useAppStore = create<AppState>((set, get) => {
 
     adoptPlan: async (newPlan) => {
       const db = await getDb();
-      await plans.createPlan(db, `plan_${Date.now()}`, newPlan);
+      await plans.createPlan(db, `plan_${Date.now()}`, newPlan, get().today);
       const plan = await plans.getActivePlan(db);
-      if (plan) set(await loadDay(plan, get().today, plan.days[0].dayIndex));
+      if (plan) set(await loadToday(plan, get().today));
       await evaluate();
+    },
+
+    startCardio: () => changeCardio((db, date, planId, day) => cardioLogs.startCardio(db, date, planId, day.dayIndex, day.cardio.activity, Date.now())),
+    pauseCardio: () => changeCardio((db, date, planId, day) => cardioLogs.pauseCardio(db, date, planId, day.dayIndex, Date.now())),
+    finishCardio: (seconds, distanceKm) => changeCardio((db, date, planId, day) =>
+      cardioLogs.finishCardio(db, date, planId, day.dayIndex, day.cardio.activity, seconds, distanceKm)),
+    discardCardio: () => changeCardio((db, date, planId, day) => cardioLogs.deleteCardio(db, date, planId, day.dayIndex)),
+
+    moveDay: async (dayIndex, weekday) => {
+      const { plan } = get();
+      if (!plan) return;
+      await enqueue(async () => plans.moveDay(await getDb(), plan.id, dayIndex, weekday));
+      const moved = await plans.getActivePlan(await getDb());
+      if (!moved) return;
+      const loaded = await loadToday(moved, get().today);
+      set({ ...loaded, pain: { ...get().pain, ...loaded.pain } });
+    },
+
+    setCardioMinutes: async (dayIndex, minutes) => {
+      const { plan } = get();
+      if (!plan) return;
+      await enqueue(async () => plans.setCardioMinutes(await getDb(), plan.id, dayIndex, minutes));
+      await reloadDay();
     },
 
     decideSuggestion: async (id, accept) => {

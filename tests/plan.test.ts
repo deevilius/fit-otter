@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { createProposal, readNote } from '../src/ai/planCoach';
 import type { Complete } from '../src/ai/types';
 import { EXERCISES } from '../src/db/seed';
-import type { Joint } from '../src/db/types';
+import type { Joint, Place } from '../src/db/types';
 import { clauseOf, findTerms, meaningsFor, soundsPainful, wishesFrom, type Meaning } from '../src/lib/noteTerms';
-import { exercisePool, NO_WISHES, type DaysPerWeek, type Interview, type Minutes, type Place } from '../src/lib/planRules';
+import { exercisePool, NO_WISHES, type DayChoice, type Interview, type Minutes, type Week } from '../src/lib/planRules';
 
+const strength = (place: Place): DayChoice => ({ kind: 'strength', place });
+/** `count` Krafttage ab Montag, der Rest ist frei. */
+const weekOf = (count: number, place: Place = 'gym'): Week => Array.from({ length: 7 }, (_, i) => (i < count ? strength(place) : null));
 const interview = (over: Partial<Interview> = {}): Interview => ({
-  goal: 'muscle', experience: 'returning', daysPerWeek: 3, minutes: 45, place: 'gym', joints: [], note: '', ...over,
+  goal: 'muscle', experience: 'returning', week: weekOf(3), minutes: 45, cardioMinutes: 30, joints: [], note: '', ...over,
 });
 const find = (id: string) => EXERCISES.find((e) => e.id === id)!;
 const words = (note: string) => findTerms(note, EXERCISES).map((t) => t.word);
@@ -16,11 +19,11 @@ const read = (note: string, meaning: Meaning) => wishesFrom(findTerms(note, EXER
 describe('Planregeln', () => {
   it('ergeben für jede Kombination einen gültigen Plan', async () => {
     for (const place of ['gym', 'dumbbells', 'none'] as Place[]) {
-      for (const daysPerWeek of [2, 3, 4, 5] as DaysPerWeek[]) {
+      for (const daysPerWeek of [1, 2, 3, 4, 5, 6]) {
         for (const minutes of [30, 45, 60, 75] as Minutes[]) {
           for (const experience of ['beginner', 'returning', 'advanced'] as const) {
-            const input = interview({ place, daysPerWeek, minutes, experience });
-            const pool = exercisePool(EXERCISES, input, NO_WISHES).map((e) => e.id);
+            const input = interview({ week: weekOf(daysPerWeek, place), minutes, experience });
+            const pool = exercisePool(EXERCISES, { ...input, place }, NO_WISHES).map((e) => e.id);
             const { plan } = await createProposal(EXERCISES, input, NO_WISHES, {}, null);
             expect(plan.days).toHaveLength(daysPerWeek);
             for (const day of plan.days) {
@@ -36,6 +39,43 @@ describe('Planregeln', () => {
     }
   });
 
+  it('machen aus der gewählten Woche Kraft- und Ausdauertage mit festen Wochentagen', async () => {
+    const gym = strength('gym');
+    const run: DayChoice = { kind: 'cardio', place: 'outside', activity: 'running' };
+    const { plan, missing } = await createProposal(EXERCISES, interview({
+      week: [gym, run, gym, { kind: 'cardio', place: 'home', activity: 'rower' }, run, gym, null],
+    }), NO_WISHES, {}, null);
+    expect(plan.name).toBe('3× Kraft, 3× Ausdauer');
+    expect(plan.days.map((d) => [d.weekday, d.name, d.place, d.cardio?.minutes])).toEqual([
+      [0, 'Ganzkörper A', 'gym', undefined], [1, 'Joggen', 'outside', 30], [2, 'Ganzkörper B', 'gym', undefined],
+      [3, 'Rudergerät', 'home', 30], [4, 'Joggen', 'outside', 30], [5, 'Ganzkörper C', 'gym', undefined],
+    ]);
+    expect(missing).toEqual([]);
+  });
+
+  it('nehmen an jedem Tag nur Übungen, die am Ort möglich sind', async () => {
+    const { plan } = await createProposal(EXERCISES, interview({ week: [strength('gym'), strength('none'), strength('dumbbells'), null, null, null, null] }), NO_WISHES, {}, null);
+    const equipment = plan.days.map((d) => new Set(d.exercises.map((e) => find(e.exerciseId).equipment)));
+    expect(equipment[0].has('machine') || equipment[0].has('barbell')).toBe(true);
+    expect([...equipment[1]]).toEqual(['bodyweight']);
+    expect([...equipment[2]].every((e) => e === 'dumbbell' || e === 'bodyweight')).toBe(true);
+  });
+
+  it('lassen keinen Krafttag ausfallen, wenn ihm am Ort die Übungen fehlen', async () => {
+    const week = [strength('gym'), strength('gym'), strength('gym'), strength('none'), strength('gym'), null, null];
+    const wishes = { ...NO_WISHES, avoid: EXERCISES.filter((e) => e.muscleGroup === 'core').map((e) => e.id) };
+    const { plan } = await createProposal(EXERCISES, interview({ week, joints: ['lower_back'] }), wishes, {}, null);
+    expect(plan.days.map((d) => d.weekday)).toEqual([0, 1, 2, 3, 4]);
+    expect(plan.days[3].exercises.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('kommen ganz ohne Krafttage aus', async () => {
+    const week: Week = [{ kind: 'cardio', place: 'outside', activity: 'walking' }, null, null, null, null, null, null];
+    const { plan } = await createProposal(EXERCISES, interview({ week }), NO_WISHES, {}, null);
+    expect(plan.days).toHaveLength(1);
+    expect(plan.name).toBe('1× Ausdauer pro Woche');
+  });
+
   it('schonen jedes angegebene Gelenk und nennen, was dadurch fehlt', async () => {
     for (const joint of ['shoulder', 'elbow', 'wrist', 'lower_back', 'hip', 'knee', 'ankle'] as Joint[]) {
       const { plan } = await createProposal(EXERCISES, interview({ joints: [joint] }), NO_WISHES, {}, null);
@@ -45,14 +85,14 @@ describe('Planregeln', () => {
   });
 
   it('weichen auf Ganzkörpertage aus, bevor ein Tag fast leer bleibt', async () => {
-    const { plan } = await createProposal(EXERCISES, interview({ place: 'dumbbells', daysPerWeek: 5, joints: ['shoulder'] }), NO_WISHES, {}, null);
+    const { plan } = await createProposal(EXERCISES, interview({ week: weekOf(5, 'dumbbells'), joints: ['shoulder'] }), NO_WISHES, {}, null);
     expect(plan.days.map((d) => d.name)).toEqual(['A', 'B', 'C', 'D', 'E'].map((x) => `Ganzkörper ${x}`));
     for (const day of plan.days) expect(day.exercises.length).toBeGreaterThanOrEqual(3);
   });
 
   it('geben Einsteigern keine schweren Langhantelübungen, außer sie wünschen sie sich', () => {
     const beginner = interview({ experience: 'beginner' });
-    const ids = (wishes = NO_WISHES) => exercisePool(EXERCISES, beginner, wishes).map((e) => e.id);
+    const ids = (wishes = NO_WISHES) => exercisePool(EXERCISES, { ...beginner, place: 'gym' }, wishes).map((e) => e.id);
     expect(ids()).not.toContain('deadlift');
     expect(ids({ ...NO_WISHES, exercises: ['deadlift'] })).toContain('deadlift');
   });
@@ -137,7 +177,7 @@ describe('KI', () => {
   });
 
   it('wählt die Übungen, und die Regeln ersetzen Unpassendes und Doppeltes', async () => {
-    const input = interview({ daysPerWeek: 4, minutes: 45 });
+    const input = interview({ week: weekOf(4), minutes: 45 });
     const chosen = await createProposal(EXERCISES, input, NO_WISHES, {}, async (_m, schema) => {
       const { properties } = schema as { properties: Record<string, { enum: string[] }> };
       return JSON.stringify(Object.fromEntries(Object.entries(properties).map(([k, v]) => [k, v.enum.at(-1)])));

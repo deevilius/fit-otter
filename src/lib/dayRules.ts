@@ -238,7 +238,7 @@ export function proposeDay(
     if (!found || done >= item.targetSets || settled.includes(key)) continue;
     const { why, skip } = found;
     const asPlanned = { ...plan, days: plan.days.map((d) => (d.dayIndex === day.dayIndex ? current : d)) };
-    const to = done === 0 && !skip ? substitute(asPlanned, usable, exercise, joints) : null;
+    const to = done === 0 && !skip ? substitute(asPlanned, usable, exercise, joints, day.dayIndex) : null;
     propose(to ? {
       key, title: exercise.name, lines: [`Heute ${to.name}`], reason: why,
       change: { type: 'swap_exercise', itemId: item.id, fromExerciseId: exercise.id, toExerciseId: to.id, targets: swapTargets(item, to, lastKg) },
