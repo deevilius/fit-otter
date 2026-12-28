@@ -7,7 +7,6 @@ import { PlanInterview } from '../components/PlanInterview';
 import { SuggestionCard } from '../components/SuggestionCard';
 import { IconAction } from '../components/ui';
 import type { PlanDay, PlanExercise } from '../db/types';
-import { formatKg } from '../lib/format';
 import { MUSCLE } from '../lib/labels';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
@@ -43,10 +42,6 @@ export default function PlanScreen() {
                   <Text style={s.name}>{item.exercise.name}</Text>
                   <Text style={s.small}>{MUSCLE[item.exercise.muscleGroup]}</Text>
                 </View>
-                <View style={s.target}>
-                  {item.targetWeightKg > 0 && <Text style={s.weight}>{formatKg(item.targetWeightKg)} kg</Text>}
-                  <Text style={s.reps}>{item.targetSets} × {item.targetRepsMin}–{item.targetRepsMax}</Text>
-                </View>
                 <Ionicons name="chevron-forward" size={20} color={C.muted} />
               </Pressable>
             ))}
@@ -72,9 +67,6 @@ const s = StyleSheet.create({
   day: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
   minutes: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 20 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, borderTopWidth: 1, borderTopColor: C.rule },
-  name: { color: C.ink, fontFamily: F.semi, fontSize: 16, lineHeight: 22 },
-  target: { alignItems: 'flex-end' },
-  weight: { color: C.ink, fontFamily: F.number, fontSize: 22, lineHeight: 26 },
-  reps: { color: C.muted, fontFamily: F.number, fontSize: 16, lineHeight: 20 },
+  name: { color: C.ink, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
   add: { borderTopWidth: 1, borderTopColor: C.rule, paddingVertical: 4 },
 });

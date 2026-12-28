@@ -23,6 +23,9 @@ export function pastDay(iso: string, today: string): string {
   return `am ${days < 7 ? parseDate(iso).toLocaleDateString('de-DE', { weekday: 'long' }) : shortDate(iso)}`;
 }
 
+/** 72 wird zu "1:12". */
+export const formatClock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
 export const formatKg = (kg: number): string => String(Math.round(kg * 100) / 100).replace('.', ',');
 
 /** Liest "22,5" oder "22.5". Ungültiges und Negatives ergibt null. */

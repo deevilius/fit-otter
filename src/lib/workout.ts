@@ -33,6 +33,30 @@ export function dayProgress(day: PlanExercise[], sets: LoggedSet[]) {
   };
 }
 
+/** Die wievielte der geplanten Übungen ist das? 0, wenn sie heute nicht mehr geplant ist. */
+export function exercisePosition(day: PlanExercise[], exerciseId: string) {
+  const planned = day.filter((e) => !e.replaced);
+  return { position: planned.findIndex((e) => e.exercise.id === exerciseId) + 1, total: planned.length };
+}
+
+export const exerciseDone = (item: PlanExercise, sets: LoggedSet[]) => setsOf(sets, item.exercise.id).length >= item.targetSets;
+
+/** Ist mit Satz `setNumber` gerade der letzte Satz dazugekommen, `extra` zusätzliche mitgezählt? `before` sind die Sätze vor dem Speichern. */
+export function finishesExercise(item: PlanExercise, before: LoggedSet[], setNumber: number, extra = 0): boolean {
+  const logged = setsOf(before, item.exercise.id);
+  return !item.replaced && !logged.some((l) => l.setNumber === setNumber) && logged.length + 1 === item.targetSets + extra;
+}
+
+/** So lange dauert die Pause nach einem Satz, in Sekunden. */
+export const REST_SECONDS = 90;
+
+/** Restliche Pause in ganzen Sekunden. Beide Zeiten sind Millisekunden. */
+export const restLeft = (endsAt: number, now: number) => Math.max(0, Math.ceil((endsAt - now) / 1000));
+
+/** Antwort auf „Wie war’s?“, gespeichert als Wiederholungen in Reserve (RIR). Ab 4 gilt das Gewicht als zu leicht. */
+export const EFFORT = { easy: 4, right: 2, hard: 0 } as const;
+export type Effort = keyof typeof EFFORT;
+
 /** Vorbelegung eines offenen Satzes. `logged` und `previous` gehören zur selben Übung. */
 export function suggestSet(item: PlanExercise, setNumber: number, logged: LoggedSet[], previous: LoggedSet[]) {
   const before = logged.filter((l) => l.setNumber < setNumber).sort((a, b) => b.setNumber - a.setNumber)[0];

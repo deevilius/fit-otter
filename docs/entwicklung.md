@@ -22,12 +22,16 @@ Das Interview unter „Plan“ benutzt Qwen3 1.7B, das die App beim ersten Mal v
 
 Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Sätze und Gewichte fest. Die KI deutet den Freitext und wählt die Übungen aus den erlaubten aus (`src/ai/planCoach.ts`).
 
+## Training
+
+`src/screens/TodayScreen.tsx` zeigt immer nur eine Ansicht: Satz, „Wie war’s?“, Pause oder Abschluss. Der Hauptknopf liegt überall an derselben Stelle, deshalb reagiert `BigButton` nach jedem Wechsel 600 ms nicht. Die Antwort auf „Wie war’s?“ steht als RIR in `workout_logs` (Leicht 4, Genau richtig 2, Schwer 0). Die Pause (`REST_SECONDS`) lebt nur im Speicher.
+
 ## Vorschläge
 
 `src/lib/suggestions.ts` bewertet nach jedem Satz und bei jedem Start die Einheiten des aktiven Plans. Je Übung und Trainingstag gibt es höchstens einen Vorschlag, der erste zutreffende gilt. Außer bei Schmerz zählen nur Einheiten mit allen geplanten Sätzen:
 
 1. Schmerz gemeldet: Ersatzübung für dieselbe Muskelgruppe, die das Gelenk nicht belastet, sonst 10 % weniger Gewicht.
-2. Alle geplanten Sätze am oberen Ende des Zielbereichs oder jeder Satz mit RIR 4 und mehr: mehr Gewicht, ohne Gewicht mehr Sätze oder Wiederholungen.
+2. Alle geplanten Sätze am oberen Ende des Zielbereichs oder jeder Satz mit RIR 4 und mehr („Leicht“): mehr Gewicht, ohne Gewicht mehr Sätze oder Wiederholungen.
 3. Zweimal hintereinander meist unter dem Zielbereich: 10 % weniger Gewicht.
 4. Drei Einheiten mit gleichem Gewicht ohne Fortschritt: 10 % weniger, beim nächsten Plateau eine andere Übung.
 
@@ -35,7 +39,7 @@ Offene Vorschläge werden jedes Mal neu berechnet. Eine Entscheidung gilt für d
 
 ## Coach
 
-„Heute anpassen“ auf Start und Training liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
+„Heute anpassen“ auf Start und im Training unter „Problem?“ liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
 
 1. `src/lib/dayRules.ts` erkennt Zeitangaben, Müdigkeit und eindeutige Sätze wie „Beinpresse ist besetzt“ selbst.
 2. Nur zu unklaren Begriffen fragt `src/ai/dayCoach.ts` die KI, falls sie schon geladen ist. Danach prüft die Person die Deutung. Der Coach lädt die KI nicht herunter.

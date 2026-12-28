@@ -1,13 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
-import { ExerciseCard } from '../components/ExerciseCard';
-import { IconAction } from '../components/ui';
-import type { Plan, PlanDay } from '../db/types';
-import { longDate } from '../lib/format';
+import { EffortView } from '../components/EffortView';
+import { OverviewSheet } from '../components/OverviewSheet';
+import { ProblemSheet } from '../components/ProblemSheet';
+import { RestView } from '../components/RestView';
+import { SetView } from '../components/SetView';
+import { KeepAwake } from '../components/Sheet';
+import { BigButton, useGuardedPress } from '../components/ui';
+import type { Plan, PlanDay, PlanExercise } from '../db/types';
+import { JOINT } from '../lib/labels';
 import { C, F, R } from '../lib/theme';
-import { dayProgress, nextOpenSet, setCount, setsOf, type SetRef } from '../lib/workout';
+import {
+  exerciseDone, exercisePosition, finishesExercise, nextOpenSet, REST_SECONDS, setCount, setsOf, suggestSet, type Effort, type SetRef,
+} from '../lib/workout';
 import { useAppStore, useToday } from '../store/useAppStore';
 
 export default function TodayScreen() {
@@ -25,113 +33,176 @@ export default function TodayScreen() {
   );
 }
 
+/** Von Hand gewählter Satz. `start` sind die Werte eines rückgängig gemachten Satzes. */
+type Chosen = SetRef & { start?: { weightKg: number; reps: number } };
+
+/** Zeigt immer nur eines: einen Satz, „Wie war’s?“, die Pause oder den Abschluss. */
 function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
-  const { today, sets, previous, changes, selectDay, resetDay } = useAppStore();
+  const { sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort } = useAppStore();
   const insets = useSafeAreaInsets();
-  const [chosen, setChosen] = useState<SetRef | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(null);
   const [current, setCurrent] = useState<string>();
   const [extra, setExtra] = useState<Record<string, number>>({});
-  const scroll = useRef<ScrollViewInstance>(null);
-  const positions = useRef<Record<string, number>>({});
+  const [asking, setAsking] = useState<string | null>(null);
+  /** Laufende Pause nach dem Satz `after`. */
+  const [rest, setRest] = useState<{ endsAt: number; after: SetRef } | null>(null);
+  const [sheet, setSheet] = useState<'overview' | 'problem' | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const open = chosen ?? nextOpenSet(day.exercises, sets, extra, current);
-  const openExercise = open?.exerciseId;
+  const find = (id?: string | null) => day.exercises.find((e) => e.exercise.id === id);
+  // Die gewählte Übung kann inzwischen im Plan getauscht oder entfernt sein.
+  const open: Chosen | null = chosen && find(chosen.exerciseId) ? chosen : nextOpenSet(day.exercises, sets, extra, current);
+  const openItem = find(open?.exerciseId);
+  // In der Pause geht es noch um die Übung davor.
+  const subject = find(asking ?? rest?.after.exerciseId ?? open?.exerciseId ?? current);
+  const { position, total } = exercisePosition(day.exercises, subject?.exercise.id ?? '');
+  const subjectPain = subject ? pain[subject.exercise.id] ?? null : null;
 
-  // Wechselt die aktive Übung, rückt sie nach oben.
-  const shown = useRef(openExercise);
-  useEffect(() => {
-    if (!openExercise || shown.current === openExercise) return;
-    shown.current = openExercise;
-    const timer = setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, (positions.current[openExercise] ?? 0) - 12), animated: true }), 80);
-    return () => clearTimeout(timer);
-  }, [openExercise]);
+  const show = (ref: Chosen | null, exerciseId: string) => {
+    setChosen(ref);
+    setCurrent(exerciseId);
+    setAsking(null);
+    setRest(null);
+    setFailed(false);
+    setSheet(null);
+  };
 
-  const doneOf = (id: string, target: number) => Math.min(target, setsOf(sets, id).length);
-  const { done, total, minutes } = dayProgress(day.exercises, sets);
+  const attempt = async (task: () => Promise<void>) => {
+    try {
+      await task();
+      setFailed(false);
+      return true;
+    } catch (e) {
+      console.warn('Das Training konnte nicht gespeichert werden.', e);
+      setFailed(true);
+      return false;
+    }
+  };
+
+  const save = async (item: PlanExercise, ref: SetRef, weightKg: number, reps: number) => {
+    const before = setsOf(sets, ref.exerciseId).find((l) => l.setNumber === ref.setNumber);
+    const finishes = finishesExercise(item, sets, ref.setNumber, extra[ref.exerciseId]);
+    // Bis alles gespeichert ist, bleibt dieser Satz stehen. Sonst blitzt der nächste kurz auf.
+    setChosen(ref);
+    if (!await attempt(() => saveSet({ exerciseId: ref.exerciseId, setNumber: ref.setNumber, weightKg, reps, rir: before?.rir ?? null }))) return;
+    show(null, ref.exerciseId);
+    if (before) return;
+    if (finishes) setAsking(ref.exerciseId);
+    if (nextOpenSet(day.exercises, useAppStore.getState().sets, extra, ref.exerciseId)) {
+      setRest({ endsAt: Date.now() + REST_SECONDS * 1000, after: ref });
+    }
+  };
+
+  const undo = async () => {
+    const after = rest?.after;
+    const logged = after && setsOf(sets, after.exerciseId).find((l) => l.setNumber === after.setNumber);
+    if (after && (!logged || await attempt(() => deleteSet(logged.id)))) show({ ...after, start: logged }, after.exerciseId);
+  };
+
+  const answer = async (id: string, effort: Effort) => {
+    if (await attempt(() => setEffort(id, effort))) setAsking(null);
+  };
+
+  const endRest = useCallback(() => setRest(null), []);
+
+  const askingItem = find(asking);
+  let view;
+  if (askingItem) {
+    view = <EffortView key={`frage-${asking}`} name={askingItem.exercise.name} failed={failed} onSkip={() => { setAsking(null); setFailed(false); }}
+      onAnswer={(effort) => answer(askingItem.exercise.id, effort)} />;
+  } else if (rest && open && openItem) {
+    view = <RestView key="pause" endsAt={rest.endsAt} next={`${openItem.exercise.name}, Satz ${open.setNumber}`} failed={failed}
+      onExtend={() => setRest({ ...rest, endsAt: rest.endsAt + 30_000 })} onDone={endRest} onUndo={undo} />;
+  } else if (open && openItem) {
+    const id = open.exerciseId;
+    const logged = setsOf(sets, id);
+    const done = logged.find((l) => l.setNumber === open.setNumber);
+    view = <SetView key={`${id}-${open.setNumber}-${openItem.targetWeightKg}-${openItem.targetRepsMin}`} item={openItem} setNumber={open.setNumber}
+      count={setCount(openItem, sets, extra[id] ?? 0)} logged={logged} start={done ?? open.start ?? suggestSet(openItem, open.setNumber, logged, previous[id] ?? [])}
+      failed={failed} onSelect={(setNumber) => show({ exerciseId: id, setNumber }, id)}
+      onSave={(weightKg, reps) => save(openItem, open, weightKg, reps)}
+      onDrop={(extra[id] ?? 0) > 0 && open.setNumber > openItem.targetSets
+        ? () => { setExtra({ ...extra, [id]: extra[id] - 1 }); show(null, id); } : undefined}
+      onRemove={async (setId) => { setChosen(open); await attempt(() => deleteSet(setId)); }} />;
+  } else {
+    const text = planned.exercises.length === 0 ? 'Für diesen Tag sind keine Übungen geplant. Füge im Plan welche hinzu.'
+      : day.exercises.length === 0 ? 'Für heute ist keine Übung übrig. Ein anderer Trainingstag passt vielleicht besser.' : null;
+    view = (
+      <>
+        <View style={s.finished}>
+          {text ? <Text style={s.support}>{text}</Text> : <Text style={s.finishedTitle} accessibilityRole="header">Geschafft für heute!</Text>}
+        </View>
+        <View style={s.main}>
+          {planned.exercises.length === 0 ? <BigButton key="plan" label="Plan öffnen" onPress={() => router.navigate('/plan')} />
+            : <BigButton key="start" label="Zur Startseite" onPress={() => router.navigate('/')} />}
+        </View>
+      </>
+    );
+  }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={s.screen}>
-      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <View>
-          <Text style={s.date}>{longDate(today)}</Text>
-          <Text style={s.title}>{day.name}</Text>
-        </View>
-        <View style={s.progress}>
-          <View style={s.between}>
-            <Text style={[s.support, { color: C.ink }]}>{done} von {total} Sätzen</Text>
-            <Text style={s.support}>ca. {minutes} Min.</Text>
-          </View>
-          <View style={s.track}>
-            {day.exercises.map((e) => (
-              <View key={e.id} style={[s.group, { flex: e.targetSets }]}>
-                {Array.from({ length: e.targetSets }, (_, i) => (
-                  <View key={i} style={[s.segment, i < doneOf(e.exercise.id, e.targetSets) && { backgroundColor: C.ice }]} />
-                ))}
-              </View>
-            ))}
-          </View>
+    <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8 }]}>
+      {rest && <KeepAwake tag="pause" until={rest.endsAt} />}
+      <View style={s.header}>
+        <Text style={s.support}>{position > 0 ? `Übung ${position} von ${total}` : day.name}</Text>
+        <View style={s.track}>
+          {day.exercises.filter((e) => !e.replaced).map((e) => (
+            <View key={e.id} style={[s.segment, e === subject && s.segmentNow, exerciseDone(e, sets) && s.segmentDone]} />
+          ))}
         </View>
       </View>
 
-      <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <View style={s.days}>
-          {plan.days.map((d, i) => {
-            const selected = d.dayIndex === day.dayIndex;
-            return (
-              <Pressable key={d.dayIndex} accessibilityRole="button" accessibilityLabel={d.name} accessibilityState={{ selected }}
-                style={[s.day, selected && { backgroundColor: C.well }]} onPress={() => selectDay(d.dayIndex)}>
-                <Text style={[s.dayText, selected && { color: C.ice }]}>{d.name.startsWith('Ganzkörper ') ? d.name.replace('Ganzkörper ', 'Tag ') : `Tag ${i + 1}`}</Text>
-              </Pressable>
-            );
-          })}
+      {view}
+
+      {!askingItem && (
+        <View style={s.bar}>
+          <BarKey label="Übersicht" onPress={() => setSheet('overview')} />
+          {(subject || planned.exercises.length > 0) && <BarKey label={subjectPain ? `Schmerz: ${JOINT[subjectPain]}` : 'Problem?'} onPress={() => setSheet('problem')} />}
         </View>
-        {planned.exercises.length > 0 && (
-          <View style={s.coach}>
-            <IconAction label="Heute anpassen" icon="options-outline" onPress={onCoach} />
-            {changes.length > 0 && <IconAction label="Zurücksetzen" icon="arrow-undo-outline" onPress={resetDay} />}
-          </View>
-        )}
-        {changes.length > 0 && <Text style={s.support}>Das Training ist für heute angepasst. Dein Plan bleibt unverändert.</Text>}
-        {planned.exercises.length === 0 && <Text style={s.support}>Für diesen Tag sind keine Übungen geplant. Füge im Plan welche hinzu.</Text>}
-        {planned.exercises.length > 0 && day.exercises.length === 0 && <Text style={s.support}>Für heute ist keine Übung übrig. Ein anderer Trainingstag passt vielleicht besser.</Text>}
-        {day.exercises.length > 0 && !open && <Text style={s.finished}>Alle Sätze sind erledigt.</Text>}
-        {day.exercises.map((item) => {
-          const id = item.exercise.id;
-          const count = setCount(item, sets, extra[id] ?? 0);
-          return (
-            <View key={`${item.id}-${id}`} onLayout={(e) => { positions.current[id] = e.nativeEvent.layout.y; }}>
-              <ExerciseCard item={item} count={count} logged={setsOf(sets, id)} previous={previous[id] ?? []}
-                openSet={openExercise === id ? open!.setNumber : null}
-                onOpen={(setNumber) => { setChosen({ exerciseId: id, setNumber }); setCurrent(id); }}
-                onSaved={() => { setChosen(null); setCurrent(id); }}
-                onAddSet={() => {
-                  setExtra({ ...extra, [id]: count + 1 - item.targetSets });
-                  setChosen(null);
-                  setCurrent(id);
-                }} />
-            </View>
-          );
-        })}
-      </ScrollView>
+      )}
+
+      {sheet === 'overview' && (
+        <OverviewSheet plan={plan} day={day} sets={sets} current={subject} onClose={() => setSheet(null)}
+          onExercise={(item) => {
+            const id = item.exercise.id;
+            show(nextOpenSet([item], sets, extra) ?? { exerciseId: id, setNumber: setCount(item, sets, extra[id] ?? 0) }, id);
+          }}
+          onAddSet={(item) => {
+            const id = item.exercise.id;
+            setExtra({ ...extra, [id]: setCount(item, sets, extra[id] ?? 0) + 1 - item.targetSets });
+            show(null, id);
+          }}
+          onDay={(dayIndex) => { setSheet(null); void selectDay(dayIndex); }} />
+      )}
+      {sheet === 'problem' && (
+        <ProblemSheet exerciseName={subject?.exercise.name} pain={subjectPain} adjusted={changes.length > 0} onClose={() => setSheet(null)}
+          onPain={(joint) => { setSheet(null); if (subject) void setPain(subject.exercise.id, joint); }}
+          onCoach={planned.exercises.length > 0 ? () => { setSheet(null); onCoach(); } : undefined}
+          onReset={() => { setSheet(null); void resetDay(); }} />
+      )}
     </KeyboardAvoidingView>
   );
 }
 
+// Nach „Überspringen“ erscheinen diese Tasten unter dem Finger, deshalb die Sperre.
+const BarKey = ({ label, onPress }: { label: string; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" onPress={useGuardedPress(onPress)} style={({ pressed }) => [s.barKey, pressed && { opacity: 0.6 }]}>
+    <Text style={s.barText} numberOfLines={2}>{label}</Text>
+  </Pressable>
+);
+
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.ground },
-  header: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
-  date: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
-  title: { color: C.ink, fontFamily: F.semi, fontSize: 24, lineHeight: 30 },
-  support: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 21 },
-  finished: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
-  progress: { gap: 8 },
-  between: { flexDirection: 'row', justifyContent: 'space-between' },
-  track: { flexDirection: 'row', gap: 8 },
-  group: { flexDirection: 'row', gap: 3 },
-  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: C.rule },
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
-  coach: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16 },
-  days: { height: 48, flexDirection: 'row', borderRadius: R.control, borderWidth: 1, borderColor: C.rule, overflow: 'hidden' },
-  day: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: R.control - 1 },
-  dayText: { color: C.muted, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
+  header: { paddingHorizontal: 16, paddingBottom: 4, gap: 8 },
+  support: { color: C.muted, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlign: 'center' },
+  track: { flexDirection: 'row', gap: 6 },
+  segment: { flex: 1, height: 8, borderRadius: 4, backgroundColor: C.rule },
+  segmentNow: { backgroundColor: C.outline },
+  segmentDone: { backgroundColor: C.ice },
+  finished: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  finishedTitle: { color: C.ink, fontFamily: F.semi, fontSize: 32, lineHeight: 40, textAlign: 'center' },
+  main: { paddingHorizontal: 16 },
+  bar: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },
+  barKey: { flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderRadius: R.control, backgroundColor: C.surface },
+  barText: { color: C.ink, fontFamily: F.semi, fontSize: 16, lineHeight: 20, textAlign: 'center' },
 });
