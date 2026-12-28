@@ -1,0 +1,37 @@
+name: Zwischenspeicher für die APK
+
+# Übersetzt die C++-Teile vorab auf main, damit ein Release sie nur noch laden muss.
+on:
+  push:
+    branches: [main]
+    paths: [package-lock.json, .github/actions/build-apk/**, .github/workflows/native-cache.yml]
+  # GitHub löscht Speicher, die sieben Tage niemand lädt.
+  schedule:
+    - cron: '17 3 */3 * *'
+  workflow_dispatch:
+  # Änderungen am Bau selbst zeigen sich so vor dem Zusammenführen.
+  pull_request:
+    paths: [.github/actions/build-apk/**, .github/workflows/native-cache.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-cache-${{ github.ref }}
+
+jobs:
+  build:
+    name: C++-Teile übersetzen
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build-apk
+        with:
+          save: 'true'
+          only-if-missing: ${{ github.event_name != 'pull_request' }}
+      - name: Prüfsummen der Bibliotheken
+        if: github.event_name == 'pull_request'
+        run: |
+          unzip -q android/app/build/outputs/apk/release/app-release.apk 'lib/*' -d "$RUNNER_TEMP/apk"
+          cd "$RUNNER_TEMP/apk" && find lib -type f | sort | xargs sha256sum
