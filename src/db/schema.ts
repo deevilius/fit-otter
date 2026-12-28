@@ -1,0 +1,74 @@
+import type { Db } from './types';
+
+// Jeder Eintrag hebt PRAGMA user_version um eins. Ausgelieferte Einträge nie ändern, nur anhängen.
+const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE exercises (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    muscle_group TEXT NOT NULL,
+    secondary_muscles TEXT NOT NULL DEFAULT '[]',
+    equipment TEXT NOT NULL,
+    joint_stress TEXT NOT NULL DEFAULT '[]',
+    alternatives TEXT NOT NULL DEFAULT '[]',
+    avg_duration_min INTEGER NOT NULL
+  );
+  CREATE TABLE workout_plans (
+    plan_id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    target_days_per_week INTEGER NOT NULL
+  );
+  CREATE TABLE plan_days (
+    plan_id TEXT NOT NULL REFERENCES workout_plans(plan_id) ON DELETE CASCADE,
+    day_index INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    PRIMARY KEY (plan_id, day_index)
+  );
+  CREATE TABLE plan_exercises (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plan_id TEXT NOT NULL,
+    day_index INTEGER NOT NULL,
+    order_index INTEGER NOT NULL,
+    exercise_id TEXT NOT NULL REFERENCES exercises(id),
+    target_sets INTEGER NOT NULL,
+    target_reps_min INTEGER NOT NULL,
+    target_reps_max INTEGER NOT NULL,
+    target_weight_kg REAL NOT NULL,
+    UNIQUE (plan_id, day_index, exercise_id),
+    FOREIGN KEY (plan_id, day_index) REFERENCES plan_days(plan_id, day_index) ON DELETE CASCADE
+  );
+  CREATE TABLE workout_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    plan_id TEXT NOT NULL,
+    day_index INTEGER NOT NULL,
+    exercise_id TEXT NOT NULL REFERENCES exercises(id),
+    set_number INTEGER NOT NULL,
+    weight_kg REAL NOT NULL,
+    reps INTEGER NOT NULL,
+    rir INTEGER,
+    pain_flag TEXT,
+    UNIQUE (date, plan_id, day_index, exercise_id, set_number)
+  );
+  CREATE INDEX idx_logs_exercise_date ON workout_logs (exercise_id, date);
+  CREATE TABLE plan_suggestions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    action_type TEXT NOT NULL CHECK (action_type IN ('swap_exercise', 'adjust_weight', 'adjust_volume', 'shorten_workout')),
+    payload_json TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected'))
+  );
+  `,
+];
+
+export async function migrate(db: Db): Promise<void> {
+  await db.execAsync('PRAGMA foreign_keys = ON;');
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
+  for (let version = row?.user_version ?? 0; version < MIGRATIONS.length; version++) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATIONS[version]);
+      await db.execAsync(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
+}

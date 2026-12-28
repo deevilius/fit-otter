@@ -1,0 +1,141 @@
+import { create } from 'zustand';
+import { getDb } from '../db/client';
+import { getExercises } from '../db/repositories/exercises';
+import * as logs from '../db/repositories/logs';
+import * as plans from '../db/repositories/plans';
+import type { Exercise, Joint, LoggedSet, Plan, Targets } from '../db/types';
+import { localDate } from '../lib/format';
+
+export interface SetInput {
+  exerciseId: string;
+  setNumber: number;
+  weightKg: number;
+  reps: number;
+  rir: number | null;
+}
+
+interface AppState {
+  status: 'loading' | 'ready' | 'error';
+  error: string | null;
+  today: string;
+  dayIndex: number;
+  plan: Plan | null;
+  exercises: Exercise[];
+  sets: LoggedSet[];
+  previous: Record<string, LoggedSet[]>;
+  /** Schmerzangabe je Übung, auch bevor der erste Satz gespeichert ist. */
+  pain: Record<string, Joint | null>;
+
+  init: () => Promise<void>;
+  refreshDate: () => Promise<void>;
+  selectDay: (dayIndex: number) => Promise<void>;
+  saveSet: (input: SetInput) => Promise<void>;
+  deleteSet: (id: number) => Promise<void>;
+  setPain: (exerciseId: string, joint: Joint | null) => Promise<void>;
+  savePlanExercise: (id: number, exerciseId: string, targets: Targets) => Promise<void>;
+  addPlanExercise: (dayIndex: number, exerciseId: string, targets: Targets) => Promise<void>;
+  removePlanExercise: (id: number) => Promise<void>;
+}
+
+export const useAppStore = create<AppState>((set, get) => {
+  async function loadDay(plan: Plan, today: string, dayIndex: number) {
+    const db = await getDb();
+    const sets = await logs.getSets(db, today, plan.id, dayIndex);
+    const previous: Record<string, LoggedSet[]> = {};
+    for (const { exercise } of plan.days.find((d) => d.dayIndex === dayIndex)?.exercises ?? []) {
+      previous[exercise.id] = await logs.getPreviousSets(db, exercise.id, today);
+    }
+    const pain: Record<string, Joint | null> = {};
+    for (const s of sets) pain[s.exerciseId] = s.painFlag;
+    return { plan, today, dayIndex, sets, previous, pain };
+  }
+
+  async function reloadSets() {
+    const { plan, today, dayIndex } = get();
+    if (plan) set({ sets: await logs.getSets(await getDb(), today, plan.id, dayIndex) });
+  }
+
+  async function reloadPlan() {
+    const plan = await plans.getActivePlan(await getDb());
+    if (!plan) return;
+    const loaded = await loadDay(plan, get().today, get().dayIndex);
+    set({ ...loaded, pain: { ...get().pain, ...loaded.pain } });
+  }
+
+  return {
+    status: 'loading',
+    error: null,
+    today: localDate(new Date()),
+    dayIndex: 0,
+    plan: null,
+    exercises: [],
+    sets: [],
+    previous: {},
+    pain: {},
+
+    init: async () => {
+      set({ status: 'loading', error: null });
+      try {
+        const db = await getDb();
+        const plan = await plans.getActivePlan(db);
+        if (!plan) throw new Error('Kein Trainingsplan gefunden.');
+        const today = localDate(new Date());
+        const day = await loadDay(plan, today, await logs.getSuggestedDay(db, plan, today));
+        set({ ...day, exercises: await getExercises(db), status: 'ready' });
+      } catch (e) {
+        set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+      }
+    },
+
+    refreshDate: async () => {
+      const { plan, today } = get();
+      const now = localDate(new Date());
+      if (!plan || now === today) return;
+      set(await loadDay(plan, now, await logs.getSuggestedDay(await getDb(), plan, now)));
+    },
+
+    selectDay: async (dayIndex) => {
+      const { plan, today } = get();
+      if (plan) set(await loadDay(plan, today, dayIndex));
+    },
+
+    saveSet: async (input) => {
+      const { plan, today, dayIndex, pain } = get();
+      if (!plan) return;
+      await logs.saveSet(await getDb(), {
+        ...input, date: today, planId: plan.id, dayIndex, painFlag: pain[input.exerciseId] ?? null,
+      });
+      await reloadSets();
+    },
+
+    deleteSet: async (id) => {
+      await logs.deleteSet(await getDb(), id);
+      await reloadSets();
+    },
+
+    setPain: async (exerciseId, joint) => {
+      const { plan, today, dayIndex, pain } = get();
+      if (!plan) return;
+      set({ pain: { ...pain, [exerciseId]: joint } });
+      await logs.setPainFlag(await getDb(), today, plan.id, dayIndex, exerciseId, joint);
+      await reloadSets();
+    },
+
+    savePlanExercise: async (id, exerciseId, targets) => {
+      await plans.savePlanExercise(await getDb(), id, exerciseId, targets);
+      await reloadPlan();
+    },
+
+    addPlanExercise: async (dayIndex, exerciseId, targets) => {
+      const { plan } = get();
+      if (!plan) return;
+      await plans.addPlanExercise(await getDb(), plan.id, dayIndex, exerciseId, targets);
+      await reloadPlan();
+    },
+
+    removePlanExercise: async (id) => {
+      await plans.removePlanExercise(await getDb(), id);
+      await reloadPlan();
+    },
+  };
+});

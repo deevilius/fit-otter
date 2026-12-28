@@ -1,0 +1,132 @@
+import { DatabaseSync } from 'node:sqlite';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { getExercises } from '../src/db/repositories/exercises';
+import { deleteSet, getPreviousSets, getSets, getSuggestedDay, saveSet, setPainFlag } from '../src/db/repositories/logs';
+import { addPlanExercise, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
+import { migrate } from '../src/db/schema';
+import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
+import type { Db, NewSet, Plan } from '../src/db/types';
+import { formatKg, localDate, parseNumber } from '../src/lib/format';
+
+function memoryDb(): Db {
+  const raw = new DatabaseSync(':memory:');
+  return {
+    execAsync: async (sql) => raw.exec(sql),
+    runAsync: async (sql, p) => raw.prepare(sql).run(...p),
+    getAllAsync: async <T>(sql: string, p: (string | number | null)[]) => raw.prepare(sql).all(...p) as T[],
+    getFirstAsync: async <T>(sql: string, p: (string | number | null)[]) => (raw.prepare(sql).get(...p) as T) ?? null,
+    withTransactionAsync: async (task) => {
+      raw.exec('BEGIN');
+      try { await task(); raw.exec('COMMIT'); } catch (e) { raw.exec('ROLLBACK'); throw e; }
+    },
+  };
+}
+
+const set = (over: Partial<NewSet> = {}): NewSet => ({
+  date: '2026-12-28', planId: SEED_PLAN_ID, dayIndex: 0, exerciseId: 'bench_press', setNumber: 1,
+  weightKg: 40, reps: 8, rir: 2, painFlag: null, ...over,
+});
+
+let db: Db;
+let plan: Plan;
+beforeEach(async () => {
+  db = memoryDb();
+  await migrate(db);
+  await seed(db);
+  plan = (await getActivePlan(db))!;
+});
+
+describe('Übungskatalog', () => {
+  it('hat mindestens 20 eindeutige Übungen mit gültigen Alternativen', async () => {
+    const ids = new Set(EXERCISES.map((e) => e.id));
+    expect(ids.size).toBe(EXERCISES.length);
+    expect(ids.size).toBeGreaterThanOrEqual(20);
+    for (const e of EXERCISES) {
+      expect(e.alternatives.length, e.id).toBeGreaterThan(0);
+      for (const a of e.alternatives) expect(ids.has(a) && a !== e.id, `${e.id} -> ${a}`).toBe(true);
+    }
+    expect(await getExercises(db)).toHaveLength(EXERCISES.length);
+  });
+});
+
+describe('Start der Datenbank', () => {
+  it('lässt eigene Planänderungen und Logs bei erneutem Start unangetastet', async () => {
+    await removePlanExercise(db, plan.days[0].exercises[0].id);
+    await saveSet(db, set());
+    await migrate(db);
+    await seed(db);
+    expect((await getActivePlan(db))!.days[0].exercises).toHaveLength(SEED_DAYS[0].exercises.length - 1);
+    expect(await getSets(db, '2026-12-28', plan.id, 0)).toHaveLength(1);
+  });
+});
+
+describe('Plan', () => {
+  it('liest Tage und Übungen in Reihenfolge', () => {
+    expect(plan.days.map((d) => d.exercises.map((e) => e.exercise.id))).toEqual(SEED_DAYS.map((d) => d.exercises.map(([id]) => id)));
+  });
+
+  it('ändert, tauscht, ergänzt und entfernt Übungen', async () => {
+    const t = { targetSets: 4, targetRepsMin: 5, targetRepsMax: 8, targetWeightKg: 42.5 };
+    await savePlanExercise(db, plan.days[0].exercises[1].id, 'db_bench_press', t);
+    await addPlanExercise(db, plan.id, 0, 'calf_raise', t);
+    await removePlanExercise(db, plan.days[0].exercises[0].id);
+    const day = (await getActivePlan(db))!.days[0].exercises;
+    expect(day[0]).toMatchObject({ ...t, exercise: { id: 'db_bench_press' } });
+    expect(day.at(-1)!.exercise.id).toBe('calf_raise');
+    expect(day.map((e) => e.exercise.id)).not.toContain('leg_press');
+  });
+
+  it('kann einem leeren Tag eine Übung hinzufügen', async () => {
+    for (const e of plan.days[1].exercises) await removePlanExercise(db, e.id);
+    await addPlanExercise(db, plan.id, 1, 'squat', { targetSets: 3, targetRepsMin: 5, targetRepsMax: 8, targetWeightKg: 50 });
+    expect((await getActivePlan(db))!.days[1].exercises.map((e) => e.exercise.id)).toEqual(['squat']);
+  });
+});
+
+describe('Protokoll', () => {
+  it('überschreibt denselben Satz statt ihn zu verdoppeln und kann ihn löschen', async () => {
+    await saveSet(db, set());
+    await saveSet(db, set({ reps: 10 }));
+    const sets = await getSets(db, '2026-12-28', plan.id, 0);
+    expect(sets).toHaveLength(1);
+    expect(sets[0].reps).toBe(10);
+    await deleteSet(db, sets[0].id);
+    expect(await getSets(db, '2026-12-28', plan.id, 0)).toHaveLength(0);
+  });
+
+  it('setzt die Schmerzmarkierung nur für diese Übung', async () => {
+    await saveSet(db, set());
+    await saveSet(db, set({ exerciseId: 'leg_press' }));
+    await setPainFlag(db, '2026-12-28', plan.id, 0, 'bench_press', 'shoulder');
+    const sets = await getSets(db, '2026-12-28', plan.id, 0);
+    expect(sets.map((s) => [s.exerciseId, s.painFlag])).toEqual([['bench_press', 'shoulder'], ['leg_press', null]]);
+  });
+
+  it('findet die letzte Einheit vor heute', async () => {
+    await saveSet(db, set({ date: '2026-12-20', weightKg: 35 }));
+    await saveSet(db, set({ date: '2026-12-24', weightKg: 37.5 }));
+    await saveSet(db, set({ date: '2026-12-24', setNumber: 2, weightKg: 37.5 }));
+    await saveSet(db, set());
+    expect((await getPreviousSets(db, 'bench_press', '2026-12-28')).map((s) => [s.date, s.setNumber])).toEqual([['2026-12-24', 1], ['2026-12-24', 2]]);
+    expect(await getPreviousSets(db, 'squat', '2026-12-28')).toEqual([]);
+  });
+
+  it('schlägt den nächsten Trainingstag vor', async () => {
+    expect(await getSuggestedDay(db, plan, '2026-12-28')).toBe(0);
+    await saveSet(db, set());
+    expect(await getSuggestedDay(db, plan, '2026-12-28')).toBe(0);
+    expect(await getSuggestedDay(db, plan, '2026-12-29')).toBe(1);
+    await saveSet(db, set({ date: '2026-12-30', dayIndex: 2, exerciseId: 'squat' }));
+    expect(await getSuggestedDay(db, plan, '2027-01-01')).toBe(0);
+  });
+});
+
+describe('Formatierung', () => {
+  it('versteht Komma und Punkt', () => {
+    expect([parseNumber('22,5'), parseNumber('22.5'), parseNumber('abc'), parseNumber('-3'), parseNumber('')]).toEqual([22.5, 22.5, null, null, null]);
+    expect(formatKg(22.5)).toBe('22,5');
+  });
+  it('nutzt das lokale Datum', () => {
+    expect(localDate(new Date(2026, 11, 28, 0, 30))).toBe('2026-12-28');
+  });
+});

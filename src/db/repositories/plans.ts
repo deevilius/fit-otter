@@ -1,0 +1,57 @@
+import type { Db, Plan, PlanDay, Targets } from '../types';
+import { toExercise, type ExerciseRow } from './exercises';
+
+type PlanExerciseRow = Omit<ExerciseRow, 'id'> & {
+  row_id: number; day_index: number; order_index: number; exercise_id: string;
+  target_sets: number; target_reps_min: number; target_reps_max: number; target_weight_kg: number;
+};
+
+/** Es gibt vorerst genau einen Plan pro Gerät. */
+export async function getActivePlan(db: Db): Promise<Plan | null> {
+  const plan = await db.getFirstAsync<{ plan_id: string; name: string; target_days_per_week: number }>(
+    'SELECT * FROM workout_plans ORDER BY rowid LIMIT 1', []);
+  if (!plan) return null;
+
+  const dayRows = await db.getAllAsync<{ day_index: number; name: string }>(
+    'SELECT day_index, name FROM plan_days WHERE plan_id = ? ORDER BY day_index', [plan.plan_id]);
+  const rows = await db.getAllAsync<PlanExerciseRow>(
+    `SELECT pe.id AS row_id, pe.day_index, pe.order_index, pe.exercise_id, pe.target_sets, pe.target_reps_min,
+            pe.target_reps_max, pe.target_weight_kg, e.name, e.muscle_group, e.secondary_muscles, e.equipment,
+            e.joint_stress, e.alternatives, e.avg_duration_min
+     FROM plan_exercises pe JOIN exercises e ON e.id = pe.exercise_id
+     WHERE pe.plan_id = ? ORDER BY pe.day_index, pe.order_index`, [plan.plan_id]);
+
+  const days: PlanDay[] = dayRows.map((d) => ({
+    dayIndex: d.day_index,
+    name: d.name,
+    exercises: rows.filter((r) => r.day_index === d.day_index).map((r) => ({
+      id: r.row_id,
+      dayIndex: r.day_index,
+      orderIndex: r.order_index,
+      targetSets: r.target_sets,
+      targetRepsMin: r.target_reps_min,
+      targetRepsMax: r.target_reps_max,
+      targetWeightKg: r.target_weight_kg,
+      exercise: toExercise({ ...r, id: r.exercise_id }),
+    })),
+  }));
+  return { id: plan.plan_id, name: plan.name, targetDaysPerWeek: plan.target_days_per_week, days };
+}
+
+export async function savePlanExercise(db: Db, id: number, exerciseId: string, t: Targets): Promise<void> {
+  await db.runAsync(
+    `UPDATE plan_exercises SET exercise_id = ?, target_sets = ?, target_reps_min = ?, target_reps_max = ?, target_weight_kg = ?
+     WHERE id = ?`,
+    [exerciseId, t.targetSets, t.targetRepsMin, t.targetRepsMax, t.targetWeightKg, id]);
+}
+
+export async function addPlanExercise(db: Db, planId: string, dayIndex: number, exerciseId: string, t: Targets): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO plan_exercises (plan_id, day_index, order_index, exercise_id, target_sets, target_reps_min, target_reps_max, target_weight_kg)
+     SELECT ?, ?, COALESCE(MAX(order_index) + 1, 0), ?, ?, ?, ?, ? FROM plan_exercises WHERE plan_id = ? AND day_index = ?`,
+    [planId, dayIndex, exerciseId, t.targetSets, t.targetRepsMin, t.targetRepsMax, t.targetWeightKg, planId, dayIndex]);
+}
+
+export async function removePlanExercise(db: Db, id: number): Promise<void> {
+  await db.runAsync('DELETE FROM plan_exercises WHERE id = ?', [id]);
+}

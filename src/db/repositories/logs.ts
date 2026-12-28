@@ -1,0 +1,57 @@
+import type { Db, Joint, LoggedSet, NewSet, Plan } from '../types';
+
+interface LogRow {
+  id: number; date: string; plan_id: string; day_index: number; exercise_id: string; set_number: number;
+  weight_kg: number; reps: number; rir: number | null; pain_flag: string | null;
+}
+
+const toSet = (r: LogRow): LoggedSet => ({
+  id: r.id, date: r.date, planId: r.plan_id, dayIndex: r.day_index, exerciseId: r.exercise_id, setNumber: r.set_number,
+  weightKg: r.weight_kg, reps: r.reps, rir: r.rir, painFlag: r.pain_flag as Joint | null,
+});
+
+export async function getSets(db: Db, date: string, planId: string, dayIndex: number): Promise<LoggedSet[]> {
+  return (await db.getAllAsync<LogRow>(
+    'SELECT * FROM workout_logs WHERE date = ? AND plan_id = ? AND day_index = ? ORDER BY exercise_id, set_number',
+    [date, planId, dayIndex])).map(toSet);
+}
+
+/** Speichert einen Satz. Ein bereits protokollierter Satz mit derselben Nummer wird überschrieben. */
+export async function saveSet(db: Db, s: NewSet): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO workout_logs (date, plan_id, day_index, exercise_id, set_number, weight_kg, reps, rir, pain_flag)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (date, plan_id, day_index, exercise_id, set_number)
+     DO UPDATE SET weight_kg = excluded.weight_kg, reps = excluded.reps, rir = excluded.rir, pain_flag = excluded.pain_flag`,
+    [s.date, s.planId, s.dayIndex, s.exerciseId, s.setNumber, s.weightKg, s.reps, s.rir, s.painFlag]);
+}
+
+export async function deleteSet(db: Db, id: number): Promise<void> {
+  await db.runAsync('DELETE FROM workout_logs WHERE id = ?', [id]);
+}
+
+export async function setPainFlag(
+  db: Db, date: string, planId: string, dayIndex: number, exerciseId: string, pain: Joint | null,
+): Promise<void> {
+  await db.runAsync(
+    'UPDATE workout_logs SET pain_flag = ? WHERE date = ? AND plan_id = ? AND day_index = ? AND exercise_id = ?',
+    [pain, date, planId, dayIndex, exerciseId]);
+}
+
+/** Alle Sätze der letzten Einheit vor `date`, in der die Übung vorkam. */
+export async function getPreviousSets(db: Db, exerciseId: string, date: string): Promise<LoggedSet[]> {
+  return (await db.getAllAsync<LogRow>(
+    `SELECT * FROM workout_logs WHERE exercise_id = ?1
+       AND (date, day_index) = (SELECT date, day_index FROM workout_logs WHERE exercise_id = ?1 AND date < ?2 ORDER BY date DESC, id DESC LIMIT 1)
+     ORDER BY set_number`, [exerciseId, date])).map(toSet);
+}
+
+/** Heute begonnener Tag, sonst der Tag nach dem zuletzt trainierten. */
+export async function getSuggestedDay(db: Db, plan: Plan, date: string): Promise<number> {
+  const last = await db.getFirstAsync<{ date: string; day_index: number }>(
+    'SELECT date, day_index FROM workout_logs WHERE plan_id = ? ORDER BY date DESC, id DESC LIMIT 1', [plan.id]);
+  if (!last) return plan.days[0].dayIndex;
+  const position = plan.days.findIndex((d) => d.dayIndex === last.day_index);
+  if (last.date === date && position >= 0) return last.day_index;
+  return plan.days[(position + 1) % plan.days.length].dayIndex;
+}

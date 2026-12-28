@@ -1,0 +1,67 @@
+export type Joint = 'shoulder' | 'elbow' | 'wrist' | 'lower_back' | 'hip' | 'knee' | 'ankle';
+export type MuscleGroup =
+  | 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'core';
+export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  muscleGroup: MuscleGroup;
+  secondaryMuscles: MuscleGroup[];
+  equipment: Equipment;
+  jointStress: Joint[];
+  alternatives: string[];
+  avgDurationMin: number;
+}
+
+export interface Targets {
+  targetSets: number;
+  targetRepsMin: number;
+  targetRepsMax: number;
+  targetWeightKg: number;
+}
+
+export interface PlanExercise extends Targets {
+  id: number;
+  dayIndex: number;
+  orderIndex: number;
+  exercise: Exercise;
+}
+
+export interface PlanDay {
+  dayIndex: number;
+  name: string;
+  exercises: PlanExercise[];
+}
+
+export interface Plan {
+  id: string;
+  name: string;
+  targetDaysPerWeek: number;
+  days: PlanDay[];
+}
+
+export interface NewSet {
+  date: string; // lokales Datum, YYYY-MM-DD
+  planId: string;
+  dayIndex: number;
+  exerciseId: string;
+  setNumber: number;
+  weightKg: number;
+  reps: number;
+  rir: number | null;
+  painFlag: Joint | null;
+}
+
+export interface LoggedSet extends NewSet {
+  id: number;
+}
+
+/** Der Teil von expo-sqlite, den die Repositories brauchen. Tests nutzen node:sqlite dahinter. */
+export interface Db {
+  execAsync(sql: string): Promise<void>;
+  runAsync(sql: string, params: (string | number | null)[]): Promise<unknown>;
+  getAllAsync<T>(sql: string, params: (string | number | null)[]): Promise<T[]>;
+  getFirstAsync<T>(sql: string, params: (string | number | null)[]): Promise<T | null>;
+  withTransactionAsync(task: () => Promise<void>): Promise<void>;
+}
