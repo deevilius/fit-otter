@@ -3,8 +3,10 @@ import { getDb } from '../db/client';
 import { getExercises } from '../db/repositories/exercises';
 import * as logs from '../db/repositories/logs';
 import * as plans from '../db/repositories/plans';
-import type { Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, Targets } from '../db/types';
+import * as suggestions from '../db/repositories/suggestions';
+import type { Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, Suggestion, Targets } from '../db/types';
 import { localDate, weekOf } from '../lib/format';
+import { planSuggestions } from '../lib/suggestions';
 
 export interface SetInput {
   exerciseId: string;
@@ -29,6 +31,9 @@ interface AppState {
   /** Schmerzangabe je Übung, auch bevor der erste Satz gespeichert ist. */
   pain: Record<string, Joint | null>;
 
+  /** Offene Vorschläge für den Plan. */
+  suggestions: Suggestion[];
+
   init: () => Promise<void>;
   refreshDate: () => Promise<void>;
   selectDay: (dayIndex: number) => Promise<void>;
@@ -41,6 +46,7 @@ interface AppState {
   /** Bekannte Gewichte für einen neuen Plan: im jetzigen Plan später gesetzt, sonst zuletzt trainiert. */
   knownWeights: () => Promise<Record<string, KnownWeight>>;
   adoptPlan: (plan: NewPlan) => Promise<void>;
+  decideSuggestion: (id: number, accept: boolean) => Promise<void>;
 }
 
 export const useAppStore = create<AppState>((set, get) => {
@@ -54,13 +60,39 @@ export const useAppStore = create<AppState>((set, get) => {
     const sets = await logs.getSets(db, today, plan.id, dayIndex);
     const previous: Record<string, LoggedSet[]> = {};
     for (const { exercise } of plan.days.find((d) => d.dayIndex === dayIndex)?.exercises ?? []) {
-      previous[exercise.id] = await logs.getPreviousSets(db, exercise.id, today);
+      previous[exercise.id] = await logs.getPreviousSets(db, exercise.id, today, plan.id, dayIndex);
     }
     const pain: Record<string, Joint | null> = {};
     for (const s of sets) pain[s.exerciseId] = s.painFlag;
     const trainedDates = await loadTrainedDates(today);
     const lastWorkout = await logs.getLastWorkout(db, plan.id, today);
     return { plan, today, dayIndex, sets, previous, pain, trainedDates, lastWorkout };
+  }
+
+  // Sätze und Vorschläge werden nacheinander geschrieben. Sonst entstünden Vorschläge doppelt, oder ein Satz geriete in
+  // die Transaktion einer Entscheidung.
+  let queue: Promise<unknown> = Promise.resolve();
+  function enqueue(task: () => Promise<void>): Promise<void> {
+    const result = queue.then(task);
+    queue = result.catch(() => {});
+    return result;
+  }
+
+  // Nach einer Entscheidung rückt die nächste Karte nach. Ein doppelter Tipp soll sie nicht treffen.
+  let justDecided = false;
+
+  /** Bewertet den Plan neu. */
+  function evaluate() {
+    return enqueue(async () => {
+      const db = await getDb();
+      const plan = await plans.getActivePlan(db);
+      if (!plan) return;
+      const last = await logs.getLastWeights(db);
+      const lastKg = Object.fromEntries(Object.entries(last).map(([id, { kg }]) => [id, kg]));
+      const open = planSuggestions(
+        plan, await getExercises(db), await logs.getPlanLogs(db, plan.id), await suggestions.getDecided(db, plan.id), lastKg, get().today);
+      set({ suggestions: await suggestions.replacePending(db, open, get().today) });
+    }).catch((e) => console.warn('Vorschläge konnten nicht berechnet werden.', e));
   }
 
   async function reloadSets() {
@@ -70,6 +102,7 @@ export const useAppStore = create<AppState>((set, get) => {
     const trainedDates = await loadTrainedDates(today);
     // Wurde inzwischen ein anderer Tag geladen, gehören diese Sätze nicht mehr dazu.
     if (get().today === today && get().dayIndex === dayIndex) set({ sets, trainedDates });
+    void evaluate();
   }
 
   async function reloadPlan() {
@@ -77,6 +110,7 @@ export const useAppStore = create<AppState>((set, get) => {
     if (!plan) return;
     const loaded = await loadDay(plan, get().today, get().dayIndex);
     set({ ...loaded, pain: { ...get().pain, ...loaded.pain } });
+    await evaluate();
   }
 
   return {
@@ -91,6 +125,7 @@ export const useAppStore = create<AppState>((set, get) => {
     trainedDates: [],
     lastWorkout: null,
     pain: {},
+    suggestions: [],
 
     init: async () => {
       set({ status: 'loading', error: null });
@@ -101,6 +136,7 @@ export const useAppStore = create<AppState>((set, get) => {
         const today = localDate(new Date());
         const day = await loadDay(plan, today, await logs.getSuggestedDay(db, plan, today));
         set({ ...day, exercises: await getExercises(db), status: 'ready' });
+        void evaluate();
       } catch (e) {
         set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
       }
@@ -111,6 +147,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const now = localDate(new Date());
       if (!plan || now === today) return;
       set(await loadDay(plan, now, await logs.getSuggestedDay(await getDb(), plan, now)));
+      void evaluate();
     },
 
     selectDay: async (dayIndex) => {
@@ -121,14 +158,14 @@ export const useAppStore = create<AppState>((set, get) => {
     saveSet: async (input) => {
       const { plan, today, dayIndex, pain } = get();
       if (!plan) return;
-      await logs.saveSet(await getDb(), {
+      await enqueue(async () => logs.saveSet(await getDb(), {
         ...input, date: today, planId: plan.id, dayIndex, painFlag: pain[input.exerciseId] ?? null,
-      });
+      }));
       await reloadSets();
     },
 
     deleteSet: async (id) => {
-      await logs.deleteSet(await getDb(), id);
+      await enqueue(async () => logs.deleteSet(await getDb(), id));
       await reloadSets();
     },
 
@@ -136,7 +173,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const { plan, today, dayIndex, pain } = get();
       if (!plan) return;
       set({ pain: { ...pain, [exerciseId]: joint } });
-      await logs.setPainFlag(await getDb(), today, plan.id, dayIndex, exerciseId, joint);
+      await enqueue(async () => logs.setPainFlag(await getDb(), today, plan.id, dayIndex, exerciseId, joint));
       await reloadSets();
     },
 
@@ -173,6 +210,16 @@ export const useAppStore = create<AppState>((set, get) => {
       await plans.createPlan(db, `plan_${Date.now()}`, newPlan);
       const plan = await plans.getActivePlan(db);
       if (plan) set(await loadDay(plan, get().today, plan.days[0].dayIndex));
+      await evaluate();
+    },
+
+    decideSuggestion: async (id, accept) => {
+      if (justDecided) return;
+      justDecided = true;
+      setTimeout(() => { justDecided = false; }, 600);
+      set({ suggestions: get().suggestions.filter((s) => s.id !== id) });
+      await enqueue(async () => suggestions.decide(await getDb(), id, accept, get().today));
+      await reloadPlan();
     },
   };
 });

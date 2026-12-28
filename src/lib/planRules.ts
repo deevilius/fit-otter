@@ -88,7 +88,9 @@ const RANK = [...COMPOUND];
 const rank = (e: Exercise) => (COMPOUND.has(e.id) ? RANK.indexOf(e.id) : RANK.length);
 
 /** Übungen, die zu Ort, Beschwerden, Wünschen und Erfahrung passen, Grundübungen zuerst. */
-export function exercisePool(exercises: Exercise[], interview: Interview, wishes: Wishes): Exercise[] {
+export function exercisePool(
+  exercises: Exercise[], interview: Pick<Interview, 'place' | 'joints' | 'experience'>, wishes: Wishes,
+): Exercise[] {
   const joints = new Set([...interview.joints, ...wishes.joints]);
   const fits = exercises.filter((e) => {
     if (e.jointStress.some((j) => joints.has(j)) || wishes.avoid.includes(e.id)) return false;
@@ -166,7 +168,7 @@ export function fitTime(day: Exercise[], minutes: number): Exercise[] {
 }
 
 // Bewusst leichte Startwerte in kg. Kurzhanteln je Hand. Fehlende Übungen laufen mit Körpergewicht.
-const START_KG: Record<string, number> = {
+export const START_KG: Record<string, number> = {
   bench_press: 30, db_bench_press: 10, incline_db_press: 8, chest_press_machine: 20, cable_fly: 7.5,
   lat_pulldown: 30, seated_row: 30, row_machine: 25, db_row: 12, barbell_row: 30,
   overhead_press: 20, db_shoulder_press: 8, shoulder_press_machine: 15, lateral_raise: 4, face_pull: 10,

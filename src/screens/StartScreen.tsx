@@ -1,6 +1,7 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlanInterview } from '../components/PlanInterview';
 import { Button, Check, IconAction } from '../components/ui';
@@ -13,7 +14,7 @@ import { useAppStore } from '../store/useAppStore';
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 export default function StartScreen() {
-  const { plan, today, dayIndex, sets, previous, trainedDates, lastWorkout } = useAppStore();
+  const { plan, today, dayIndex, sets, previous, trainedDates, lastWorkout, suggestions } = useAppStore();
   const insets = useSafeAreaInsets();
   const [interviewing, setInterviewing] = useState(false);
   const day = plan?.days.find((d) => d.dayIndex === dayIndex);
@@ -59,6 +60,14 @@ export default function StartScreen() {
             })}
           </View>
         </View>
+
+        {suggestions.length > 0 && (
+          <Pressable accessibilityRole="button" onPress={() => router.navigate('/plan')} style={({ pressed }) => [s.hint, pressed && { opacity: 0.6 }]}>
+            <Ionicons name="bulb-outline" size={22} color={C.ice} />
+            <Text style={[s.strong, s.flex]}>{suggestions.length === 1 ? '1 Vorschlag' : `${suggestions.length} Vorschläge`} für deinen Plan</Text>
+            <Ionicons name="chevron-forward" size={20} color={C.muted} />
+          </Pressable>
+        )}
 
         <View style={s.card}>
           <View style={s.cardHead}>
@@ -120,6 +129,7 @@ const s = StyleSheet.create({
   boxToday: { borderWidth: 2, borderColor: C.ice },
   boxTrained: { backgroundColor: C.ice },
   number: { color: C.muted, fontFamily: F.number, fontSize: 20, lineHeight: 24 },
+  hint: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderRadius: R.surface, backgroundColor: C.surface },
   card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },
   day: { flexShrink: 1, color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
