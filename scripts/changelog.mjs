@@ -15,6 +15,13 @@ export const unreleased = (changelog) => section(changelog, HEADING) ?? '';
 /** Einträge einer Version, null wenn die Version fehlt. */
 export const notesFor = (changelog, version) => section(changelog, `## ${version} (`);
 
+/** Datum einer Version als JJJJ-MM-TT, null wenn die Version fehlt. */
+export function dateFor(changelog, version) {
+  const start = `## ${version} (`;
+  const from = changelog.indexOf(start);
+  return from < 0 ? null : changelog.slice(from + start.length, changelog.indexOf(')', from));
+}
+
 /** Macht aus den unveröffentlichten Einträgen den Abschnitt der neuen Version. */
 export function releaseChangelog(changelog, version, date) {
   if (!unreleased(changelog)) throw new Error('CHANGELOG.md hat keine Einträge unter "Unveröffentlicht".');

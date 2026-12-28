@@ -61,9 +61,11 @@ Nach jeder Entscheidung wird neu gerechnet.
    git push --follow-tags
    ```
 
-3. Der Tag startet `.github/workflows/release.yml`. Der Workflow prüft alles noch einmal, baut die APK und legt das GitHub-Release mit dem Changelog-Text an.
+3. Der Tag startet `.github/workflows/release.yml`. Der Workflow prüft alles noch einmal, baut die APK, legt das GitHub-Release mit dem Changelog-Text an und stellt die APK auf https://deevilius.github.io/fitness-app/ zum Herunterladen bereit.
 
-Ohne Signaturschlüssel entsteht das Release ohne APK. Im Actions-Tab lässt sich „Release“ auch von Hand starten, dann gibt es nur eine Test-APK als Artefakt und keine Veröffentlichung. Auch dafür muss der Schlüssel hinterlegt sein.
+Die Download-Seite entsteht in `scripts/downloadPage.mjs` und enthält immer nur die neueste APK. Ältere stehen in den GitHub-Releases. GitHub Pages braucht mit dem kostenlosen Konto ein öffentliches Repo: Wird es wieder privat, ist die Seite offline.
+
+Ohne Signaturschlüssel bricht der Workflow vor dem Bau ab. Ist er nachgetragen, genügt „Re-run“. Im Actions-Tab lässt sich „Release“ auch von Hand starten, dann gibt es nur eine Test-APK als Artefakt und keine Veröffentlichung. Auch dafür muss der Schlüssel hinterlegt sein.
 
 Die APK ist für 64-Bit-ARM gebaut, also für praktisch alle Android-Handys der letzten Jahre. Sie läuft nicht im x86-Emulator.
 
