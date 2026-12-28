@@ -1,0 +1,54 @@
+# Entwickeln und veröffentlichen
+
+## Alltag
+
+Beschreib Claude Code im Projektordner, was sich ändern soll, oder starte einen Ablauf direkt:
+
+| Befehl | Wofür |
+| --- | --- |
+| `/feature <Wunsch>` | Funktion oder Fehlerbehebung: Branch, Test, Umsetzung, Prüfung, Pull Request |
+| `/db-migration` | Tabellen oder Spalten ändern, ohne Trainingsdaten zu verlieren |
+| `/subframe-design` | Bildschirm aus Subframe übernehmen oder dort entwerfen |
+| `/release minor` | Neue Version veröffentlichen |
+
+Zwei Agenten prüfen dabei mit: `code-reviewer` liest die Änderungen, `app-tester` bedient die Web-Version in Handygröße.
+
+`npm run check` prüft Typen, Lint und Tests. Nach `npm install` läuft es automatisch vor jedem Commit. Auf GitHub laufen dieselben Prüfungen und ein Web-Build bei jedem Pull Request und jedem Push auf `main` (`.github/workflows/ci.yml`).
+
+Regeln für Claude stehen in `CLAUDE.md` und `.claude/`. `AGENTS.md` stammt von Expo und wird von dessen Werkzeug teilweise neu geschrieben, eigene Regeln gehören deshalb nicht hinein.
+
+## Release
+
+1. Einträge sammeln sich in `CHANGELOG.md` unter „Unveröffentlicht“.
+2. `/release minor` oder von Hand auf `main`:
+
+   ```
+   npm version minor -m "Release %s"
+   git push --follow-tags
+   ```
+
+3. Der Tag startet `.github/workflows/release.yml`. Der Workflow prüft alles noch einmal, baut die APK und legt das GitHub-Release mit dem Changelog-Text an.
+
+Ohne Signaturschlüssel entsteht das Release ohne APK. Im Actions-Tab lässt sich „Release“ auch von Hand starten, dann gibt es nur eine Test-APK als Artefakt und keine Veröffentlichung. Auch dafür muss der Schlüssel hinterlegt sein.
+
+Die APK ist für 64-Bit-ARM gebaut, also für praktisch alle Android-Handys der letzten Jahre. Sie läuft nicht im x86-Emulator.
+
+## Signaturschlüssel einmalig anlegen
+
+Android installiert ein Update nur, wenn es mit demselben Schlüssel signiert ist wie die installierte App. Geht der Schlüssel verloren, muss man die App deinstallieren und verliert dabei die Trainingsdaten. Bewahre Datei und Passwort deshalb zusätzlich im Passwortmanager auf.
+
+`keytool` gehört zum JDK. Die Befehle laufen in PowerShell im Projektordner, das Passwort wird abgefragt:
+
+```powershell
+keytool -genkeypair -v -storetype PKCS12 -keystore "$HOME\fitness-release.jks" -alias fitness -keyalg RSA -keysize 4096 -validity 10000
+```
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\fitness-release.jks")) | gh secret set ANDROID_KEYSTORE_BASE64
+```
+
+```powershell
+gh secret set ANDROID_KEYSTORE_PASSWORD
+```
+
+Der Schlüssel gehört nicht ins Repo.

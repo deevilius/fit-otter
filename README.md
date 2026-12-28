@@ -18,7 +18,7 @@ Danach im Terminal:
 
 `npm run android` baut die App nativ für Emulator oder Handy per USB und braucht Android Studio mit SDK und JDK 17.
 
-Prüfen mit `npm test` (Datenbank und Logik) und `npm run typecheck`.
+`npm run check` prüft Typen, Lint und Tests. Arbeitsablauf, Agenten und Releases stehen in [docs/entwicklung.md](docs/entwicklung.md).
 
 - `src/app`: Routen (Expo Router), verweisen nur auf `src/screens`
 - `src/db`: Schema mit Migrationen, Übungskatalog, Repositories

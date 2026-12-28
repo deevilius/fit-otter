@@ -1,0 +1,30 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { bumpApp, notesFor, releaseChangelog, unreleased } from '../scripts/changelog.mjs';
+
+const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
+const changelog = '# Änderungen\n\n## Unveröffentlicht\n\n- Neu $& B\n\n## 1.1.0 (2026-12-01)\n\n- Alt A\n';
+
+describe('Release', () => {
+  it('hält app.json, package.json und package-lock.json auf derselben Version', () => {
+    const { version } = json('app.json').expo;
+    expect(json('package.json').version).toBe(version);
+    expect(json('package-lock.json').version).toBe(version);
+  });
+
+  it('verschiebt offene Einträge in die neue Version', () => {
+    const next = releaseChangelog(changelog, '1.2.0', '2026-12-28');
+    expect(unreleased(next)).toBe('');
+    expect(notesFor(next, '1.2.0')).toBe('- Neu $& B');
+    expect(notesFor(next, '1.1.0')).toBe('- Alt A');
+    expect(notesFor(next, '9.9.9')).toBeNull();
+    expect(() => releaseChangelog(next, '1.3.0', '2026-12-29')).toThrow();
+  });
+
+  it('erhöht den versionCode und behält den Rest', () => {
+    const app = { expo: { name: 'Fitness', version: '1.1.0', android: { package: 'x', versionCode: 2 } } };
+    expect(bumpApp(app, '1.2.0')).toEqual({
+      expo: { name: 'Fitness', version: '1.2.0', android: { package: 'x', versionCode: 3 } },
+    });
+  });
+});
