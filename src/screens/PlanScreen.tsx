@@ -66,7 +66,7 @@ const s = StyleSheet.create({
   dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12 },
   day: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
   minutes: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 20 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, borderTopWidth: 1, borderTopColor: C.rule },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.rule },
   name: { color: C.ink, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
   add: { borderTopWidth: 1, borderTopColor: C.rule, paddingVertical: 4 },
 });

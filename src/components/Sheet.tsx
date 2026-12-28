@@ -53,7 +53,7 @@ export const KeepAwake = ({ tag = 'ki-arbeitet', until }: { tag?: string; until?
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.ground },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 16 },
-  key: { width: 48, height: 48, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.well },
+  key: { width: 48, height: 48, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
   caption: { flex: 1, minWidth: 0, color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
   content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
   title: { color: C.ink, fontFamily: F.semi, fontSize: 24, lineHeight: 30 },

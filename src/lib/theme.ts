@@ -1,7 +1,17 @@
-// Farben, Schriften und Radien der App.
+// Farben, Schriften und Radien der App. Die Grundfarbe zeigt, wo man gerade ist: normal, in der Pause oder am Ziel.
 export const C = {
-  ground: '#0B1116', surface: '#162129', well: '#22313B', rule: '#2B3B45', outline: '#4A606D',
-  ink: '#F3F8FA', muted: '#A9BAC4', ice: '#83D9F5', problem: '#FFB4A8',
+  ground: '#FFC83D', rest: '#C9BBFA', cheer: '#8FDCB4',
+  surface: '#FFFFFF', well: '#FFF1C9', rule: '#E6E1F0', outline: '#7A6E94',
+  /** Unausgefülltes auf `ground`, etwa Tage ohne Training. */
+  ghost: '#E0A71E',
+  /** Leere Abschnitte einer Fortschrittsleiste, passend zu jedem Grund. */
+  track: 'rgba(35, 25, 66, 0.22)',
+  ink: '#231942', muted: '#4A3D66', problem: '#8E0F24',
+  /** Füllung von Haupttasten und Auswahl, `onAccent` ist die Schrift darauf. */
+  accent: '#231942', onAccent: '#FFFFFF',
+  /** Hervorgehobene Änderungen auf Karten. */
+  highlight: '#5A3BC8',
+  sweat: '#1F6FD6',
 };
-export const F = { regular: 'PublicSans_400Regular', semi: 'PublicSans_600SemiBold', number: 'Barlow_600SemiBold' };
-export const R = { surface: 16, control: 12, key: 10 };
+export const F = { regular: 'PublicSans_400Regular', semi: 'Fredoka_600SemiBold' };
+export const R = { surface: 24, control: 18, key: 14, pill: 999 };

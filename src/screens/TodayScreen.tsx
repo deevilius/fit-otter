@@ -4,14 +4,16 @@ import { KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
 import { EffortView } from '../components/EffortView';
+import { Klotz } from '../components/Klotz';
 import { OverviewSheet } from '../components/OverviewSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
 import { RestView } from '../components/RestView';
 import { SetView } from '../components/SetView';
 import { KeepAwake } from '../components/Sheet';
-import { BigButton, useGuardedPress } from '../components/ui';
+import { BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
 import type { Plan, PlanDay, PlanExercise } from '../db/types';
 import { JOINT } from '../lib/labels';
+import { finishedKlotz, groundFor, moodFor, type Moment } from '../lib/klotz';
 import { C, F, R } from '../lib/theme';
 import {
   exerciseDone, exercisePosition, finishesExercise, nextOpenSet, REST_SECONDS, setCount, setsOf, suggestSet, type Effort, type SetRef,
@@ -40,6 +42,8 @@ type Chosen = SetRef & { start?: { weightKg: number; reps: number } };
 function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
   const { sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort } = useAppStore();
   const insets = useSafeAreaInsets();
+  const klotz = finishedKlotz(useUsableHeight());
+  const anyPain = Object.values(pain).some(Boolean);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [current, setCurrent] = useState<string>();
   const [extra, setExtra] = useState<Record<string, number>>({});
@@ -107,19 +111,23 @@ function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay
 
   const askingItem = find(asking);
   let view;
+  let moment: Moment = 'set';
   if (askingItem) {
-    view = <EffortView key={`frage-${asking}`} name={askingItem.exercise.name} failed={failed} onSkip={() => { setAsking(null); setFailed(false); }}
+    moment = 'effort';
+    view = <EffortView key={`frage-${asking}`} name={askingItem.exercise.name} pain={!!subjectPain} failed={failed} onSkip={() => { setAsking(null); setFailed(false); }}
       onAnswer={(effort) => answer(askingItem.exercise.id, effort)} />;
   } else if (rest && open && openItem) {
-    view = <RestView key="pause" endsAt={rest.endsAt} next={`${openItem.exercise.name}, Satz ${open.setNumber}`} failed={failed}
+    moment = 'rest';
+    view = <RestView key="pause" endsAt={rest.endsAt} next={`${openItem.exercise.name}, Satz\u00a0${open.setNumber}`} pain={!!subjectPain} failed={failed}
       onExtend={() => setRest({ ...rest, endsAt: rest.endsAt + 30_000 })} onDone={endRest} onUndo={undo} />;
   } else if (open && openItem) {
     const id = open.exerciseId;
     const logged = setsOf(sets, id);
     const done = logged.find((l) => l.setNumber === open.setNumber);
     view = <SetView key={`${id}-${open.setNumber}-${openItem.targetWeightKg}-${openItem.targetRepsMin}`} item={openItem} setNumber={open.setNumber}
-      count={setCount(openItem, sets, extra[id] ?? 0)} logged={logged} start={done ?? open.start ?? suggestSet(openItem, open.setNumber, logged, previous[id] ?? [])}
-      failed={failed} onSelect={(setNumber) => show({ exerciseId: id, setNumber }, id)}
+      count={setCount(openItem, sets, extra[id] ?? 0)} logged={logged} last={finishesExercise(openItem, sets, open.setNumber, extra[id])}
+      start={done ?? open.start ?? suggestSet(openItem, open.setNumber, logged, previous[id] ?? [])}
+      pain={!!subjectPain} failed={failed} onSelect={(setNumber) => show({ exerciseId: id, setNumber }, id)}
       onSave={(weightKg, reps) => save(openItem, open, weightKg, reps)}
       onDrop={(extra[id] ?? 0) > 0 && open.setNumber > openItem.targetSets
         ? () => { setExtra({ ...extra, [id]: extra[id] - 1 }); show(null, id); } : undefined}
@@ -127,9 +135,11 @@ function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay
   } else {
     const text = planned.exercises.length === 0 ? 'Für diesen Tag sind keine Übungen geplant. Füge im Plan welche hinzu.'
       : day.exercises.length === 0 ? 'Für heute ist keine Übung übrig. Ein anderer Trainingstag passt vielleicht besser.' : null;
+    moment = text ? 'empty' : 'finished';
     view = (
       <>
         <View style={s.finished}>
+          {klotz > 0 && !anyPain && <Klotz mood={moodFor(moment)} height={klotz} />}
           {text ? <Text style={s.support}>{text}</Text> : <Text style={s.finishedTitle} accessibilityRole="header">Geschafft für heute!</Text>}
         </View>
         <View style={s.main}>
@@ -141,7 +151,7 @@ function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8 }]}>
+    <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, backgroundColor: groundFor(moment) }]}>
       {rest && <KeepAwake tag="pause" until={rest.endsAt} />}
       <View style={s.header}>
         <Text style={s.support}>{position > 0 ? `Übung ${position} von ${total}` : day.name}</Text>
@@ -192,14 +202,14 @@ const BarKey = ({ label, onPress }: { label: string; onPress: () => void }) => (
 );
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.ground },
+  screen: { flex: 1 },
   header: { paddingHorizontal: 16, paddingBottom: 4, gap: 8 },
   support: { color: C.muted, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   track: { flexDirection: 'row', gap: 6 },
-  segment: { flex: 1, height: 8, borderRadius: 4, backgroundColor: C.rule },
-  segmentNow: { backgroundColor: C.outline },
-  segmentDone: { backgroundColor: C.ice },
-  finished: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  segment: { flex: 1, height: 8, borderRadius: 4, backgroundColor: C.track },
+  segmentNow: { backgroundColor: C.surface },
+  segmentDone: { backgroundColor: C.accent },
+  finished: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 24 },
   finishedTitle: { color: C.ink, fontFamily: F.semi, fontSize: 32, lineHeight: 40, textAlign: 'center' },
   main: { paddingHorizontal: 16 },
   bar: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },

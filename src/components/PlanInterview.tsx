@@ -9,8 +9,10 @@ import { formatKg } from '../lib/format';
 import { EXPERIENCE, GOAL, JOINT, MUSCLE, PLACE } from '../lib/labels';
 import { meaningsFor, wishesFrom, type Meaning, type Reading } from '../lib/noteTerms';
 import type { Interview } from '../lib/planRules';
+import { moodFor } from '../lib/klotz';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
+import { Klotz } from './Klotz';
 import { KeepAwake, Sheet } from './Sheet';
 import { Button, Chip } from './ui';
 
@@ -201,7 +203,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
     body = (
       <View style={s.working} accessibilityLiveRegion="polite">
         <KeepAwake />
-        {percent === null ? <ActivityIndicator color={C.ice} size="large" /> : (
+        {percent === null ? (joints.length > 0 ? <ActivityIndicator color={C.accent} size="large" /> : <Klotz mood={moodFor('working')} height={140} />) : (
           <>
             <Text style={s.percent}>{percent} %</Text>
             <View style={s.track}><View style={[s.bar, { width: `${percent}%` }]} /></View>
@@ -295,23 +297,23 @@ const s = StyleSheet.create({
   options: { gap: 8 },
   option: {
     minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 12,
-    borderRadius: R.surface, borderWidth: 1, borderColor: C.surface, backgroundColor: C.surface,
+    borderRadius: R.surface, borderWidth: 3, borderColor: C.surface, backgroundColor: C.surface,
   },
-  optionOn: { borderColor: C.ice },
+  optionOn: { borderColor: C.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: {
     minHeight: 120, padding: 16, borderRadius: R.surface, borderWidth: 1, borderColor: C.outline, backgroundColor: C.surface,
     color: C.ink, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlignVertical: 'top',
   },
   working: { alignItems: 'center', gap: 16, paddingVertical: 48 },
-  percent: { color: C.ink, fontFamily: F.number, fontSize: 56, fontVariant: ['tabular-nums'] },
-  track: { alignSelf: 'stretch', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: C.well },
-  bar: { height: 8, borderRadius: 4, backgroundColor: C.ice },
+  percent: { color: C.ink, fontFamily: F.semi, fontSize: 56, fontVariant: ['tabular-nums'] },
+  track: { alignSelf: 'stretch', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: C.track },
+  bar: { height: 8, borderRadius: 4, backgroundColor: C.accent },
   reading: { gap: 12, padding: 16, borderRadius: R.surface, backgroundColor: C.surface },
   card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16 },
   day: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26, paddingBottom: 12 },
   item: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: C.rule },
   exercise: { flex: 1, minWidth: 0, color: C.ink, fontFamily: F.regular, fontSize: 16, lineHeight: 22 },
   target: { alignItems: 'flex-end' },
-  weight: { color: C.ink, fontFamily: F.number, fontSize: 20, lineHeight: 24 },
+  weight: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 24 },
 });

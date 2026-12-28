@@ -26,6 +26,10 @@ Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Sätze und Gewic
 
 `src/screens/TodayScreen.tsx` zeigt immer nur eine Ansicht: Satz, „Wie war’s?“, Pause oder Abschluss. Der Hauptknopf liegt überall an derselben Stelle, deshalb reagiert `BigButton` nach jedem Wechsel 600 ms nicht. Die Antwort auf „Wie war’s?“ steht als RIR in `workout_logs` (Leicht 4, Genau richtig 2, Schwer 0). Die Pause (`REST_SECONDS`) lebt nur im Speicher.
 
+## Aussehen
+
+Klotz, die Kugelhantel, steht in `src/components/Klotz.tsx`. `src/lib/klotz.ts` legt fest, welches Gesicht und welche Grundfarbe zu welchem Moment gehören. Bei gemeldetem Schmerz, bei Fehlern und im Coach erscheint er nicht. `tests/theme.test.ts` prüft, dass jede Schriftfarbe lesbar bleibt.
+
 ## Vorschläge
 
 `src/lib/suggestions.ts` bewertet nach jedem Satz und bei jedem Start die Einheiten des aktiven Plans. Je Übung und Trainingstag gibt es höchstens einen Vorschlag, der erste zutreffende gilt. Außer bei Schmerz zählen nur Einheiten mit allen geplanten Sätzen:

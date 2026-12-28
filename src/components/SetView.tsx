@@ -1,17 +1,23 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LoggedSet, PlanExercise } from '../db/types';
 import { formatKg, parseNumber } from '../lib/format';
+import { moodFor, setLayout } from '../lib/klotz';
 import { C, F } from '../lib/theme';
-import { BigButton, BigStepper, Check, IconAction } from './ui';
+import { Klotz } from './Klotz';
+import { BigButton, BigStepper, Check, IconAction, useUsableHeight } from './ui';
 
 /** Ein einzelner Satz mit großen Tasten. Der Aufrufer setzt `key` je Satz, damit die Vorgabe neu übernommen wird. */
-export function SetView({ item, setNumber, count, logged, start, failed, onSelect, onSave, onRemove, onDrop }: {
+export function SetView({ item, setNumber, count, logged, last, start, pain, failed, onSelect, onSave, onRemove, onDrop }: {
   item: PlanExercise;
   setNumber: number;
   count: number;
   logged: LoggedSet[];
+  /** Mit diesem Satz ist die Übung geschafft. */
+  last: boolean;
   start: { weightKg: number; reps: number };
+  /** Schmerz zu dieser Übung gemeldet, dann bleibt Klotz weg. */
+  pain: boolean;
   failed: boolean;
   onSelect: (setNumber: number) => void;
   onSave: (weightKg: number, reps: number) => Promise<void>;
@@ -27,7 +33,7 @@ export function SetView({ item, setNumber, count, logged, start, failed, onSelec
   const [saving, setSaving] = useState(false);
 
   // Auf kleinen Handys soll alles ohne Scrollen passen.
-  const compact = useWindowDimensions().height < 720;
+  const { compact, tight, klotz } = setLayout(useUsableHeight());
 
   const kg = parseNumber(weight);
   const repCount = parseNumber(reps);
@@ -46,7 +52,8 @@ export function SetView({ item, setNumber, count, logged, start, failed, onSelec
   return (
     <>
       <ScrollView style={s.flex} contentContainerStyle={[s.content, compact && s.contentCompact]} keyboardShouldPersistTaps="handled">
-        <Text style={s.title} accessibilityRole="header">{exercise.name}</Text>
+        <Text style={[s.title, tight && s.titleTight]} accessibilityRole="header">{exercise.name}</Text>
+        {klotz > 0 && !pain && !failed && <View style={s.center}><Klotz mood={moodFor(last ? 'lastSet' : 'set')} height={klotz} /></View>}
         <View style={s.dots}>
           {Array.from({ length: count }, (_, i) => i + 1).map((n) => {
             const checked = logged.some((l) => l.setNumber === n);
@@ -54,16 +61,16 @@ export function SetView({ item, setNumber, count, logged, start, failed, onSelec
             return (
               <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Satz ${n}${checked ? ', erledigt' : ''}`} accessibilityState={{ selected }}
                 onPress={() => onSelect(n)} style={[s.dot, checked && s.dotDone, selected && s.dotOn]}>
-                {checked ? <Check size={20} color={selected ? C.ink : C.ice} />
-                  : <Text style={[s.dotText, selected && { color: C.ink }]} maxFontSizeMultiplier={1.2}>{n}</Text>}
+                {checked ? <Check size={20} color={selected ? C.onAccent : C.ink} />
+                  : <Text style={[s.dotText, selected && { color: C.onAccent }]} maxFontSizeMultiplier={1.2}>{n}</Text>}
               </Pressable>
             );
           })}
         </View>
         {withWeight ? (
-          <BigStepper compact={compact} name="Gewicht" unit="kg" value={weight} onChange={setWeight} step={exercise.equipment === 'dumbbell' ? 1 : 2.5} valid={kg !== null} />
+          <BigStepper compact={compact} tight={tight} name="Gewicht" unit="kg" value={weight} onChange={setWeight} step={exercise.equipment === 'dumbbell' ? 1 : 2.5} valid={kg !== null} />
         ) : <View style={s.center}><IconAction label="Zusatzgewicht" icon="add" onPress={() => setWithWeight(true)} /></View>}
-        <BigStepper compact={compact} name="Wiederholungen" unit="Mal" value={reps} onChange={setReps} step={1} min={1} valid={repsOk} />
+        <BigStepper compact={compact} tight={tight} name="Wiederholungen" unit="Mal" value={reps} onChange={setReps} step={1} min={1} valid={repsOk} />
         <View style={[s.note, compact && { minHeight: 0 }]}>
           {done && !saving ? <BigButton kind="text" label="Haken entfernen" onPress={() => onRemove(done.id)} />
             : onDrop ? <BigButton kind="text" label="Satz weglassen" onPress={onDrop} />
@@ -88,11 +95,12 @@ const s = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 16 },
   contentCompact: { paddingVertical: 4, gap: 8 },
   title: { color: C.ink, fontFamily: F.semi, fontSize: 28, lineHeight: 34, textAlign: 'center' },
+  titleTight: { fontSize: 22, lineHeight: 26 },
   dots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
-  dot: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: C.rule, alignItems: 'center', justifyContent: 'center' },
-  dotDone: { borderColor: C.well, backgroundColor: C.well },
-  dotOn: { borderColor: C.ice },
-  dotText: { color: C.muted, fontFamily: F.number, fontSize: 22, lineHeight: 26 },
+  dot: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  dotDone: { borderColor: C.surface, backgroundColor: C.surface },
+  dotOn: { borderColor: C.accent, backgroundColor: C.accent },
+  dotText: { color: C.ink, fontFamily: F.semi, fontSize: 22, lineHeight: 26 },
   center: { alignItems: 'center' },
   support: { color: C.muted, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   note: { minHeight: 48, justifyContent: 'center' },

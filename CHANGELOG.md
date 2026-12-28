@@ -4,6 +4,7 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Neues Aussehen: helle, kräftige Farben und Klotz, eine Kugelhantel mit Gesicht. Er trainiert mit, schläft in der Pause und jubelt am Ende. Die Farbe des Bildschirms zeigt, ob gerade ein Satz, die Pause oder der Abschluss dran ist. App-Symbol und Startbild sind auch neu
 - Training viel einfacher: Es ist immer nur eine Übung zu sehen, mit großen Tasten für Gewicht, Wiederholungen und „Geschafft“. Übersicht, Schmerz melden und „Heute anpassen“ liegen hinter zwei Tasten am unteren Rand
 - Nach jedem Satz läuft eine große Pausenuhr, die sich verlängern oder überspringen lässt
 - Nach jeder Übung fragt die App „Wie war’s?“ mit Leicht, Genau richtig oder Schwer. Das ersetzt das Feld RIR

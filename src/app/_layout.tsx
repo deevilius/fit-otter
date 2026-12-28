@@ -1,6 +1,5 @@
-import { Barlow_600SemiBold } from '@expo-google-fonts/barlow/600SemiBold';
+import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
 import { PublicSans_400Regular } from '@expo-google-fonts/public-sans/400Regular';
-import { PublicSans_600SemiBold } from '@expo-google-fonts/public-sans/600SemiBold';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
 import { Tabs } from 'expo-router';
@@ -15,7 +14,7 @@ import { useAppStore } from '../store/useAppStore';
 export default function Layout() {
   const insets = useSafeAreaInsets();
   const { status, error, init, refreshDate } = useAppStore();
-  const [fontsLoaded, fontError] = useFonts({ Barlow_600SemiBold, PublicSans_400Regular, PublicSans_600SemiBold });
+  const [fontsLoaded, fontError] = useFonts({ Fredoka_600SemiBold, PublicSans_400Regular });
 
   useEffect(() => {
     init();
@@ -26,8 +25,8 @@ export default function Layout() {
   if (status !== 'ready' || !(fontsLoaded || fontError)) {
     return (
       <View style={s.center}>
-        <StatusBar style="light" />
-        {status !== 'error' ? <ActivityIndicator color={C.ice} size="large" /> : (
+        <StatusBar style="dark" />
+        {status !== 'error' ? <ActivityIndicator color={C.accent} size="large" /> : (
           <>
             <Text style={s.text}>Die Trainingsdaten konnten nicht geladen werden.</Text>
             <Text style={s.detail}>{error}</Text>
@@ -40,18 +39,18 @@ export default function Layout() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Tabs screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: C.ice,
+        tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.muted,
-        tabBarStyle: { height: 68 + insets.bottom, paddingTop: 6, backgroundColor: C.ground, borderTopColor: C.rule },
+        tabBarStyle: { height: 68 + insets.bottom, paddingTop: 6, backgroundColor: C.surface, borderTopWidth: 0 },
         tabBarLabelStyle: { fontFamily: F.semi, fontSize: 13, lineHeight: 18 },
         tabBarHideOnKeyboard: true,
       }}>
-        <Tabs.Screen name="index" options={{ title: 'Start', tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" color={color as string} size={size} /> }} />
-        <Tabs.Screen name="training" options={{ title: 'Training', tabBarIcon: ({ color, size }) => <Ionicons name="barbell-outline" color={color as string} size={size} /> }} />
-        <Tabs.Screen name="plan" options={{ title: 'Plan', tabBarIcon: ({ color, size }) => <Ionicons name="list" color={color as string} size={size} /> }} />
+        <Tabs.Screen name="index" options={{ title: 'Start', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'home' : 'home-outline'} color={color as string} size={size} /> }} />
+        <Tabs.Screen name="training" options={{ title: 'Training', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'barbell' : 'barbell-outline'} color={color as string} size={size} /> }} />
+        <Tabs.Screen name="plan" options={{ title: 'Plan', tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'clipboard' : 'clipboard-outline'} color={color as string} size={size} /> }} />
       </Tabs>
     </>
   );
