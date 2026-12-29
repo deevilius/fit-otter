@@ -94,6 +94,29 @@ export const MIGRATIONS: string[] = [
     UNIQUE (date, plan_id, day_index)
   );
   `,
+  // Angaben zur Person und Einstellungen, je genau eine Zeile. Alles im Profil ist freiwillig.
+  `
+  CREATE TABLE profile (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    goal TEXT,
+    experience TEXT,
+    joints TEXT,
+    height_cm REAL,
+    birth_year INTEGER,
+    sex TEXT,
+    everyday TEXT
+  );
+  INSERT INTO profile (id) VALUES (1);
+  CREATE TABLE body_weights (
+    date TEXT PRIMARY KEY NOT NULL,
+    weight_kg REAL NOT NULL
+  );
+  CREATE TABLE settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    rest_seconds INTEGER NOT NULL DEFAULT 90
+  );
+  INSERT INTO settings (id) VALUES (1);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

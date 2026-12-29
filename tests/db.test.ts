@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { finishCardio, getCardio, startCardio } from '../src/db/repositories/cardio';
 import { addDayChanges, clearDayChanges, getDayChanges } from '../src/db/repositories/dayChanges';
 import { getExercises } from '../src/db/repositories/exercises';
-import { deleteSet, getLastWeights, getLastStarted, getLastWorkout, getPreviousSets, getSets, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
+import { deleteSet, getAllLogs, getLastWeights, getLastStarted, getLastTrained, getLastWorkout, getPreviousSets, getSets, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
+import { deleteBodyWeight, EMPTY_PROFILE, getBodyWeights, getProfile, saveBodyWeight, updateProfile } from '../src/db/repositories/profile';
+import { getWorkouts } from '../src/db/repositories/progress';
+import { getRestSeconds, setRestSeconds } from '../src/db/repositories/settings';
 import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
 import type { DayChange, Db, NewSet, Plan } from '../src/db/types';
@@ -60,6 +64,62 @@ describe('Update einer installierten App', () => {
     await seed(old);
     expect((await getActivePlan(old))!.days[0].exercises[0].weightSetOn).toBeNull();
     expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+  });
+});
+
+describe('Profil, Körpergewicht und Einstellungen', () => {
+  it('kommen auch in eine App mit Version 4, ohne Plan, Sätze und Ausdauer zu verlieren', async () => {
+    const old = memoryDb();
+    for (const sql of MIGRATIONS.slice(0, 4)) await old.execAsync(sql);
+    await old.execAsync('PRAGMA user_version = 4');
+    await seed(old);
+    await saveSet(old, set());
+    await finishCardio(old, '2026-12-27', SEED_PLAN_ID, 1, 'running', 1800, 5);
+    await migrate(old);
+    await seed(old);
+    expect((await getActivePlan(old))!.days).toHaveLength(3);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+    expect(await getCardio(old, '2026-12-27', SEED_PLAN_ID, 1)).toMatchObject({ seconds: 1800, distanceKm: 5, finished: true });
+    expect(await getProfile(old)).toEqual(EMPTY_PROFILE);
+    expect(await getRestSeconds(old)).toBe(90);
+  });
+
+  it('ändern nur die übergebenen Angaben und unterscheiden „keine Beschwerden“ von „nicht gefragt“', async () => {
+    await updateProfile(db, { goal: 'strength', heightCm: 178.5 });
+    await updateProfile(db, { joints: [], sex: 'unspecified' });
+    await updateProfile(db, {});
+    expect(await getProfile(db)).toEqual({ ...EMPTY_PROFILE, goal: 'strength', heightCm: 178.5, joints: [], sex: 'unspecified' });
+    await updateProfile(db, { goal: null, joints: ['knee'] });
+    expect(await getProfile(db)).toMatchObject({ goal: null, joints: ['knee'], heightCm: 178.5 });
+  });
+
+  it('merken sich das Gewicht je Tag und die Pausenlänge auch nach einem Neustart', async () => {
+    await saveBodyWeight(db, '2026-12-28', 80);
+    await saveBodyWeight(db, '2026-12-20', 81.5);
+    await saveBodyWeight(db, '2026-12-28', 79.5);
+    await setRestSeconds(db, 120);
+    await migrate(db);
+    await seed(db);
+    expect(await getBodyWeights(db)).toEqual([{ date: '2026-12-20', kg: 81.5 }, { date: '2026-12-28', kg: 79.5 }]);
+    await deleteBodyWeight(db, '2026-12-28');
+    expect(await getBodyWeights(db)).toEqual([{ date: '2026-12-20', kg: 81.5 }]);
+    expect(await getRestSeconds(db)).toBe(120);
+  });
+});
+
+describe('Vergangene Trainings', () => {
+  it('stehen mit Namen und neueste zuerst da, auch aus einem alten Plan und nur abgeschlossene', async () => {
+    await saveSet(db, set());
+    await saveSet(db, set({ setNumber: 2 }));
+    await finishCardio(db, '2026-12-29', plan.id, 1, 'running', 1500, 4.2);
+    await startCardio(db, '2026-12-30', plan.id, 1, 'running', 0);
+    await createPlan(db, 'neu', { name: 'Neu', days: [{ name: 'Anders', exercises: [] }] }, '2026-12-30');
+    expect((await getAllLogs(db)).map((l) => l.setNumber)).toEqual([1, 2]);
+    expect(await getLastTrained(db)).toBe('2026-12-29');
+    expect(await getWorkouts(db)).toEqual([
+      { date: '2026-12-29', planId: plan.id, dayIndex: 1, name: plan.days[1].name, setCount: 0, seconds: 1500, distanceKm: 4.2 },
+      { date: '2026-12-28', planId: plan.id, dayIndex: 0, name: plan.days[0].name, setCount: 2, seconds: null, distanceKm: null },
+    ]);
   });
 });
 

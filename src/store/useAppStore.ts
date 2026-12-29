@@ -6,13 +6,18 @@ import * as dayChanges from '../db/repositories/dayChanges';
 import { getExercises } from '../db/repositories/exercises';
 import * as logs from '../db/repositories/logs';
 import * as plans from '../db/repositories/plans';
+import * as profiles from '../db/repositories/profile';
+import { getWorkouts } from '../db/repositories/progress';
+import * as settings from '../db/repositories/settings';
 import * as suggestions from '../db/repositories/suggestions';
-import type { Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, PlanDay, Suggestion, Targets } from '../db/types';
+import type { BodyWeight, Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, PastWorkout, Plan, PlanDay, Profile, Suggestion, Targets } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
 import { localDate, weekOf } from '../lib/format';
+import type { TodayState } from '../lib/modules';
+import { dailyNeeds } from '../lib/nutrition';
 import { planSuggestions } from '../lib/suggestions';
 import { suggestDay } from '../lib/week';
-import { EFFORT, withLogged, type Effort } from '../lib/workout';
+import { EFFORT, nextOpenSet, REST_SECONDS, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
 
 export interface SetInput {
   exerciseId: string;
@@ -40,14 +45,34 @@ interface AppState {
   /** Heutiges Ausdauertraining des gewählten Tages. */
   cardio: CardioLog | null;
   lastWorkout: LastWorkout | null;
+  /** Tag des letzten Trainings aus allen Plänen, auch heute. */
+  lastTrained: string | null;
   /** Schmerzangabe je Übung, auch bevor der erste Satz gespeichert ist. */
   pain: Record<string, Joint | null>;
 
   /** Anpassungen, die nur heute für den gewählten Trainingstag gelten. */
   changes: DayChange[];
+  /** Ansicht des laufenden Trainings, nur im Speicher. */
+  workoutView: WorkoutView | null;
   /** Offene Vorschläge für den Plan. */
   suggestions: Suggestion[];
 
+  profile: Profile;
+  /** Alle Gewichte, älteste zuerst. */
+  bodyWeights: BodyWeight[];
+  restSeconds: number;
+
+  /** Alle Trainings und Sätze für den Fortschritt. */
+  loadProgress: () => Promise<{ workouts: PastWorkout[]; logs: LoggedSet[] }>;
+  saveProfile: (patch: Partial<Profile>) => Promise<void>;
+  toggleJoint: (joint: Joint) => Promise<void>;
+  deleteBodyWeight: (date: string) => Promise<void>;
+  /** Trägt das Gewicht für heute ein. */
+  saveBodyWeight: (kg: number) => Promise<void>;
+  setRestSeconds: (seconds: number) => Promise<void>;
+  changeWorkoutView: (key: string, patch: Partial<Omit<WorkoutView, 'key'>>) => void;
+  /** Startet die Pause nach dem Satz `after`. */
+  startRest: (key: string, after: SetRef) => void;
   init: () => Promise<void>;
   refreshDate: () => Promise<void>;
   selectDay: (dayIndex: number) => Promise<void>;
@@ -63,7 +88,8 @@ interface AppState {
   removePlanExercise: (id: number) => Promise<void>;
   /** Bekannte Gewichte für einen neuen Plan: im jetzigen Plan später gesetzt, sonst zuletzt trainiert. */
   knownWeights: () => Promise<Record<string, KnownWeight>>;
-  adoptPlan: (plan: NewPlan) => Promise<void>;
+  /** Übernimmt den Plan. `answers` sind Antworten aus dem Interview fürs Profil. */
+  adoptPlan: (plan: NewPlan, answers?: Partial<Profile>) => Promise<void>;
   startCardio: () => Promise<void>;
   pauseCardio: () => Promise<void>;
   finishCardio: (seconds: number, distanceKm: number | null) => Promise<void>;
@@ -79,7 +105,7 @@ export const useAppStore = create<AppState>((set, get) => {
   async function loadWeek(plan: Plan, today: string) {
     const db = await getDb();
     const week = weekOf(today);
-    return { trainedDates: await logs.getTrainedDates(db, week[0], week[6]), doneDays: await logs.getDoneDays(db, plan.id, week[0], week[6]) };
+    return { trainedDates: await logs.getTrainedDates(db, week[0], week[6]), doneDays: await logs.getDoneDays(db, plan.id, week[0], week[6]), lastTrained: await logs.getLastTrained(db) };
   }
 
   async function loadDay(plan: Plan, today: string, dayIndex: number) {
@@ -180,9 +206,54 @@ export const useAppStore = create<AppState>((set, get) => {
     doneDays: [],
     cardio: null,
     lastWorkout: null,
+    lastTrained: null,
     pain: {},
     changes: [],
+    workoutView: null,
+    profile: profiles.EMPTY_PROFILE,
+    bodyWeights: [],
+    restSeconds: REST_SECONDS,
     suggestions: [],
+
+    loadProgress: async () => {
+      const db = await getDb();
+      return { workouts: await getWorkouts(db), logs: await logs.getAllLogs(db) };
+    },
+
+    saveProfile: (patch) => enqueue(async () => {
+      const db = await getDb();
+      await profiles.updateProfile(db, patch);
+      set({ profile: await profiles.getProfile(db) });
+    }),
+
+    // Rechnet mit dem gespeicherten Stand, sonst verliert schnelles Tippen eine Angabe.
+    toggleJoint: (joint) => enqueue(async () => {
+      const db = await getDb();
+      const joints = (await profiles.getProfile(db)).joints ?? [];
+      await profiles.updateProfile(db, { joints: joints.includes(joint) ? joints.filter((j) => j !== joint) : [...joints, joint] });
+      set({ profile: await profiles.getProfile(db) });
+    }),
+
+    deleteBodyWeight: (date) => enqueue(async () => {
+      const db = await getDb();
+      await profiles.deleteBodyWeight(db, date);
+      set({ bodyWeights: await profiles.getBodyWeights(db) });
+    }),
+
+    saveBodyWeight: (kg) => enqueue(async () => {
+      const db = await getDb();
+      await profiles.saveBodyWeight(db, localDate(new Date()), kg);
+      set({ bodyWeights: await profiles.getBodyWeights(db) });
+    }),
+
+    setRestSeconds: (seconds) => enqueue(async () => {
+      await settings.setRestSeconds(await getDb(), seconds);
+      set({ restSeconds: seconds });
+    }),
+
+    changeWorkoutView: (key, patch) => set({ workoutView: { ...viewFor(get().workoutView, key), ...patch } }),
+
+    startRest: (key, after) => get().changeWorkoutView(key, { rest: { endsAt: Date.now() + get().restSeconds * 1000, after } }),
 
     init: async () => {
       set({ status: 'loading', error: null });
@@ -192,7 +263,8 @@ export const useAppStore = create<AppState>((set, get) => {
         if (!plan) throw new Error('Kein Trainingsplan gefunden.');
         const today = localDate(new Date());
         const day = await loadToday(plan, today);
-        set({ ...day, exercises: await getExercises(db), status: 'ready' });
+        const person = { profile: await profiles.getProfile(db), bodyWeights: await profiles.getBodyWeights(db), restSeconds: await settings.getRestSeconds(db) };
+        set({ ...day, ...person, exercises: await getExercises(db), status: 'ready' });
         void evaluate();
       } catch (e) {
         set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
@@ -274,11 +346,13 @@ export const useAppStore = create<AppState>((set, get) => {
       return known;
     },
 
-    adoptPlan: async (newPlan) => {
+    adoptPlan: async (newPlan, answers = {}) => {
       const db = await getDb();
       await plans.createPlan(db, `plan_${Date.now()}`, newPlan, get().today);
       const plan = await plans.getActivePlan(db);
       if (plan) set(await loadToday(plan, get().today));
+      // Der Plan steht schon. Ein Fehler hier soll ihn nicht als gescheitert melden.
+      await get().saveProfile(answers).catch((e) => console.warn('Das Profil konnte nicht gespeichert werden.', e));
       await evaluate();
     },
 
@@ -339,4 +413,22 @@ export function useToday() {
     const day = applyDayChanges(planned, changes, exercises);
     return { ...day, exercises: withLogged(day.exercises, sets, exercises) };
   }, [plan, dayIndex, changes, sets, exercises]);
+}
+
+/** Wie weit das heutige Training ist. */
+export function useTodayState(): TodayState | null {
+  const { plan, dayIndex, sets, cardio, resting } = useAppStore();
+  const day = useToday();
+  const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
+  if (!day || !planned) return null;
+  return {
+    day, resting, begun: sets.length > 0 || cardio !== null,
+    finished: planned.cardio ? !!cardio?.finished : day.exercises.length > 0 && !nextOpenSet(day.exercises, sets, {}),
+  };
+}
+
+/** Richtwerte für die Ernährung aus Profil und aktivem Plan. */
+export function useNeeds() {
+  const { profile, bodyWeights, plan, today } = useAppStore();
+  return useMemo(() => plan && dailyNeeds(profile, bodyWeights.at(-1)?.kg ?? null, plan, today), [profile, bodyWeights, plan, today]);
 }

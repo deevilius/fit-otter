@@ -7,16 +7,19 @@ import { finishedKlotz, moodFor } from '../lib/klotz';
 import { PLACE } from '../lib/labels';
 import { C, F } from '../lib/theme';
 import { elapsedSeconds, minutesOf } from '../lib/week';
+import { viewFor, type WorkoutView } from '../lib/workout';
 import { useAppStore } from '../store/useAppStore';
 import { Clock } from './Clock';
 import { Klotz } from './Klotz';
 import { BigButton, BigStepper, useUsableHeight } from './ui';
 
 /** Ausdauertraining: Start, Uhr, Eintragen, Abschluss. Der Stand der Uhr liegt in der Datenbank. */
-export function CardioView({ day, target, log }: { day: PlanDay; target: Cardio; log: CardioLog | null }) {
-  const { startCardio, pauseCardio, finishCardio, discardCardio } = useAppStore();
+export function CardioView({ viewKey, day, target, log }: { viewKey: string; day: PlanDay; target: Cardio; log: CardioLog | null }) {
+  const { startCardio, pauseCardio, finishCardio, discardCardio, changeWorkoutView } = useAppStore();
   const klotz = finishedKlotz(useUsableHeight());
-  const [form, setForm] = useState<{ minutes: string; km: string } | null>(null);
+  // Liegt im Store, damit Eingetipptes beim Verlassen des Bildschirms stehen bleibt.
+  const form = viewFor(useAppStore((st) => st.workoutView), viewKey).cardioForm;
+  const setForm = (cardioForm: WorkoutView['cardioForm']) => changeWorkoutView(viewKey, { cardioForm });
   const [discarding, setDiscarding] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -86,7 +89,7 @@ export function CardioView({ day, target, log }: { day: PlanDay; target: Cardio;
             {discard('Löschen')}
             <BigButton key="aendern" kind="text" label="Ändern" onPress={() => enter(minutesOf(log.seconds))} />
           </View>
-          <BigButton key="start" label="Zur Startseite" onPress={() => router.navigate('/')} />
+          <BigButton key="start" label="Zur Startseite" onPress={() => router.dismissTo('/')} />
         </View>
       </>
     );

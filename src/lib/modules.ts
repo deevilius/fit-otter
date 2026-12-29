@@ -1,0 +1,32 @@
+import type { PlanDay, Profile } from '../db/types';
+import { formatCount, pastDay } from './format';
+import { GOAL } from './labels';
+import type { Needs } from './nutrition';
+
+/** Stand des heutigen Trainings. */
+export interface TodayState {
+  day: Pick<PlanDay, 'name'>;
+  resting: boolean;
+  begun: boolean;
+  finished: boolean;
+}
+
+/** Statuszeile der Kachel „Training“. */
+export function trainingStatus({ day, resting, begun, finished }: TodayState): string {
+  if (resting) return 'Heute ist Ruhetag';
+  if (finished) return `Geschafft: ${day.name}`;
+  return begun ? `Läuft gerade: ${day.name}` : `Heute: ${day.name}`;
+}
+
+export function profileStatus(profile: Profile): string {
+  if (profile.goal) return GOAL[profile.goal];
+  return Object.values(profile).some((v) => v !== null) ? 'Ziel fehlt noch' : 'Noch leer';
+}
+
+export const progressStatus = (lastTrained: string | null, today: string): string =>
+  (lastTrained === null ? 'Noch kein Training' : `Zuletzt ${lastTrained >= today ? 'heute' : pastDay(lastTrained, today)}`);
+
+export function nutritionStatus(needs: Needs): string {
+  if (needs.status === 'ok') return `${formatCount(needs.kcal)} kcal, ${needs.proteinG} g Eiweiß`;
+  return needs.status === 'minor' ? 'Nur für Erwachsene' : 'Angaben fehlen';
+}

@@ -5,6 +5,28 @@ export interface SetRef {
   setNumber: number;
 }
 
+/** Was im laufenden Training gerade zu sehen ist. Bleibt erhalten, wenn man den Bildschirm verlässt. */
+export interface WorkoutView {
+  /** Plan, Datum, Trainingstag und Anpassungen, zu denen der Rest gehört. */
+  key: string;
+  /** Von Hand gewählter Satz. `start` sind die Werte eines rückgängig gemachten Satzes. */
+  chosen: (SetRef & { start?: { weightKg: number; reps: number } }) | null;
+  current?: string;
+  /** Zusätzliche Sätze je Übung. */
+  extra: Record<string, number>;
+  /** Übung, zu der „Wie war’s?“ offen ist. */
+  asking: string | null;
+  /** Laufende Pause nach dem Satz `after`. */
+  rest: { endsAt: number; after: SetRef } | null;
+  /** Eingetippte, noch nicht gespeicherte Werte zum Satz `set`. */
+  draft: { set: string; weight: string; reps: string } | null;
+  /** Offenes Formular nach dem Ausdauertraining. */
+  cardioForm: { minutes: string; km: string } | null;
+}
+/** Der Stand zu `key`, sonst ein frischer. */
+export const viewFor = (view: WorkoutView | null, key: string): WorkoutView =>
+  (view?.key === key ? view : { key, chosen: null, extra: {}, asking: null, rest: null, draft: null, cardioForm: null });
+
 export const setsOf = (sets: LoggedSet[], exerciseId: string) => sets.filter((l) => l.exerciseId === exerciseId);
 
 /** Übungen des Tages, davor solche mit Sätzen von heute, die nach einem Tausch nicht mehr dazugehören. */
@@ -47,8 +69,9 @@ export function finishesExercise(item: PlanExercise, before: LoggedSet[], setNum
   return !item.replaced && !logged.some((l) => l.setNumber === setNumber) && logged.length + 1 === item.targetSets + extra;
 }
 
-/** So lange dauert die Pause nach einem Satz, in Sekunden. */
+/** So lange dauert die Pause nach einem Satz ohne eigene Einstellung, in Sekunden. */
 export const REST_SECONDS = 90;
+export const REST_CHOICES = [60, 90, 120, 180];
 
 /** Restliche Pause in ganzen Sekunden. Beide Zeiten sind Millisekunden. */
 export const restLeft = (endsAt: number, now: number) => Math.max(0, Math.ceil((endsAt - now) / 1000));

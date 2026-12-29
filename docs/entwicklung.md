@@ -22,9 +22,29 @@ Das Interview unter „Plan“ benutzt Qwen3 1.7B, das die App beim ersten Mal v
 
 Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Sätze und Gewichte fest. Die KI deutet den Freitext und wählt die Übungen aus den erlaubten aus (`src/ai/planCoach.ts`). Ohne KI wählt `clearWishes` in `src/lib/noteTerms.ts` eindeutige Wünsche wie „kein Seitheben“ vor, alles andere steht auf „Egal“, bis die Person es ändert.
 
+## Module
+
+Die Startseite (`src/screens/HomeScreen.tsx`) zeigt je Modul eine Kachel mit einer Statuszeile aus `src/lib/modules.ts`. Ein neues Modul braucht eine Route, einen Bildschirm mit `ScreenHeader` und eine Kachel. Es erscheinen nur Module, die funktionieren.
+
+Navigiert wird in einem `Stack`. Zurück zum Start führt `router.dismissTo('/')`, sonst bliebe das fertige Training im Verlauf.
+
+Profil, Körpergewicht und Einstellungen liegen in der SQLite-Datenbank. Eine Änderung im Profil ändert den laufenden Plan nicht. „Plan übernehmen“ schreibt Ziel, Erfahrung und Beschwerden ins Profil zurück.
+
+## Ernährung
+
+`src/lib/nutrition.ts` berechnet grobe Richtwerte, eingetragen wird nichts:
+
+- Grundumsatz nach [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/), ohne Angabe zum Geschlecht der Mittelwert beider Formeln
+- Alltag als PAL 1,4, 1,6 oder 1,8 nach der [DGE](https://www.dge.de/wissenschaft/referenzwerte/energie/)
+- Training aus dem Plan mit MET-Werten aus dem [Compendium of Physical Activities 2024](https://pacompendium.com/), abzüglich des Verbrauchs in Ruhe
+- Beim Ziel „Fit werden und abnehmen“ 15 % weniger, höchstens 500 kcal und nicht unter 1500 kcal. Die [Adipositas-Leitlinie](https://register.awmf.org/de/leitlinien/detail/050-001) nennt etwa 500 bis 600 kcal, die App bleibt darunter. Unter BMI 20 und ab 65 Jahren wird nichts abgezogen. Diese Grenzen sind eigene, vorsichtige Festlegungen. Bei Untergewicht (BMI unter 18,5) verweist die App an die Arztpraxis
+- Eiweiß 1,6 g je kg mit Krafttraining ([Morton 2018](https://pubmed.ncbi.nlm.nih.gov/28698222/)), sonst 0,8 g, ab 65 Jahren 1 g. Es zählt höchstens das Gewicht bei BMI 30, ebenfalls eine eigene Festlegung
+
+Unter 18 Jahren gibt es keine Richtwerte. Bekannt ist nur das Geburtsjahr, deshalb zählt das ganze Jahr des 18. Geburtstags noch dazu.
+
 ## Training
 
-`src/screens/TodayScreen.tsx` zeigt immer nur eine Ansicht: Satz, „Wie war’s?“, Pause oder Abschluss. Der Hauptknopf liegt überall an derselben Stelle, deshalb reagiert `BigButton` nach jedem Wechsel 600 ms nicht. Die Antwort auf „Wie war’s?“ steht als RIR in `workout_logs` (Leicht 4, Genau richtig 2, Schwer 0). Die Pause (`REST_SECONDS`) lebt nur im Speicher.
+`src/screens/TodayScreen.tsx` zeigt immer nur eine Ansicht: Satz, „Wie war’s?“, Pause oder Abschluss. Der Hauptknopf liegt überall an derselben Stelle, deshalb reagiert `BigButton` nach jedem Wechsel 600 ms nicht. Die Antwort auf „Wie war’s?“ steht als RIR in `workout_logs` (Leicht 4, Genau richtig 2, Schwer 0). Pause, „Wie war’s?“ und zusätzliche Sätze liegen als `workoutView` im Store, damit sie beim Verlassen des Bildschirms erhalten bleiben. Sie leben nur im Speicher. Die Länge der Pause steht in den Einstellungen, ohne Auswahl gilt `REST_SECONDS`.
 
 ## Aussehen
 
@@ -43,7 +63,7 @@ Offene Vorschläge werden jedes Mal neu berechnet. Eine Entscheidung gilt für d
 
 ## Coach
 
-„Heute anpassen“ auf Start und im Training unter „Problem?“ liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
+„Heute anpassen“ unter Training und während des Trainings unter „Problem?“ liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
 
 1. `src/lib/dayRules.ts` erkennt Zeitangaben, Müdigkeit und eindeutige Sätze wie „Beinpresse ist besetzt“ selbst.
 2. Nur zu unklaren Begriffen fragt `src/ai/dayCoach.ts` die KI, falls sie schon geladen ist. Danach prüft die Person die Deutung. Der Coach lädt die KI nicht herunter.

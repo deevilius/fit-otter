@@ -19,6 +19,11 @@ export async function downloadModel(onProgress: (share: number) => void, signal:
   await engine.modelManager.downloadModel(MODEL.url, { signal, progressCallback: ({ loaded, total }) => onProgress(loaded / total) });
 }
 
+export async function deleteModel(): Promise<void> {
+  const models = await (await createEngine()).modelManager.getModels();
+  await Promise.all(models.filter((m) => m.url === MODEL.url).map((m) => m.remove()));
+}
+
 async function load(gpu: boolean): Promise<Wllama> {
   const engine = await createEngine();
   try {

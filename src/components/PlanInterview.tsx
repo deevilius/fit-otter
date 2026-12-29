@@ -8,7 +8,7 @@ import type { Joint } from '../db/types';
 import { formatKg } from '../lib/format';
 import { EXPERIENCE, GOAL, JOINT, MUSCLE, PLACE, WEEKDAY } from '../lib/labels';
 import { meaningsFor, wishesFrom, type Meaning, type Reading } from '../lib/noteTerms';
-import { countDays, EMPTY_WEEK, MAX_STRENGTH_DAYS, type DayChoice, type Interview, type Week } from '../lib/planRules';
+import { countDays, EMPTY_WEEK, MAX_STRENGTH_DAYS, stepsFor, type DayChoice, type Interview, type Week } from '../lib/planRules';
 import { moodFor } from '../lib/klotz';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
@@ -18,7 +18,6 @@ import { Button, Chip } from './ui';
 import { DayOptions, WeekRows } from './WeekPicker';
 
 type Choice = 'goal' | 'experience' | 'minutes' | 'cardioMinutes';
-type Step = 'week' | Choice | 'joints' | 'note';
 const entries = <K extends string>(labels: Record<K, string>) => (Object.keys(labels) as K[]).map((value) => ({ value, label: labels[value] }));
 
 const minutes = (...values: number[]) => values.map((n) => ({ value: n, label: `${n} Minuten` }));
@@ -29,12 +28,6 @@ const CHOICES: Record<Choice, { question: string; options: { value: string | num
   cardioMinutes: { question: 'Wie lange soll ein Ausdauertraining dauern?', options: minutes(20, 30, 45, 60) },
 };
 
-/** Nur Fragen, die zur gewählten Woche passen. */
-function stepsFor(week: Week): Step[] {
-  const cardio: Step[] = countDays(week, 'cardio') > 0 ? ['cardioMinutes'] : [];
-  return cardio.length > 0 && countDays(week, 'strength') === 0 ? ['week', ...cardio]
-    : ['week', 'goal', 'experience', 'minutes', ...cardio, 'joints', 'note'];
-}
 const MEANING_LABEL: Record<Meaning, string> = { more: 'Mehr davon', pain: 'Tut weh', avoid: 'Weglassen', other: 'Egal' };
 
 type Phase =
@@ -47,13 +40,14 @@ type Phase =
 
 /** Kurzes Interview, aus dem ein neuer Trainingsplan entsteht. */
 export function PlanInterview({ onClose }: { onClose: () => void }) {
-  const { exercises, plan, knownWeights, adoptPlan } = useAppStore();
+  const { exercises, plan, profile, knownWeights, adoptPlan } = useAppStore();
+  const [known] = useState(profile);
   const [step, setStep] = useState(0);
   const [week, setWeek] = useState<Week>(EMPTY_WEEK);
   /** Wochentag, für den gerade gewählt wird. */
   const [picking, setPicking] = useState<number | null>(null);
-  const [answers, setAnswers] = useState<Partial<Pick<Interview, Choice>>>({});
-  const [joints, setJoints] = useState<Joint[]>([]);
+  const [answers, setAnswers] = useState<Partial<Pick<Interview, Choice>>>({ goal: known.goal ?? undefined, experience: known.experience ?? undefined });
+  const [joints, setJoints] = useState<Joint[]>(known.joints ?? []);
   const [note, setNote] = useState('');
   const [phase, setPhase] = useState<Phase>({ name: 'questions' });
   const [saving, setSaving] = useState(false);
@@ -69,7 +63,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
   };
   useEffect(() => stop, []);
 
-  const steps = stepsFor(week);
+  const steps = stepsFor(week, known);
   const current = steps[step];
   const strengthDays = countDays(week, 'strength');
   const interview = { ...answers, week, joints, note } as Interview;
@@ -144,7 +138,8 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
   const adopt = async (proposal: Proposal) => {
     setSaving(true);
     try {
-      await adoptPlan(proposal.plan);
+      // Reine Ausdauerwochen fragen nicht nach Ziel, Erfahrung und Beschwerden.
+      await adoptPlan(proposal.plan, strengthDays > 0 ? { goal: answers.goal, experience: answers.experience, joints } : {});
       onClose();
     } catch (e) {
       setSaving(false);
@@ -169,6 +164,9 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
     body = (
       <>
         <Text style={s.support}>Tippe auf einen Tag und wähle, was du dort machen möchtest.</Text>
+        {(known.goal || known.experience) && (
+          <Text style={s.support}>Aus deinem Profil: {[known.goal && GOAL[known.goal], known.experience && EXPERIENCE[known.experience]].filter(Boolean).join(', ')}. Ändern kannst du das unter Profil.</Text>
+        )}
         <WeekRows week={week} onPick={setPicking} />
       </>
     );

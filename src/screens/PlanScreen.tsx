@@ -6,7 +6,7 @@ import { DaySheet } from '../components/DaySheet';
 import { PlanEditor } from '../components/PlanEditor';
 import { PlanInterview } from '../components/PlanInterview';
 import { SuggestionCard } from '../components/SuggestionCard';
-import { IconAction } from '../components/ui';
+import { IconAction, ScreenHeader } from '../components/ui';
 import type { PlanDay, PlanExercise } from '../db/types';
 import { MUSCLE, PLACE, WEEKDAY } from '../lib/labels';
 import { C, F, R } from '../lib/theme';
@@ -23,12 +23,9 @@ export default function PlanScreen() {
 
   return (
     <View style={s.screen}>
-      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <Text style={s.small}>Trainingsplan</Text>
-        <Text style={s.title}>{plan.name}</Text>
+      <ScreenHeader caption="Trainingsplan" title={plan.name} />
+      <ScrollView contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 24 }]}>
         <IconAction label="Neuen Plan erstellen" icon="sparkles-outline" onPress={() => setInterviewing(true)} />
-      </View>
-      <ScrollView contentContainerStyle={s.content}>
         {suggestions.length > 0 && <Text style={s.day}>{suggestions.length === 1 ? 'Vorschlag' : 'Vorschläge'} für deinen Plan</Text>}
         {suggestions.map((x) => <SuggestionCard key={x.id} suggestion={x} />)}
         {plan.days.map((day) => (
@@ -70,10 +67,8 @@ export default function PlanScreen() {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.ground },
   flex: { flex: 1, minWidth: 0 },
-  header: { paddingHorizontal: 16, paddingBottom: 8 },
-  title: { color: C.ink, fontFamily: F.semi, fontSize: 24, lineHeight: 30 },
   small: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
+  content: { paddingHorizontal: 16, gap: 16 },
   card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16 },
   dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },
   weekday: { minHeight: 48, marginTop: -8, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: C.rule },

@@ -1,5 +1,5 @@
-import type { Activity, CardioPlace, Equipment, Joint, MuscleGroup, Place } from '../db/types';
-import type { DayChoice, Experience, Goal } from './planRules';
+import type { Activity, CardioPlace, Equipment, Everyday, Experience, Goal, Joint, MuscleGroup, Place, Sex } from '../db/types';
+import type { DayChoice } from './planRules';
 
 export const MUSCLE: Record<MuscleGroup, string> = {
   chest: 'Brust', back: 'Rücken', shoulders: 'Schultern', biceps: 'Bizeps', triceps: 'Trizeps', quads: 'Oberschenkel vorn',
@@ -15,6 +15,8 @@ export const GOAL: Record<Goal, string> = { muscle: 'Muskeln aufbauen', strength
 export const EXPERIENCE: Record<Experience, string> = {
   beginner: 'Ich fange gerade an', returning: 'Ich steige wieder ein', advanced: 'Ich trainiere regelmäßig',
 };
+export const SEX: Record<Sex, string> = { female: 'Weiblich', male: 'Männlich', unspecified: 'Keine Angabe' };
+export const EVERYDAY: Record<Everyday, string> = { sitting: 'Meist im Sitzen', mixed: 'Mal sitzen, mal gehen', standing: 'Viel auf den Beinen' };
 export const PLACE: Record<Place | CardioPlace, string> = {
   gym: 'Fitnessstudio', dumbbells: 'Zu Hause mit Kurzhanteln', none: 'Zu Hause ohne Geräte', home: 'Zu Hause', outside: 'Draußen',
 };

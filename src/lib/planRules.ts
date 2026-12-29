@@ -1,8 +1,6 @@
-import type { Activity, CardioPlace, Equipment, Exercise, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
+import type { Activity, CardioPlace, Equipment, Exercise, Experience, Goal, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
 import { ACTIVITY } from './labels';
 
-export type Goal = 'muscle' | 'strength' | 'fitness';
-export type Experience = 'beginner' | 'returning' | 'advanced';
 export type StrengthDays = 1 | 2 | 3 | 4 | 5 | 6;
 export type Minutes = 30 | 45 | 60 | 75;
 
@@ -24,6 +22,16 @@ export interface Interview {
   joints: Joint[];
   /** Freitext. Die KI deutet ihn, die Person bestätigt die Deutung. */
   note: string;
+}
+
+export type InterviewStep = 'week' | 'goal' | 'experience' | 'minutes' | 'cardioMinutes' | 'joints' | 'note';
+
+/** Nur Fragen, die zur gewählten Woche passen und die das Profil nicht schon beantwortet. */
+export function stepsFor(week: Week, known: { goal: Goal | null; experience: Experience | null }): InterviewStep[] {
+  const cardio: InterviewStep[] = countDays(week, 'cardio') > 0 ? ['cardioMinutes'] : [];
+  if (cardio.length > 0 && countDays(week, 'strength') === 0) return ['week', ...cardio];
+  const person: InterviewStep[] = [...(known.goal ? [] : ['goal' as const]), ...(known.experience ? [] : ['experience' as const])];
+  return ['week', ...person, 'minutes', ...cardio, 'joints', 'note'];
 }
 
 /** Was aus dem Freitext folgt. */

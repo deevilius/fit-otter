@@ -8,7 +8,7 @@ import { Klotz } from './Klotz';
 import { BigButton, BigStepper, Check, IconAction, useUsableHeight } from './ui';
 
 /** Ein einzelner Satz mit großen Tasten. Der Aufrufer setzt `key` je Satz, damit die Vorgabe neu übernommen wird. */
-export function SetView({ item, setNumber, count, logged, last, start, pain, failed, onSelect, onSave, onRemove, onDrop }: {
+export function SetView({ item, setNumber, count, logged, last, start, draft, onDraft, pain, failed, onSelect, onSave, onRemove, onDrop }: {
   item: PlanExercise;
   setNumber: number;
   count: number;
@@ -16,6 +16,9 @@ export function SetView({ item, setNumber, count, logged, last, start, pain, fai
   /** Mit diesem Satz ist die Übung geschafft. */
   last: boolean;
   start: { weightKg: number; reps: number };
+  /** Schon eingetippte Werte. Sie gehen vor `start`. */
+  draft: { weight: string; reps: string } | null;
+  onDraft: (weight: string, reps: string) => void;
   /** Schmerz zu dieser Übung gemeldet, dann bleibt Klotz weg. */
   pain: boolean;
   failed: boolean;
@@ -27,9 +30,9 @@ export function SetView({ item, setNumber, count, logged, last, start, pain, fai
 }) {
   const { exercise } = item;
   const done = logged.find((l) => l.setNumber === setNumber);
-  const [weight, setWeight] = useState(formatKg(start.weightKg));
-  const [reps, setReps] = useState(String(start.reps));
-  const [withWeight, setWithWeight] = useState(exercise.equipment !== 'bodyweight' || start.weightKg > 0);
+  const [weight, setWeight] = useState(draft?.weight ?? formatKg(start.weightKg));
+  const [reps, setReps] = useState(draft?.reps ?? String(start.reps));
+  const [withWeight, setWithWeight] = useState(exercise.equipment !== 'bodyweight' || start.weightKg > 0 || (parseNumber(draft?.weight ?? '') ?? 0) > 0);
   const [saving, setSaving] = useState(false);
 
   // Auf kleinen Handys soll alles ohne Scrollen passen.
@@ -68,9 +71,9 @@ export function SetView({ item, setNumber, count, logged, last, start, pain, fai
           })}
         </View>
         {withWeight ? (
-          <BigStepper compact={compact} tight={tight} name="Gewicht" unit="kg" value={weight} onChange={setWeight} step={exercise.equipment === 'dumbbell' ? 1 : 2.5} valid={kg !== null} />
+          <BigStepper compact={compact} tight={tight} name="Gewicht" unit="kg" value={weight} onChange={(v) => { setWeight(v); onDraft(v, reps); }} step={exercise.equipment === 'dumbbell' ? 1 : 2.5} valid={kg !== null} />
         ) : <View style={s.center}><IconAction label="Zusatzgewicht" icon="add" onPress={() => setWithWeight(true)} /></View>}
-        <BigStepper compact={compact} tight={tight} name="Wiederholungen" unit="Mal" value={reps} onChange={setReps} step={1} min={1} valid={repsOk} />
+        <BigStepper compact={compact} tight={tight} name="Wiederholungen" unit="Mal" value={reps} onChange={(v) => { setReps(v); onDraft(weight, v); }} step={1} min={1} valid={repsOk} />
         <View style={[s.note, compact && { minHeight: 0 }]}>
           {done && !saving ? <BigButton kind="text" label="Haken entfernen" onPress={() => onRemove(done.id)} />
             : onDrop ? <BigButton kind="text" label="Satz weglassen" onPress={onDrop} />

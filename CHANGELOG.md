@@ -4,7 +4,13 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
-- Trainingsdaten sichern: Android legt Plan und Trainings verschlüsselt in deinem Google-Konto ab und kann sie nach einer Neuinstallation oder auf einem neuen Handy zurückholen. Dafür müssen Google-Backup und Displaysperre eingeschaltet sein (ab Android 9). Die KI lädst du danach neu
+- Neue Startseite mit Modulen: Training, Fortschritt, Ernährung, Profil und Einstellungen. Woche, heutiges Training und Plan liegen jetzt unter „Training“. Die Leiste am unteren Rand entfällt, zurück geht es oben links
+- Fortschritt: vergangene Trainings, Verlauf je Übung und Körpergewicht, ohne dass du etwas zusätzlich eintragen musst
+- Ernährung: Richtwerte für Kalorien und Eiweiß pro Tag, berechnet aus Profil und Trainingsplan
+- Profil: Ziel, Erfahrung, Beschwerden und Körperdaten einmal angeben. Ein neuer Plan fragt dann nicht mehr nach Ziel und Erfahrung
+- Einstellungen: Pause von 60 bis 180 Sekunden wählen und die KI laden oder löschen
+- Eine laufende Pause und zusätzliche Sätze bleiben erhalten, wenn du das Training kurz verlässt
+- Trainingsdaten sichern: Android legt Plan, Trainings und Profil verschlüsselt in deinem Google-Konto ab und kann sie nach einer Neuinstallation oder auf einem neuen Handy zurückholen. Dafür müssen Google-Backup und Displaysperre eingeschaltet sein (ab Android 9). Die KI lädst du danach neu
 
 ## 1.3.0 (2026-12-28)
 

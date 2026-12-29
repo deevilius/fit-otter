@@ -1,1 +1,1 @@
-export { default } from '../screens/TodayScreen';
+export { default } from '../screens/TrainingScreen';
