@@ -62,7 +62,7 @@ const GEAR: { pattern: RegExp; equipment: Equipment[] }[] = [
   { pattern: /(?<!\p{L})(eigengewicht|körpergewicht)(?!\p{L})/u, equipment: ['bodyweight'] },
 ];
 
-/** Findet Muskeln, Gelenke, Geräte und Übungen im Freitext. Was damit gemeint ist, entscheidet danach die KI. */
+/** Findet Muskeln, Gelenke, Geräte und Übungen im Freitext. Was damit gemeint ist, entscheidet danach die Person. */
 export function findTerms(note: string, exercises: Exercise[]): Term[] {
   let rest = note.toLowerCase();
   const found: { index: number; term: Term }[] = [];
@@ -93,7 +93,7 @@ export function meaningsFor(term: Term): Meaning[] {
 
 export const PAIN = /schmerz|(?<!\p{L})weh(?!\p{L})|zwick|zieht|verletz|operi|(?<!\p{L})op(?!\p{L})|empfindlich|problem|beschwerde|entzünd|gerissen|kaputt|vorfall/u;
 
-/** Eindeutige Schmerzwörter im selben Satzteil. Darauf verlässt sich die App nicht nur bei der KI. */
+/** Eindeutige Schmerzwörter im selben Satzteil. */
 export function soundsPainful(note: string, term: Term): boolean {
   if (!meaningsFor(term).includes('pain')) return false;
   // „Bankdrücken“ enthält „rücken“, meint aber nicht den Rücken.
@@ -172,12 +172,6 @@ export function clearWishes(note: string, terms: Term[]): (Meaning | undefined)[
   });
 }
 
-/** Der Satzteil, in dem der Begriff steht. Steht er dort fast allein, etwa in einer Aufzählung, der ganze Text. */
-export function clauseOf(note: string, term: Term): string {
-  const clause = note.split(/[,.;!?\n]|(?<!\p{L})(?:aber|sondern)(?!\p{L})/iu).find((part) => part.includes(term.word))?.trim() ?? '';
-  return clause.split(/\s+/).length > term.word.split(/\s+/).length ? clause : note.trim();
-}
-
 export function wishesFrom(readings: Reading[], exercises: Exercise[]): Wishes {
   const meant = (meaning: Meaning) => readings.filter((r) => r.meaning === meaning).map((r) => r.term);
   const unique = <T>(values: T[]) => [...new Set(values)];
@@ -192,4 +186,11 @@ export function wishesFrom(readings: Reading[], exercises: Exercise[]): Wishes {
     prefer: unique(meant('more').flatMap((t) => t.equipment)),
     exercises: unique(meant('more').flatMap((t) => t.exerciseIds)),
   };
+}
+
+/** Findet Begriffe im Freitext und deutet, was eindeutig ist. Alles andere steht auf „Egal“, bis die Person es ändert. */
+export function readNote(note: string, exercises: Exercise[]): Reading[] {
+  const terms = findTerms(note, exercises);
+  const clear = clearWishes(note, terms);
+  return terms.map((term, i) => ({ term, meaning: soundsPainful(note, term) ? 'pain' : clear[i] ?? 'other' }));
 }

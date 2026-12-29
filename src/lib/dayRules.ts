@@ -62,9 +62,9 @@ const isSore = (note: string, term: Term) => {
   const context = contextOf(note, term);
   return dayMeaningsFor(term).includes('pain') && SORE.test(context) && !NO_SORE.test(context);
 };
-export const hurts = (note: string, term: Term) => dayMeaningsFor(term).includes('pain') && PAIN.test(contextOf(note, term));
+const hurts = (note: string, term: Term) => dayMeaningsFor(term).includes('pain') && PAIN.test(contextOf(note, term));
 
-/** Eindeutige Fälle. `null`: Die KI oder die Person muss entscheiden. */
+/** Eindeutige Fälle. `null`: Die Person muss entscheiden. */
 function clearMeaning(note: string, term: Term): DayMeaning | null {
   const context = contextOf(note, term);
   const options = dayMeaningsFor(term);
@@ -82,8 +82,8 @@ function clearMeaning(note: string, term: Term): DayMeaning | null {
   return (bodyPart ? LEAVE_OUT : UNAVAILABLE).test(context) ? 'avoid' : null;
 }
 
-/** Vorauswahl, wenn niemand deuten konnte. Wer eine Stelle nennt, die stören kann, meint meistens das. */
-export const likelyMeaning = (note: string, term: Term): DayMeaning => (hurts(note, term) || term.joints.length > 0 ? 'pain' : 'other');
+/** Vorauswahl für Unklares. Wer eine Stelle nennt, die stören kann, meint meistens das. */
+const likelyMeaning = (note: string, term: Term): DayMeaning => (hurts(note, term) || term.joints.length > 0 ? 'pain' : 'other');
 
 const OTHER_PARTS = /(?<!\p{L})(nacken|genick|hals|kopf|fuß|füße|zehe?n?|finger|daumen|hand|hände|unterarme?|rippen?|schienbeine?)\p{L}*/gu;
 /** Schmerzende Stellen, zu denen die App keine Übungen zuordnen kann. Leerer Text: Schmerz ohne erkennbare Stelle. */
@@ -95,6 +95,10 @@ export function unknownPain(note: string, readings: DayReading[]): string[] {
 
 export const readClearly = (note: string, exercises: Exercise[]) =>
   findTerms(note, exercises).map((term) => ({ term, meaning: clearMeaning(note, term), sore: isSore(note, term) }));
+
+/** Wie `readClearly`, mit einer Vorauswahl für Unklares. Die Person prüft sie danach. */
+export const readDayNote = (note: string, exercises: Exercise[]): DayReading[] =>
+  readClearly(note, exercises).map(({ term, meaning, sore }) => ({ term, meaning: meaning ?? likelyMeaning(note, term), sore }));
 
 const NUMBERS: Record<string, number> = {
   zehn: 10, fünfzehn: 15, zwanzig: 20, fünfundzwanzig: 25, dreißig: 30, fünfunddreißig: 35, vierzig: 40, fünfundvierzig: 45, fünfzig: 50, sechzig: 60,

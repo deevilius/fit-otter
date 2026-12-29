@@ -35,7 +35,6 @@
       "expo-router",
       "expo-sqlite",
       "expo-system-ui",
-      "llama.rn",
       "./plugins/withDataBackup",
       [
         "expo-splash-screen",

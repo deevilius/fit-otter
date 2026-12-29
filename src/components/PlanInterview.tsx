@@ -1,20 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { downloadModel, getModelStatus, openModel } from '../ai/llm';
-import { createProposal, readNote, type Proposal } from '../ai/planCoach';
-import type { LoadedModel } from '../ai/types';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Joint } from '../db/types';
 import { formatKg } from '../lib/format';
 import { EXPERIENCE, GOAL, JOINT, MUSCLE, PLACE, WEEKDAY } from '../lib/labels';
-import { meaningsFor, wishesFrom, type Meaning, type Reading } from '../lib/noteTerms';
-import { countDays, EMPTY_WEEK, MAX_STRENGTH_DAYS, stepsFor, type DayChoice, type Interview, type Week } from '../lib/planRules';
-import { moodFor } from '../lib/taro';
+import { meaningsFor, readNote, wishesFrom, type Meaning, type Reading } from '../lib/noteTerms';
+import { countDays, EMPTY_WEEK, MAX_STRENGTH_DAYS, proposePlan, stepsFor, type DayChoice, type Interview, type Proposal, type Week } from '../lib/planRules';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
-import { Taro } from './Taro';
-import { KeepAwake, Sheet } from './Sheet';
-import { Button, Chip } from './ui';
+import { Sheet } from './Sheet';
+import { Button, Chip, useGuardedPress } from './ui';
 import { DayOptions, WeekRows } from './WeekPicker';
 
 type Choice = 'goal' | 'experience' | 'minutes' | 'cardioMinutes';
@@ -32,11 +27,14 @@ const MEANING_LABEL: Record<Meaning, string> = { more: 'Mehr davon', pain: 'Tut 
 
 type Phase =
   | { name: 'questions' }
-  | { name: 'model' }
-  | { name: 'working'; label: string; share?: number }
   | { name: 'confirm'; readings: Reading[] }
   | { name: 'preview'; proposal: Proposal }
   | { name: 'failed'; message: string };
+
+/** Erscheint unter dem Finger, der gerade „Weiter“ getippt hat. Ein doppelter Tipp soll sie nicht auslösen. */
+function GuardedButton({ onPress, ...props }: ComponentProps<typeof Button>) {
+  return <Button {...props} onPress={useGuardedPress(onPress)} />;
+}
 
 /** Kurzes Interview, aus dem ein neuer Trainingsplan entsteht. */
 export function PlanInterview({ onClose }: { onClose: () => void }) {
@@ -51,87 +49,30 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState('');
   const [phase, setPhase] = useState<Phase>({ name: 'questions' });
   const [saving, setSaving] = useState(false);
-  const model = useRef<LoadedModel | null>(null);
-  // Jeder Lauf hat ein eigenes Abbruchsignal. Nach dem Abbruch ändert er nichts mehr an der Anzeige.
-  const run = useRef<AbortController | null>(null);
-
-  const stop = () => {
-    run.current?.abort();
-    run.current = null;
-    model.current?.close().catch(() => {});
-    model.current = null;
-  };
-  useEffect(() => stop, []);
 
   const steps = stepsFor(week, known);
   const current = steps[step];
   const strengthDays = countDays(week, 'strength');
-  const interview = { ...answers, week, joints, note } as Interview;
+  const interview = { ...answers, week, joints } as Interview;
 
-  const start = async (work: (signal: AbortSignal, show: (next: Phase) => void) => Promise<void>) => {
-    run.current?.abort();
-    const controller = new AbortController();
-    run.current = controller;
-    const show = (next: Phase) => { if (!controller.signal.aborted) setPhase(next); };
+  const build = async (readings: Reading[], input = interview) => {
     try {
-      await work(controller.signal, show);
+      setPhase({ name: 'preview', proposal: proposePlan(exercises, input, wishesFrom(readings, exercises), await knownWeights()) });
     } catch (e) {
-      show({ name: 'failed', message: e instanceof Error ? e.message : String(e) });
+      setPhase({ name: 'failed', message: e instanceof Error ? e.message : String(e) });
     }
   };
 
-  const build = async (readings: Reading[], show: (next: Phase) => void, input = interview) => {
-    show({ name: 'working', label: 'Stellt deinen Plan zusammen' });
-    const used = model.current;
-    const proposal = await createProposal(exercises, input, wishesFrom(readings, exercises), await knownWeights(),
-      used?.complete ?? null, (label) => show({ name: 'working', label }));
-    show({ name: 'preview', proposal });
-    // Rund 1,5 GB Arbeitsspeicher, die ab hier niemand mehr braucht.
-    if (model.current === used) {
-      model.current = null;
-      used?.close().catch(() => {});
-    }
-  };
-
-  const create = (withAi: boolean) => start(async (signal, show) => {
-    show({ name: 'working', label: withAi ? 'KI wird geladen' : 'Stellt deinen Plan zusammen' });
-    if (withAi && !model.current) {
-      const opened = await openModel();
-      if (signal.aborted) return void opened.close().catch(() => {});
-      model.current = opened;
-    }
-    if (withAi && note.trim()) show({ name: 'working', label: 'Liest deine Wünsche' });
-    const readings = await readNote(model.current?.complete ?? null, note, exercises);
-    if (signal.aborted) return;
-    if (readings.length > 0) show({ name: 'confirm', readings });
-    else await build([], show);
-  });
-
-  const download = () => start(async (signal, show) => {
-    const label = 'KI wird heruntergeladen';
-    show({ name: 'working', label, share: 0 });
-    await downloadModel((share) => show({ name: 'working', label, share }), signal);
-    if (!signal.aborted) await create(true);
-  });
-
-  const finishQuestions = (input = interview) => start(async (signal, show) => {
-    if (strengthDays === 0) return build([], show, input); // für Ausdauer gibt es nichts auszuwählen
-    show({ name: 'working', label: 'Einen Moment' });
-    const status = await getModelStatus().catch(() => 'unsupported' as const);
-    if (signal.aborted) return;
-    if (status === 'missing') show({ name: 'model' });
-    else await create(status === 'ready');
-  });
-
-  const withoutAi = () => {
-    stop();
-    void create(false);
+  const finishQuestions = (input = interview) => {
+    // Für reine Ausdauerwochen gibt es nichts auszuwählen.
+    const readings = strengthDays === 0 ? [] : readNote(note, exercises);
+    if (readings.length > 0) setPhase({ name: 'confirm', readings });
+    else void build([], input);
   };
 
   const back = () => {
     if (picking !== null) return setPicking(null);
     if (phase.name === 'questions') return step > 0 ? setStep(step - 1) : onClose();
-    stop();
     setPhase({ name: 'questions' });
   };
 
@@ -191,7 +132,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
                 const next = { ...answers, [key]: value };
                 setAnswers(next);
                 if (step + 1 < steps.length) setStep(step + 1);
-                else void finishQuestions({ ...interview, ...next } as Interview);
+                else finishQuestions({ ...interview, ...next } as Interview);
               }}>
               <Text style={s.name}>{label}</Text>
               <Ionicons name="chevron-forward" size={20} color={C.muted} />
@@ -224,38 +165,6 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
       </>
     );
     footer = <Button label="Plan erstellen" onPress={() => finishQuestions()} />;
-  } else if (phase.name === 'model') {
-    title = 'KI auf dein Gerät laden';
-    body = (
-      <Text style={s.support}>
-        Die KI wird einmalig heruntergeladen (1,1 GB, am besten im WLAN). Danach läuft sie ohne Internet und wertet deine Angaben nur auf dem Gerät aus.
-        {'\n\n'}Ohne KI stellt die App den Plan nach festen Regeln zusammen.
-      </Text>
-    );
-    footer = (
-      <>
-        <Button label="KI laden" onPress={download} />
-        <Button kind="text" label="Ohne KI erstellen" onPress={withoutAi} />
-      </>
-    );
-  } else if (phase.name === 'working') {
-    title = phase.label;
-    const percent = phase.share === undefined ? null : Math.min(100, Math.floor(phase.share * 100));
-    body = (
-      <View style={s.working} accessibilityLiveRegion="polite">
-        <KeepAwake />
-        {percent === null ? (joints.length > 0 ? <ActivityIndicator color={C.accent} size="large" /> : <Taro mood={moodFor('working')} height={140} />) : (
-          <>
-            <Text style={s.percent}>{percent} %</Text>
-            <View style={s.track}><View style={[s.bar, { width: `${percent}%` }]} /></View>
-          </>
-        )}
-        <Text style={[s.support, s.center]}>
-          {percent === null ? 'Das kann ein paar Minuten dauern.' : 'Lass die App so lange geöffnet.'}
-        </Text>
-      </View>
-    );
-    footer = <Button kind="text" label="Abbrechen" onPress={back} />;
   } else if (phase.name === 'confirm') {
     const { readings } = phase;
     title = 'Habe ich dich richtig verstanden?';
@@ -275,15 +184,15 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
         ))}
       </>
     );
-    footer = <Button label="Stimmt so" onPress={() => start((_signal, show) => build(readings, show))} />;
+    footer = <GuardedButton key="stimmt" label="Stimmt so" onPress={() => build(readings)} />;
   } else if (phase.name === 'preview') {
     const { proposal } = phase;
     title = proposal.plan.name;
     body = (
       <>
         <Text style={s.support}>
-          {strengthDays === 0 ? 'Du kannst Tage und Dauer danach unter Plan ändern.' : proposal.byAi ? 'Übungen von der KI ausgewählt. ' : 'Ohne KI nach festen Regeln zusammengestellt. '}
-          {strengthDays > 0 && 'Die Gewichte sind leichte Startwerte oder deine zuletzt benutzten. Du kannst danach alles unter Plan ändern.'}
+          {strengthDays === 0 ? 'Du kannst Tage und Dauer danach unter Plan ändern.'
+            : 'Die Gewichte sind leichte Startwerte oder deine zuletzt benutzten. Du kannst danach alles unter Plan ändern.'}
         </Text>
         {proposal.missing.length > 0 && (
           <Text style={s.support}>Keine passende Übung gibt es mit deinen Angaben für: {proposal.missing.map((m) => MUSCLE[m]).join(', ')}.</Text>
@@ -308,18 +217,13 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
     footer = (
       <>
         <Text style={[s.small, s.center]}>Ersetzt „{plan?.name}“. Deine trainierten Sätze bleiben gespeichert.</Text>
-        <Button label="Plan übernehmen" disabled={saving} onPress={() => adopt(proposal)} />
+        <GuardedButton key="uebernehmen" label="Plan übernehmen" disabled={saving} onPress={() => adopt(proposal)} />
       </>
     );
   } else if (phase.name === 'failed') {
     title = 'Das hat nicht geklappt';
     body = <Text style={s.support}>{phase.message}</Text>;
-    footer = (
-      <>
-        <Button label="Erneut versuchen" onPress={() => { stop(); void finishQuestions(); }} />
-        <Button kind="text" label="Ohne KI erstellen" onPress={withoutAi} />
-      </>
-    );
+    footer = <GuardedButton key="nochmal" label="Erneut versuchen" onPress={() => finishQuestions()} />;
   }
 
   return (
@@ -347,10 +251,6 @@ const s = StyleSheet.create({
     minHeight: 120, padding: 16, borderRadius: R.surface, borderWidth: 1, borderColor: C.outline, backgroundColor: C.surface,
     color: C.ink, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlignVertical: 'top',
   },
-  working: { alignItems: 'center', gap: 16, paddingVertical: 48 },
-  percent: { color: C.ink, fontFamily: F.semi, fontSize: 56, fontVariant: ['tabular-nums'] },
-  track: { alignSelf: 'stretch', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: C.track },
-  bar: { height: 8, borderRadius: 4, backgroundColor: C.accent },
   reading: { gap: 12, padding: 16, borderRadius: R.surface, backgroundColor: C.surface },
   card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16 },
   day: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26, paddingBottom: 12 },

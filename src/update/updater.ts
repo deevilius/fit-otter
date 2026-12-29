@@ -2,7 +2,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { downloadFile } from '../files/download';
-import { apkName, apkUrl, BadAnswer, parseUpdate, UPDATE_URL, type AppUpdate } from '../lib/update';
+import { apkName, apkUrl, BadAnswer, isOldModel, parseUpdate, UPDATE_URL, type AppUpdate } from '../lib/update';
 
 const TIMEOUT_MS = 10_000;
 
@@ -69,9 +69,21 @@ export async function installUpdate(update: AppUpdate): Promise<void> {
   }
 }
 
-/** Löscht geladene APKs und Reste, bis auf die des offenen Updates. */
+/** Bis 0.4.0 konnte man ein Sprachmodell laden. Es belegt 1,1 GB, und niemand braucht es mehr. */
+function removeOldModel(): void {
+  try {
+    for (const file of Paths.document.list()) {
+      if (file instanceof File && isOldModel(file.name)) file.delete();
+    }
+  } catch (e) {
+    console.warn('Das alte Sprachmodell konnte nicht gelöscht werden.', e);
+  }
+}
+
+/** Löscht das alte Sprachmodell, geladene APKs und Reste, bis auf die des offenen Updates. */
 export function cleanUp(update: AppUpdate | null): void {
   if (installedCode === null) return;
+  removeOldModel();
   try {
     for (const file of Paths.cache.list()) {
       if (file instanceof File && /^fitaroo-.*\.apk(\..*\.part)?$/.test(file.name) && file.name !== (update && apkName(update.version))) file.delete();

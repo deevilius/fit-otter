@@ -20,8 +20,6 @@ export interface Interview {
   minutes: Minutes;
   cardioMinutes: number;
   joints: Joint[];
-  /** Freitext. Die KI deutet ihn, die Person bestätigt die Deutung. */
-  note: string;
 }
 
 export type InterviewStep = 'week' | 'goal' | 'experience' | 'minutes' | 'cardioMinutes' | 'joints' | 'note';
@@ -137,7 +135,7 @@ export function exercisePool(
 }
 
 /** Verteilt die Muskelgruppen auf die Krafttage der Woche. Schwerpunkte rücken an jedem Tag, an dem sie vorkommen, nach vorn. */
-export function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes): PlanFrame {
+function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes): PlanFrame {
   const strength = interview.week.flatMap((choice, weekday) => (choice?.kind === 'strength'
     ? [{ weekday, place: choice.place, pool: exercisePool(exercises, { ...interview, place: choice.place }, wishes) }] : []));
   const count = strength.length;
@@ -173,7 +171,7 @@ export function planFrame(exercises: Exercise[], interview: Interview, wishes: W
 }
 
 /** Auswahl für einen Platz. Gewünschte Übungen und Geräte gehen vor, danach Übungen, die an keinem anderen Tag vorkommen. */
-export function candidates(pool: Exercise[], muscle: MuscleGroup, usedOnOtherDays: string[], wishes: Wishes): Exercise[] {
+function candidates(pool: Exercise[], muscle: MuscleGroup, usedOnOtherDays: string[], wishes: Wishes): Exercise[] {
   const inGroup = pool.filter((e) => e.muscleGroup === muscle);
   const named = inGroup.filter((e) => wishes.exercises.includes(e.id) && !usedOnOtherDays.includes(e.id));
   if (named.length > 0) return named;
@@ -183,15 +181,13 @@ export function candidates(pool: Exercise[], muscle: MuscleGroup, usedOnOtherDay
   return fresh.length > 0 ? fresh : all;
 }
 
-/** Macht aus den Vorschlägen der KI einen gültigen Tag: Unpassendes und Doppeltes wird durch die nächste passende Übung ersetzt. */
-export function settleDay(day: DayFrame, picks: (string | undefined)[], usedOnOtherDays: string[], wishes: Wishes): Exercise[] {
+/** Wählt je Platz des Tages die erste passende Übung, die dort noch nicht vorkommt. */
+function settleDay(day: DayFrame, usedOnOtherDays: string[], wishes: Wishes): Exercise[] {
   const { pool } = day;
   const chosen: Exercise[] = [];
-  day.slots.forEach((muscle, i) => {
+  day.slots.forEach((muscle) => {
     const free = (list: Exercise[]) => list.filter((e) => !chosen.includes(e));
-    const all = free(pool.filter((e) => e.muscleGroup === muscle));
-    const preferred = free(candidates(pool, muscle, usedOnOtherDays, wishes));
-    const pick = all.find((e) => e.id === picks[i]) ?? preferred[0] ?? all[0];
+    const pick = free(candidates(pool, muscle, usedOnOtherDays, wishes))[0] ?? free(pool.filter((e) => e.muscleGroup === muscle))[0];
     if (pick) chosen.push(pick);
   });
   return chosen;
@@ -229,7 +225,7 @@ export function targetsFor(e: Exercise, interview: Interview, main: boolean, foc
 }
 
 /** Setzt Kraft- und Ausdauertage zur Woche zusammen. `chosen` sind die Übungen je Krafttag. */
-export function buildPlan(
+function buildPlan(
   frame: PlanFrame, chosen: Exercise[][], interview: Interview, wishes: Wishes, known: Record<string, KnownWeight>,
 ): NewPlan {
   const cardio: NewPlan['days'] = interview.week.flatMap((choice, weekday) => (choice?.kind === 'cardio' ? [{
@@ -247,4 +243,18 @@ export function buildPlan(
       })),
     }))].sort((a, b) => a.weekday! - b.weekday!),
   };
+}
+
+export interface Proposal {
+  plan: NewPlan;
+  missing: MuscleGroup[];
+}
+
+/** Erstellt einen Plan aus den Antworten im Interview. */
+export function proposePlan(exercises: Exercise[], interview: Interview, wishes: Wishes, known: Record<string, KnownWeight>): Proposal {
+  const frame = planFrame(exercises, interview, wishes);
+  if (frame.days.length === 0 && countDays(interview.week, 'strength') > 0) throw new Error('Mit diesen Angaben bleibt keine Übung übrig. Gib weniger Beschwerden an.');
+  const chosen: Exercise[][] = [];
+  for (const day of frame.days) chosen.push(settleDay(day, chosen.flat().map((e) => e.id), wishes));
+  return { plan: buildPlan(frame, chosen, interview, wishes, known), missing: frame.missing };
 }

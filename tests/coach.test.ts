@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readUnclear } from '../src/ai/dayCoach';
 import { getActivePlan } from '../src/db/repositories/plans';
 import { migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
 import type { LoggedSet, Plan, PlanDay } from '../src/db/types';
 import {
-  applyDayChanges, describeRequest, findMinutes, proposeDay, readClearly, soundsIll, soundsSerious, soundsTired, unknownPain, type DayReading, type DayRequest,
+  applyDayChanges, describeRequest, findMinutes, proposeDay, readClearly, readDayNote, soundsIll, soundsSerious, soundsTired, unknownPain, type DayReading, type DayRequest,
 } from '../src/lib/dayRules';
 import { nextOpenSet } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
@@ -74,22 +73,13 @@ describe('Eindeutige Deutung', () => {
   });
 });
 
-describe('Unklares deutet die KI', () => {
-  it('fragt nur zu unklaren Begriffen und nimmt nur gültige Antworten', async () => {
-    const asked: string[] = [];
-    const answer = (bedeutung: string) => async (messages: { content: string }[]) => {
-      asked.push(messages[1].content);
-      return JSON.stringify({ bedeutung });
-    };
-    const note = 'Schulter zwickt, vor dem Latzug steht eine Schlange';
-    expect((await readUnclear(answer('geht nicht'), note, EXERCISES)).map((r) => r.meaning)).toEqual(['pain', 'avoid']);
-    expect(asked).toHaveLength(1);
-    expect((await readUnclear(answer('Quatsch'), note, EXERCISES)).map((r) => r.meaning)).toEqual(['pain', 'other']);
-    const pain = await readUnclear(answer('nur erwähnt'), 'kann das Knie vor Schmerzen nicht mehr beugen', EXERCISES);
-    expect(pain.map((r) => r.meaning)).toEqual(['pain']);
-    expect((await readUnclear(null, 'Rücken macht heute nicht mit', EXERCISES)).map((r) => r.meaning)).toEqual(['pain']);
-    expect((await readUnclear(null, 'mein Knie heute', EXERCISES)).map((r) => r.meaning)).toEqual(['pain']);
-  });
+describe('Vorauswahl für Unklares', () => {
+  it.each([
+    ['Schulter zwickt, vor dem Latzug steht eine Schlange', ['pain', 'other']],
+    ['kann das Knie vor Schmerzen nicht mehr beugen', ['pain']],
+    ['Rücken macht heute nicht mit', ['pain']],
+    ['mein Knie heute', ['pain']],
+  ])('%s', (note, expected) => expect(readDayNote(note, EXERCISES).map((r) => r.meaning)).toEqual(expected));
 });
 
 describe('Warnzeichen und Unbekanntes', () => {

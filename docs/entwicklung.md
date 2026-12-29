@@ -16,11 +16,11 @@ Zwei Agenten prüfen dabei mit: `code-reviewer` liest die Änderungen, `app-test
 
 Regeln für Claude stehen in `CLAUDE.md` und `.claude/`. `AGENTS.md` stammt von Expo und wird von dessen Werkzeug teilweise neu geschrieben, eigene Regeln gehören deshalb nicht hinein.
 
-## KI
+## Plan und Freitext
 
-Das Interview unter „Plan“ benutzt Qwen3 1.7B, das die App beim ersten Mal von Hugging Face lädt (1,1 GB). Im Browser läuft es über `@wllama/wllama`, auf dem Handy über `llama.rn`. `llama.rn` ist ein nativer Baustein: In Expo Go fehlt er, dort entsteht der Plan ohne KI. Mit KI startet die App auf dem Handy über `npm run android`.
+Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Übungen, Sätze und Gewichte fest. `readNote` in `src/lib/noteTerms.ts` wählt eindeutige Wünsche wie „kein Seitheben“ vor, alles andere steht auf „Egal“, bis die Person es ändert.
 
-Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Sätze und Gewichte fest. Die KI deutet den Freitext und wählt die Übungen aus den erlaubten aus (`src/ai/planCoach.ts`). Ohne KI wählt `clearWishes` in `src/lib/noteTerms.ts` eindeutige Wünsche wie „kein Seitheben“ vor, alles andere steht auf „Egal“, bis die Person es ändert.
+Bis 0.4.0 half dabei ein Sprachmodell auf dem Gerät. Die Datei mit 1,1 GB löscht `src/update/updater.ts` beim ersten Start nach dem Update.
 
 ## Module
 
@@ -68,14 +68,14 @@ Offene Vorschläge werden jedes Mal neu berechnet. Eine Entscheidung gilt für d
 „Heute anpassen“ unter Training und während des Trainings unter „Problem?“ liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
 
 1. `src/lib/dayRules.ts` erkennt Zeitangaben, Müdigkeit und eindeutige Sätze wie „Beinpresse ist besetzt“ selbst.
-2. Nur zu unklaren Begriffen fragt `src/ai/dayCoach.ts` die KI, falls sie schon geladen ist. Danach prüft die Person die Deutung. Der Coach lädt die KI nicht herunter.
+2. Unklare Begriffe bekommen eine Vorauswahl (`readDayNote`), die Person prüft sie.
 3. `proposeDay` berechnet die Vorschläge: erst Ersatz oder Auslassen, dann ein Satz weniger bei Müdigkeit, zuletzt Kürzen auf die Zeit. Zusatzübungen verlieren ihre Sätze vor den Grundübungen, gemachte Sätze bleiben immer erhalten.
 
 Nach jeder Entscheidung wird neu gerechnet.
 
 ## Sicherung
 
-`plugins/withDataBackup.js` legt beim Prebuild fest, was Android sichert: nur den Ordner `SQLite/` mit der Datenbank. Das KI-Modell bleibt draußen, denn über 25 MB sichert Android gar nichts. In die Cloud gehen die Daten nur Ende-zu-Ende verschlüsselt, also ab Android 9 mit Displaysperre und eingeschaltetem Google-Backup. Dieselbe Auswahl gilt für die direkte Übertragung auf ein neues Handy.
+`plugins/withDataBackup.js` legt beim Prebuild fest, was Android sichert: nur den Ordner `SQLite/` mit der Datenbank. Bei mehr als 25 MB sichert Android gar nichts. In die Cloud gehen die Daten nur Ende-zu-Ende verschlüsselt, also ab Android 9 mit Displaysperre und eingeschaltetem Google-Backup. Dieselbe Auswahl gilt für die direkte Übertragung auf ein neues Handy.
 
 Android sichert etwa einmal am Tag, wenn das Handy ruht und im WLAN ist. Zurückgespielt wird bei der Installation, vor dem ersten Start. Danach laufen die Migrationen wie bei einem Update. Dass es auch bei einer APK aus dem Browser klappt, sichert die Android-Doku nicht zu, das zeigt nur ein Test auf dem Handy.
 
@@ -85,7 +85,7 @@ Zum Testen die Sicherung sofort auslösen:
 adb shell bmgr backupnow de.fitaroo.app
 ```
 
-Lösche die App erst, wenn dort `Package de.fitaroo.app with result: Success` steht (die Schlusszeile allein genügt nicht), und am besten auf einem Handy ohne echte Trainingsdaten. Danach die APK neu installieren: Plan und Sätze sind wieder da, das KI-Modell fehlt.
+Lösche die App erst, wenn dort `Package de.fitaroo.app with result: Success` steht (die Schlusszeile allein genügt nicht), und am besten auf einem Handy ohne echte Trainingsdaten. Danach die APK neu installieren: Plan und Sätze sind wieder da.
 
 Android behält nur die neueste Sicherung. Erscheint nach der Neuinstallation nur der Beispielplan, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren, dabei zählt der `versionCode`) und installiere erneut.
 
@@ -144,7 +144,7 @@ Das GitHub-Release bleibt ein Entwurf, bis die APK vollständig hochgeladen ist.
 
 Ohne Signaturschlüssel bricht der Workflow vor dem Bau ab. Ist er nachgetragen, genügt „Re-run“. Im Actions-Tab lässt sich „Release“ auch von Hand starten, dann gibt es nur eine Test-APK als Artefakt und keine Veröffentlichung. Auch dafür muss der Schlüssel hinterlegt sein.
 
-Am längsten dauert dabei die KI-Bibliothek `llama.rn`, deren C++-Code jedes Mal übersetzt wird. `.github/workflows/native-cache.yml` hält das Ergebnis auf `main` bereit, das Release lädt es nur noch. Nach neuen Paketversionen füllt sich der Speicher auf `main` von selbst neu. Ein Release direkt danach oder ohne Speicher klappt auch, dauert aber bis zu einer halben Stunde.
+Am längsten dauert dabei der C++-Code der Pakete. `.github/workflows/native-cache.yml` hält das Ergebnis auf `main` bereit, das Release lädt es nur noch. Nach neuen Paketversionen füllt sich der Speicher auf `main` von selbst neu. Ein Release direkt danach oder ohne Speicher klappt auch, dauert aber bis zu einer halben Stunde.
 
 Die APK ist für 64-Bit-ARM gebaut, also für praktisch alle Android-Handys der letzten Jahre. Sie läuft nicht im x86-Emulator.
 

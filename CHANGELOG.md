@@ -4,6 +4,9 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Die KI auf dem Gerät entfällt. Pläne und Anpassungen entstehen nach festen Regeln, ohne Download und Wartezeit. War die KI geladen, gibt die App nach dem Update 1,1 GB Speicher frei
+- Behoben: Ein doppelter Tipp auf „Training anpassen“ schließt den Warnhinweis bei Brustschmerzen oder Schwindel nicht mehr ungelesen
+
 ## 0.4.0 (2026-12-29)
 
 - Updates direkt in der App: Fitaroo sucht einmal am Tag nach einer neuen Version und zeigt sie auf der Startseite an. Unter „Einstellungen“ lädst und installierst du sie, ohne den Browser zu öffnen. Deine Trainingsdaten bleiben erhalten

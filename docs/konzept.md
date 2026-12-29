@@ -87,7 +87,7 @@ Der Neustart erscheint als **ein** Release mit Paket 1. Entwickelt wird in Pull 
 5. **Onboarding.** Route `src/app/onboarding.tsx` mit `OnboardingScreen.tsx`, ersetzt `PlanInterview.tsx`. Der Beispielplan in `seed.ts` entfällt, `init` im Store muss ohne Plan auskommen. Der alte Plan gilt, bis der neue übernommen ist (`adoptPlan`, `knownWeights`).
 6. **Taros Weltreise.** Route, Bildschirm und Kachel. `src/lib/journey.ts` berechnet den Ort aus dem Verlauf, bisherige Trainings zählen mit. Outfits als Ebene in `Taro.tsx`.
 7. **Stimme und Erinnerungen.** `expo-speech` und `expo-notifications` (nur lokal), vorher in den Expo-Dokus prüfen. Schalter in den Einstellungen.
-8. **Release** erst, wenn Deevi es ausdrücklich verlangt.
+8. **Release** erst, wenn Deevi es ausdrücklich verlangt. Im selben Schritt fällt der KI-Abschnitt in `scripts/downloadPage.mjs` weg. Früher nicht: Die Seite geht mit jedem Merge online und muss zur veröffentlichten Version passen.
 
 **Datenbank** (Skill `db-migration`, nur anhängen): Wiederholungen oder Sekunden je Übung, aktuelle Stufe je Leiter, Kennenlernen erledigt, Warum, Orte und Minuten im Profil, freie Bewegung, erreichte Wochenziele mit Outfit, Onboarding erledigt, Stimme und Erinnerung.
 
