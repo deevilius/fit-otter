@@ -95,33 +95,10 @@ jobs:
           gh release edit "$GITHUB_REF_NAME" --draft=false
 
   page:
-    name: Download-Seite
+    name: Webseite
     needs: publish
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v8
-        with:
-          name: apk
-          path: apk
-      - run: node scripts/release.mjs page apk/*.apk site
-      # Eigener Name je Versuch, sonst scheitert deploy-pages nach „Re-run“ an zwei gleichnamigen Artefakten.
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          name: github-pages-${{ github.run_attempt }}
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@v5
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
+    uses: ./.github/workflows/page.yml

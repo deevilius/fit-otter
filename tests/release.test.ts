@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bumpApp, dateFor, notesFor, releaseChangelog, unreleased } from '../scripts/changelog.mjs';
 import { downloadPage } from '../scripts/downloadPage.mjs';
@@ -33,6 +33,9 @@ describe('Release', () => {
     expect(page).toContain('Version 1.2.0 vom 28.12.2026, 62 MB');
     expect(page).toContain('<li>Neu &lt;b&gt; &amp; $&amp;</li>');
     expect(page).toContain('<li>Zwei - drei</li>');
+    const images = [...page.matchAll(/src="bilder\/([^"]+)"/g)].map(([, file]) => file);
+    expect(images).toHaveLength(4);
+    for (const file of images) expect(existsSync(`assets/web/${file}`)).toBe(true);
   });
 
   it('erhöht den versionCode und behält den Rest', () => {
