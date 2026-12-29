@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { finishCardio, getCardio, startCardio } from '../src/db/repositories/cardio';
 import { addDayChanges, clearDayChanges, getDayChanges } from '../src/db/repositories/dayChanges';
 import { getExercises } from '../src/db/repositories/exercises';
-import { deleteSet, getLastWeights, getLastStarted, getLastWorkout, getPreviousSets, getSets, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
+import { deleteSet, getLastWeights, getLastStarted, getLastTrained, getLastWorkout, getPreviousSets, getSets, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
 import { EMPTY_PROFILE, getBodyWeights, getProfile, saveBodyWeight, updateProfile } from '../src/db/repositories/profile';
 import { getWorkouts } from '../src/db/repositories/progress';
@@ -112,6 +112,7 @@ describe('Vergangene Trainings', () => {
     await finishCardio(db, '2026-12-29', plan.id, 1, 'running', 1500, 4.2);
     await startCardio(db, '2026-12-30', plan.id, 1, 'running', 0);
     await createPlan(db, 'neu', { name: 'Neu', days: [{ name: 'Anders', exercises: [] }] }, '2026-12-30');
+    expect(await getLastTrained(db)).toBe('2026-12-29');
     expect(await getWorkouts(db)).toEqual([
       { date: '2026-12-29', planId: plan.id, dayIndex: 1, name: plan.days[1].name, setCount: 0, seconds: 1500, distanceKm: 4.2 },
       { date: '2026-12-28', planId: plan.id, dayIndex: 0, name: plan.days[0].name, setCount: 2, seconds: null, distanceKm: null },

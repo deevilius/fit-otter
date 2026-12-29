@@ -87,6 +87,11 @@ export async function getTrainedDates(db: Db, from: string, to: string): Promise
     `SELECT DISTINCT date FROM (${WORKOUTS}) WHERE date BETWEEN ? AND ? ORDER BY date`, [from, to])).map((r) => r.date);
 }
 
+/** Tag des letzten Trainings, über alle Pläne. */
+export async function getLastTrained(db: Db): Promise<string | null> {
+  return (await db.getFirstAsync<{ date: string | null }>(`SELECT MAX(date) AS date FROM (${WORKOUTS})`, []))?.date ?? null;
+}
+
 /** Trainingstage des Plans, die von `from` bis `to` trainiert wurden. */
 export async function getDoneDays(db: Db, planId: string, from: string, to: string): Promise<number[]> {
   return (await db.getAllAsync<{ day_index: number }>(

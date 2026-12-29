@@ -21,6 +21,13 @@ export function weekOf(iso: string): string[] {
 export const longDate = (iso: string): string =>
   parseDate(iso).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 
+/** Datum mit Jahr, zum Beispiel "Mo., 28.12.2026". */
+export const fullDate = (iso: string): string =>
+  parseDate(iso).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' });
+
+/** 2400 wird zu "2.400". */
+export const formatCount = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+
 /** "gestern", "am Montag" oder "am 3.12." für ein Datum vor `today`. */
 export function pastDay(iso: string, today: string): string {
   const days = Math.round((parseDate(today).getTime() - parseDate(iso).getTime()) / 86_400_000);

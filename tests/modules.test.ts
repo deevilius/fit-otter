@@ -1,6 +1,6 @@
 import { EMPTY_PROFILE } from '../src/db/repositories/profile';
 import { describe, expect, it } from 'vitest';
-import { profileStatus, trainingStatus } from '../src/lib/modules';
+import { nutritionStatus, profileStatus, progressStatus, trainingStatus } from '../src/lib/modules';
 import { EMPTY_WEEK, stepsFor, type Week } from '../src/lib/planRules';
 import { birthYears, HEIGHT_CM, readWithin, WEIGHT_KG } from '../src/lib/profile';
 
@@ -11,6 +11,12 @@ describe('Kacheln der Startseite', () => {
     expect(trainingStatus({ ...state, begun: true })).toBe('Läuft gerade: Ganzkörper A');
     expect(trainingStatus({ ...state, begun: true, finished: true })).toBe('Geschafft: Ganzkörper A');
     expect(trainingStatus({ ...state, resting: true })).toBe('Heute ist Ruhetag');
+  });
+
+  it('nennen das letzte Training und die Richtwerte', () => {
+    expect([null, '2026-12-29', '2026-12-28'].map((d) => progressStatus(d, '2026-12-29'))).toEqual(['Noch kein Training', 'Zuletzt heute', 'Zuletzt gestern']);
+    expect(nutritionStatus({ status: 'ok', kcal: 2400, proteinG: 130, trainingKcal: 0, deficitKcal: 0, strength: true })).toBe('2.400 kcal, 130 g Eiweiß');
+    expect(nutritionStatus({ status: 'missing', fields: ['sex'] })).toBe('Angaben fehlen');
   });
 
   it('zeigen das Ziel aus dem Profil', () => {

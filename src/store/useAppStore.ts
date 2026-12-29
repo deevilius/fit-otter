@@ -7,12 +7,14 @@ import { getExercises } from '../db/repositories/exercises';
 import * as logs from '../db/repositories/logs';
 import * as plans from '../db/repositories/plans';
 import * as profiles from '../db/repositories/profile';
+import { getWorkouts } from '../db/repositories/progress';
 import * as settings from '../db/repositories/settings';
 import * as suggestions from '../db/repositories/suggestions';
-import type { BodyWeight, Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, PlanDay, Profile, Suggestion, Targets } from '../db/types';
+import type { BodyWeight, Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, PastWorkout, Plan, PlanDay, Profile, Suggestion, Targets } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
 import { localDate, weekOf } from '../lib/format';
 import type { TodayState } from '../lib/modules';
+import { dailyNeeds } from '../lib/nutrition';
 import { planSuggestions } from '../lib/suggestions';
 import { suggestDay } from '../lib/week';
 import { EFFORT, nextOpenSet, REST_SECONDS, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
@@ -43,6 +45,8 @@ interface AppState {
   /** Heutiges Ausdauertraining des gewählten Tages. */
   cardio: CardioLog | null;
   lastWorkout: LastWorkout | null;
+  /** Tag des letzten Trainings aus allen Plänen, auch heute. */
+  lastTrained: string | null;
   /** Schmerzangabe je Übung, auch bevor der erste Satz gespeichert ist. */
   pain: Record<string, Joint | null>;
 
@@ -58,6 +62,8 @@ interface AppState {
   bodyWeights: BodyWeight[];
   restSeconds: number;
 
+  /** Alle Trainings und Sätze für den Fortschritt. */
+  loadProgress: () => Promise<{ workouts: PastWorkout[]; logs: LoggedSet[] }>;
   saveProfile: (patch: Partial<Profile>) => Promise<void>;
   /** Trägt das Gewicht für heute ein. */
   saveBodyWeight: (kg: number) => Promise<void>;
@@ -97,7 +103,7 @@ export const useAppStore = create<AppState>((set, get) => {
   async function loadWeek(plan: Plan, today: string) {
     const db = await getDb();
     const week = weekOf(today);
-    return { trainedDates: await logs.getTrainedDates(db, week[0], week[6]), doneDays: await logs.getDoneDays(db, plan.id, week[0], week[6]) };
+    return { trainedDates: await logs.getTrainedDates(db, week[0], week[6]), doneDays: await logs.getDoneDays(db, plan.id, week[0], week[6]), lastTrained: await logs.getLastTrained(db) };
   }
 
   async function loadDay(plan: Plan, today: string, dayIndex: number) {
@@ -198,6 +204,7 @@ export const useAppStore = create<AppState>((set, get) => {
     doneDays: [],
     cardio: null,
     lastWorkout: null,
+    lastTrained: null,
     pain: {},
     changes: [],
     workoutView: null,
@@ -205,6 +212,11 @@ export const useAppStore = create<AppState>((set, get) => {
     bodyWeights: [],
     restSeconds: REST_SECONDS,
     suggestions: [],
+
+    loadProgress: async () => {
+      const db = await getDb();
+      return { workouts: await getWorkouts(db), logs: await logs.getAllLogs(db) };
+    },
 
     saveProfile: (patch) => enqueue(async () => {
       const db = await getDb();
@@ -397,4 +409,10 @@ export function useTodayState(): TodayState | null {
     day, resting, begun: sets.length > 0 || cardio !== null,
     finished: planned.cardio ? !!cardio?.finished : day.exercises.length > 0 && !nextOpenSet(day.exercises, sets, {}),
   };
+}
+
+/** Richtwerte für die Ernährung aus Profil und aktivem Plan. */
+export function useNeeds() {
+  const { profile, bodyWeights, plan, today } = useAppStore();
+  return useMemo(() => plan && dailyNeeds(profile, bodyWeights.at(-1)?.kg ?? null, plan, today), [profile, bodyWeights, plan, today]);
 }

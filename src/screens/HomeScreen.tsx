@@ -5,17 +5,18 @@ import { Klotz } from '../components/Klotz';
 import { ModuleTile } from '../components/ui';
 import { longDate } from '../lib/format';
 import { moodFor } from '../lib/klotz';
-import { profileStatus, trainingStatus } from '../lib/modules';
+import { nutritionStatus, profileStatus, progressStatus, trainingStatus } from '../lib/modules';
 import { C, F } from '../lib/theme';
-import { useAppStore, useTodayState } from '../store/useAppStore';
+import { useAppStore, useNeeds, useTodayState } from '../store/useAppStore';
 
 export default function HomeScreen() {
-  const { today, trainedDates, lastWorkout, pain, profile, restSeconds } = useAppStore();
+  const { today, lastTrained, pain, profile, restSeconds } = useAppStore();
   const insets = useSafeAreaInsets();
   const state = useTodayState();
+  const needs = useNeeds();
   if (!state) return null;
   const { resting, begun, finished } = state;
-  const firstTime = !lastWorkout && trainedDates.length === 0 && !begun;
+  const firstTime = lastTrained === null && !begun;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
@@ -28,6 +29,8 @@ export default function HomeScreen() {
       </View>
       <ModuleTile large label="Training" icon="barbell" status={trainingStatus(state)} onPress={() => router.navigate('/training')} />
       <View style={s.tiles}>
+        <ModuleTile label="Fortschritt" icon="trending-up" status={progressStatus(lastTrained, today)} onPress={() => router.navigate('/progress')} />
+        {needs && <ModuleTile label="Ernährung" icon="nutrition" status={nutritionStatus(needs)} onPress={() => router.navigate('/nutrition')} />}
         <ModuleTile label="Profil" icon="person" status={profileStatus(profile)} onPress={() => router.navigate('/profile')} />
         <ModuleTile label="Einstellungen" icon="settings" status={`Pause ${restSeconds} Sekunden`} onPress={() => router.navigate('/settings')} />
       </View>
