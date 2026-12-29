@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LoggedSet, PlanExercise } from '../db/types';
 import { formatKg, parseNumber } from '../lib/format';
-import { moodFor, setLayout } from '../lib/klotz';
+import { moodFor, setLayout } from '../lib/olli';
 import { C, F } from '../lib/theme';
-import { Klotz } from './Klotz';
+import { Olli } from './Olli';
 import { BigButton, BigStepper, Check, IconAction, useUsableHeight } from './ui';
 
 /** Ein einzelner Satz mit großen Tasten. Der Aufrufer setzt `key` je Satz, damit die Vorgabe neu übernommen wird. */
@@ -19,7 +19,7 @@ export function SetView({ item, setNumber, count, logged, last, start, draft, on
   /** Schon eingetippte Werte. Sie gehen vor `start`. */
   draft: { weight: string; reps: string } | null;
   onDraft: (weight: string, reps: string) => void;
-  /** Schmerz zu dieser Übung gemeldet, dann bleibt Klotz weg. */
+  /** Schmerz zu dieser Übung gemeldet, dann bleibt Olli weg. */
   pain: boolean;
   failed: boolean;
   onSelect: (setNumber: number) => void;
@@ -36,7 +36,7 @@ export function SetView({ item, setNumber, count, logged, last, start, draft, on
   const [saving, setSaving] = useState(false);
 
   // Auf kleinen Handys soll alles ohne Scrollen passen.
-  const { compact, tight, klotz } = setLayout(useUsableHeight());
+  const { compact, tight, olli } = setLayout(useUsableHeight());
 
   const kg = parseNumber(weight);
   const repCount = parseNumber(reps);
@@ -56,7 +56,7 @@ export function SetView({ item, setNumber, count, logged, last, start, draft, on
     <>
       <ScrollView style={s.flex} contentContainerStyle={[s.content, compact && s.contentCompact]} keyboardShouldPersistTaps="handled">
         <Text style={[s.title, tight && s.titleTight]} accessibilityRole="header">{exercise.name}</Text>
-        {klotz > 0 && !pain && !failed && <View style={s.center}><Klotz mood={moodFor(last ? 'lastSet' : 'set')} height={klotz} /></View>}
+        {olli > 0 && !pain && !failed && <View style={s.center}><Olli mood={moodFor(last ? 'lastSet' : 'set')} height={olli} /></View>}
         <View style={s.dots}>
           {Array.from({ length: count }, (_, i) => i + 1).map((n) => {
             const checked = logged.some((l) => l.setNumber === n);

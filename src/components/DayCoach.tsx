@@ -108,7 +108,7 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
         footer={<Button kind="text" label="Ohne KI weiter" onPress={() => read(false)} />}>
         <View style={s.working} accessibilityLiveRegion="polite">
           <KeepAwake />
-          {/* Kein Klotz: Hier geht es oft um Schmerzen. */}
+          {/* Kein Olli: Hier geht es oft um Schmerzen. */}
           <ActivityIndicator color={C.accent} size="large" />
         </View>
       </Sheet>

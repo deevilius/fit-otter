@@ -4,6 +4,9 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Die App heißt jetzt Fit Otter und hat ein neues Symbol. Android behandelt sie als neue App: Sie installiert sich neben der alten App „Fitness“ und übernimmt deren Trainingsdaten nicht
+- Olli, der Otter, trainiert jetzt mit dir. Er läuft an Ausdauertagen, atmet am Ruhetag durch und lässt sich in der Pause auf dem Wasser treiben. Klotz, die Kugelhantel, ist als sein Lieblingsstein dabei
+
 ## 0.1.0 (2026-12-29)
 
 - Die Versionsnummern beginnen neu bei 0.1.0, weil die App noch am Anfang steht. Du installierst das Update wie gewohnt über 1.3.0, deine Daten bleiben erhalten

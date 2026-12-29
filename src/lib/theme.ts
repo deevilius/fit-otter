@@ -11,7 +11,9 @@ export const C = {
   accent: '#231942', onAccent: '#FFFFFF',
   /** Hervorgehobene Änderungen auf Karten. */
   highlight: '#5A3BC8',
-  sweat: '#1F6FD6',
+  /** Schweißtropfen und das Wasser, auf dem Olli treibt. */
+  water: '#1F6FD6', ripple: '#8FBFF5',
+  fur: '#8B4E2F', furDark: '#6B3720', belly: '#FFE7C2', tongue: '#F27B7B',
 };
 export const F = { regular: 'PublicSans_400Regular', semi: 'Fredoka_600SemiBold' };
 export const R = { surface: 24, control: 18, key: 14, pill: 999 };

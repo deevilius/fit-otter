@@ -1,22 +1,22 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { EFFORT_MOOD, effortKlotz, moodFor } from '../lib/klotz';
+import { EFFORT_MOOD, effortOlli, moodFor } from '../lib/olli';
 import { C, F } from '../lib/theme';
 import type { Effort } from '../lib/workout';
-import { Klotz } from './Klotz';
+import { Olli, OlliHead } from './Olli';
 import { BigButton, useUsableHeight } from './ui';
 
 /** Fragt einmal je Übung nach der Anstrengung. */
 export function EffortView({ name, pain, failed, onAnswer, onSkip }: {
-  /** Schmerz zu dieser Übung gemeldet, dann bleibt Klotz weg. */
+  /** Schmerz zu dieser Übung gemeldet, dann bleibt Olli weg. */
   pain: boolean;
   name: string; failed: boolean; onAnswer: (effort: Effort) => Promise<void>; onSkip: () => void;
 }) {
-  const klotz = effortKlotz(useUsableHeight());
-  const face = (effort: Effort) => (pain ? undefined : <Klotz still mood={EFFORT_MOOD[effort]} height={56} />);
+  const olli = effortOlli(useUsableHeight());
+  const face = (effort: Effort) => (pain ? undefined : <OlliHead mood={EFFORT_MOOD[effort]} height={56} />);
   return (
     <View style={s.screen}>
       <View style={s.head}>
-        {klotz > 0 && !pain && !failed && <Klotz mood={moodFor('effort')} height={klotz} />}
+        {olli > 0 && !pain && !failed && <Olli mood={moodFor('effort')} height={olli} />}
         <Text style={s.support}>{name} ist fertig!</Text>
         <Text style={s.title} accessibilityRole="header">Wie war’s?</Text>
         {failed && <Text style={[s.support, { color: C.problem }]}>Das konnte nicht gespeichert werden. Versuch es noch einmal.</Text>}
