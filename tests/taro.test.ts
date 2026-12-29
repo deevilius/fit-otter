@@ -27,6 +27,6 @@ describe('Taro', () => {
     expect(setLayout(915)).toEqual({ compact: false, tight: false, taro: 135 });
     expect([640, 720, 915].map(restTaro)).toEqual([0, 100, 170]);
     expect([640, 720, 915].map(effortTaro)).toEqual([0, 72, 130]);
-    expect([500, 640, 915].map(finishedTaro)).toEqual([0, 160, 190]);
+    expect([500, 640, 915].map(finishedTaro)).toEqual([0, 60, 190]);
   });
 });

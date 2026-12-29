@@ -4,6 +4,8 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Taro geht auf Weltreise: Jeder Tag mit Training oder Bewegung ist eine Etappe, nach vier Etappen kommt eine Postkarte vom nächsten Ort. Zwölf Orte warten, deine bisherigen Trainings zählen mit
+- Schaffst du dein Wochenziel, bekommt Taro etwas zum Anziehen und trägt es überall in der App. Unter „Weltreise“ wählst du, was er anhat
 - Neuer Einstieg mit Taro: Du sagst, was du dir wünschst, wo du trainierst, was wehtut und wie viel in deine Woche passt. Danach steht dein Plan, und du kannst gleich loslegen. Nach dem Update fragt die App auch dich einmal. Bis du den neuen Plan übernimmst, gilt dein alter, Trainings und Gewichte bleiben
 - Wer neu anfängt, bekommt nur Übungen, die Taro erklären kann. Bleiben wegen deiner Beschwerden wenige übrig, sagt die App, wie lange ein Training wirklich dauert
 - Eine laufende Ausdaueruhr geht nicht mehr verloren, wenn du einen neuen Plan übernimmst

@@ -110,14 +110,14 @@ export const BackKey = () => (
 );
 
 /** Kachel der Startseite mit einer Zeile zum Stand des Moduls. */
-export function ModuleTile({ label, status, icon, onPress, large = false }: {
-  label: string; status: string; icon: ComponentProps<typeof Ionicons>['name']; onPress: () => void; large?: boolean;
+export function ModuleTile({ label, status, icon, onPress, large = false, wide = false }: {
+  label: string; status: string; icon: ComponentProps<typeof Ionicons>['name']; onPress: () => void; large?: boolean; wide?: boolean;
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${status}`} onPress={onPress}
-      style={({ pressed }) => [s.tile, large && s.tileLarge, pressed && s.pressed]}>
+      style={({ pressed }) => [s.tile, large && s.tileLarge, wide && s.tileWide, pressed && s.pressed]}>
       <Ionicons name={icon} size={large ? 40 : 28} color={C.accent} />
-      <View>
+      <View style={wide && s.tileWideText}>
         <Text style={large ? s.tileTitleLarge : s.tileTitle}>{label}</Text>
         <Text style={large ? s.tileStatusLarge : s.caption}>{status}</Text>
       </View>
@@ -190,6 +190,8 @@ const s = StyleSheet.create({
   back: { width: 48, height: 48, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
   tile: { flexGrow: 1, flexBasis: '40%', minHeight: 132, gap: 20, padding: 16, borderRadius: R.surface, backgroundColor: C.surface },
   tileLarge: { flexBasis: 'auto', minHeight: 176, justifyContent: 'space-between' },
+  tileWide: { flexBasis: 'auto', minHeight: 80, flexDirection: 'row', alignItems: 'center', gap: 16 },
+  tileWideText: { flex: 1, minWidth: 0 },
   tileTitle: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
   tileTitleLarge: { color: C.ink, fontFamily: F.semi, fontSize: 28, lineHeight: 34 },
   tileStatusLarge: { color: C.muted, fontFamily: F.regular, fontSize: 18, lineHeight: 24 },

@@ -10,6 +10,7 @@ import { elapsedSeconds, minutesOf } from '../lib/week';
 import { viewFor, type WorkoutView } from '../lib/workout';
 import { useAppStore } from '../store/useAppStore';
 import { Clock } from './Clock';
+import { JourneyNote } from './JourneyNote';
 import { Taro } from './Taro';
 import { BigButton, BigStepper, useUsableHeight } from './ui';
 
@@ -82,6 +83,7 @@ export function CardioView({ viewKey, day, target, log }: { viewKey: string; day
           {taro > 0 && <Taro mood={moodFor('finished')} height={taro} />}
           <Text style={s.title} accessibilityRole="header">Geschafft für heute!</Text>
           <Text style={s.value}>{minutesOf(log.seconds)} Minuten{log.distanceKm ? `, ${formatKg(log.distanceKm)} km` : ''}</Text>
+          <JourneyNote />
           {error}
         </View>
         <View style={s.footer}>

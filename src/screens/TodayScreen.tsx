@@ -8,6 +8,7 @@ import { EffortView } from '../components/EffortView';
 import { GuideSheet } from '../components/GuideContent';
 import { IntroView } from '../components/IntroView';
 import { Taro } from '../components/Taro';
+import { JourneyNote } from '../components/JourneyNote';
 import { OverviewSheet } from '../components/OverviewSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
 import { RestView } from '../components/RestView';
@@ -184,6 +185,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
         <View style={s.finished}>
           {taro > 0 && !anyPain && <Taro mood={moodFor(moment)} height={taro} />}
           {text ? <Text style={s.support}>{text}</Text> : <Text style={s.finishedTitle} accessibilityRole="header">Geschafft für heute!</Text>}
+          {!text && !anyPain && <JourneyNote />}
         </View>
         <View style={s.main}>
           {nothingPlanned ? <BigButton key="plan" label="Plan öffnen" onPress={() => router.navigate('/plan')} />

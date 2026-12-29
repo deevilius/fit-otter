@@ -152,6 +152,14 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE profile ADD COLUMN minutes INTEGER;
   ALTER TABLE settings ADD COLUMN onboarded INTEGER NOT NULL DEFAULT 0;
   `,
+  // Taros Weltreise: Wochen mit geschafftem Wochenziel (Montag), angesehene Postkarten und Outfits, und was Taro trägt.
+  // Den Ort berechnet die App aus den Trainingstagen.
+  `
+  CREATE TABLE reached_weeks (week TEXT PRIMARY KEY NOT NULL);
+  ALTER TABLE settings ADD COLUMN seen_stops INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE settings ADD COLUMN seen_outfits INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE settings ADD COLUMN outfit TEXT;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

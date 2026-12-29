@@ -73,6 +73,12 @@ Taro, das Känguru, steht in `src/components/Taro.tsx`. Klotz, die Kugelhantel, 
 
 Die Farben in `src/lib/theme.ts` stammen aus Sanzo Wadas Farbkatalog „Haishoku Sōkan“ (1933–34), heute als „A Dictionary of Color Combinations“ erhältlich. Neue Farben kommen möglichst auch von dort. `tests/theme.test.ts` prüft, dass jede Schriftfarbe lesbar bleibt.
 
+## Taros Weltreise
+
+Orte, Texte und Outfits stehen in `src/content/journey.ts`, die Zeichnungen in `src/components/Postcard.tsx` und `Outfit.tsx`. Den Ort speichert die App nicht: `journeyOf` in `src/lib/journey.ts` berechnet ihn aus der Zahl aller Tage mit Training oder Bewegung. Deshalb neue Orte und Outfits nur hinten anhängen. Wer schon weiter ist, bekommt sie dann sofort.
+
+Ein geschafftes Wochenziel steht dagegen in `reached_weeks`, damit ein später erhöhtes Ziel kein Outfit wegnimmt. Outfits hängen am Kopf und liegen in dessen Koordinaten, so passen sie in jeder Haltung.
+
 ## Vorschläge
 
 `src/lib/suggestions.ts` bewertet nach jedem Satz und bei jedem Start die Einheiten des aktiven Plans. Je Übung und Trainingstag gibt es höchstens einen Vorschlag, der erste zutreffende gilt. Außer bei Schmerz zählen nur Einheiten mit allen geplanten Sätzen:
