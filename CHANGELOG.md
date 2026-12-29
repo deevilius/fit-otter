@@ -4,6 +4,7 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Die Versionsnummern beginnen neu bei 0.1.0, weil die App noch am Anfang steht. Du installierst das Update wie gewohnt über 1.3.0, deine Daten bleiben erhalten
 - Neue Startseite mit Modulen: Training, Fortschritt, Ernährung, Profil und Einstellungen. Woche, heutiges Training und Plan liegen jetzt unter „Training“. Die Leiste am unteren Rand entfällt, zurück geht es oben links
 - Fortschritt: vergangene Trainings, Verlauf je Übung und Körpergewicht, ohne dass du etwas zusätzlich eintragen musst
 - Ernährung: Richtwerte für Kalorien und Eiweiß pro Tag, berechnet aus Profil und Trainingsplan
@@ -12,7 +13,9 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 - Eine laufende Pause und zusätzliche Sätze bleiben erhalten, wenn du das Training kurz verlässt
 - Trainingsdaten sichern: Android legt Plan, Trainings und Profil verschlüsselt in deinem Google-Konto ab und kann sie nach einer Neuinstallation oder auf einem neuen Handy zurückholen. Dafür müssen Google-Backup und Displaysperre eingeschaltet sein (ab Android 9). Die KI lädst du danach neu
 
-## 1.3.0 (2026-12-28)
+## Frühere Testversionen
+
+### Testversion 1.3.0 vom 28.12.2026
 
 - Woche selbst zusammenstellen: Beim Erstellen eines Plans wählst du für jeden Wochentag Krafttraining, Ausdauer oder Ruhetag, im Fitnessstudio, zu Hause oder draußen
 - Ausdauertage zum Beispiel mit Joggen, Radfahren oder Rudergerät. Eine große Uhr läuft mit, am Ende trägst du Minuten und auf Wunsch Kilometer ein
@@ -20,7 +23,7 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 - Trainings unter „Plan“ auf einen anderen Wochentag legen oder mit einem anderen Tag tauschen. Übungen und Gewichte bleiben erhalten
 - Ersatzübungen passen zum Ort des Trainingstags
 
-## 1.2.0 (2026-12-28)
+### Testversion 1.2.0 vom 28.12.2026
 
 - Neues Aussehen: helle, kräftige Farben und Klotz, eine Kugelhantel mit Gesicht. Er trainiert mit, schläft in der Pause und jubelt am Ende. Die Farbe des Bildschirms zeigt, ob gerade ein Satz, die Pause oder der Abschluss dran ist. App-Symbol und Startbild sind auch neu
 - Training viel einfacher: Es ist immer nur eine Übung zu sehen, mit großen Tasten für Gewicht, Wiederholungen und „Geschafft“. Übersicht, Schmerz melden und „Heute anpassen“ liegen hinter zwei Tasten am unteren Rand

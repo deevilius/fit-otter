@@ -85,7 +85,27 @@ adb shell bmgr backupnow de.offlinefitness.app
 
 Lösche die App erst, wenn dort `Package de.offlinefitness.app with result: Success` steht (die Schlusszeile allein genügt nicht), und am besten auf einem Handy ohne echte Trainingsdaten. Danach die APK neu installieren: Plan und Sätze sind wieder da, das KI-Modell fehlt.
 
-Android behält nur die neueste Sicherung. Erscheint nach der Neuinstallation nur der Beispielplan, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren) und installiere erneut.
+Android behält nur die neueste Sicherung. Erscheint nach der Neuinstallation nur der Beispielplan, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren, dabei zählt der `versionCode`) und installiere erneut.
+
+## Versionen
+
+Bis die App ausgereift ist, zählen die Versionen ab 0.1.0:
+
+| Änderung | Bis 1.0 | Beispiel | Ab 1.0 |
+| --- | --- | --- | --- |
+| Nur Fehlerbehebungen | `patch` | 0.1.0 → 0.1.1 | `patch` |
+| Neue oder geänderte Funktionen | `minor` | 0.1.1 → 0.2.0 | `minor` |
+| Großer Umbau | `minor` | 0.2.0 → 0.3.0 | `major`, nur auf Ansage |
+
+Nach 0.9.0 kommt 0.10.0, nicht automatisch 1.0.0. Nicht jeder Pull Request wird ein Release: Änderungen sammeln sich, bis Deevi eines verlangt.
+
+1.0.0 gibt es auf Ansage, wenn sich die App im Alltag bewährt hat:
+
+- einige Wochen echtes Training auf dem Handy ohne Datenverlust
+- Update über eine ältere Version und Wiederherstellung aus dem Backup auf dem Handy getestet
+- keine schweren Fehler offen
+
+Android vergleicht nicht diese Nummer, sondern den `versionCode` in `app.json`. Er steigt mit jedem Release um eins und wird nie zurückgesetzt. Deshalb lässt sich 0.1.0 über die frühere Testversion 1.3.0 installieren, ohne dass Daten verloren gehen.
 
 ## Release
 
