@@ -121,6 +121,8 @@ Android vergleicht nicht diese Nummer, sondern den `versionCode` in `app.json`. 
 
 Die Download-Seite entsteht in `scripts/downloadPage.mjs` und enthält immer nur die neueste APK. Ältere stehen in den GitHub-Releases. GitHub Pages braucht mit dem kostenlosen Konto ein öffentliches Repo: Wird es wieder privat, ist die Seite offline.
 
+Das GitHub-Release bleibt ein Entwurf, bis die APK vollständig hochgeladen ist. Hängt der Upload, versucht der Workflow es bis zu dreimal. Klappt es dann immer noch nicht, genügt „Re-run failed jobs“.
+
 Ohne Signaturschlüssel bricht der Workflow vor dem Bau ab. Ist er nachgetragen, genügt „Re-run“. Im Actions-Tab lässt sich „Release“ auch von Hand starten, dann gibt es nur eine Test-APK als Artefakt und keine Veröffentlichung. Auch dafür muss der Schlüssel hinterlegt sein.
 
 Am längsten dauert dabei die KI-Bibliothek `llama.rn`, deren C++-Code jedes Mal übersetzt wird. `.github/workflows/native-cache.yml` hält das Ergebnis auf `main` bereit, das Release lädt es nur noch. Nach neuen Paketversionen füllt sich der Speicher auf `main` von selbst neu. Ein Release direkt danach oder ohne Speicher klappt auch, dauert aber bis zu einer halben Stunde.

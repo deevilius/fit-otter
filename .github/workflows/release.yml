@@ -60,7 +60,7 @@ jobs:
     needs: android
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
@@ -74,12 +74,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           node scripts/release.mjs notes > notes.md
-          # Nach „Re-run all jobs“ gibt es das Release schon, es bekommt dann die neu gebaute APK.
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" apk/*.apk --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" apk/*.apk --verify-tag --title "Fitness ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          # Nach einem „Re-run“ gibt es das Release oder seinen Entwurf schon, es bekommt dann die neue APK.
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Fitness ${GITHUB_REF_NAME#v}" --notes-file notes.md
           fi
+          # Der Upload bleibt manchmal hängen. Sichtbar wird das Release erst, wenn die APK vollständig da ist.
+          uploaded=''
+          for attempt in 1 2 3; do
+            if timeout --kill-after=10s 4m gh release upload "$GITHUB_REF_NAME" apk/*.apk --clobber; then
+              uploaded=1
+              break
+            fi
+            echo "::warning::Upload der APK fehlgeschlagen, Versuch $attempt von 3."
+            sleep 10
+          done
+          if [ -z "$uploaded" ]; then
+            echo "::error::Die APK ließ sich nicht hochladen. „Re-run failed jobs“ setzt den Entwurf fort."
+            exit 1
+          fi
+          gh release edit "$GITHUB_REF_NAME" --draft=false
 
   page:
     name: Download-Seite
