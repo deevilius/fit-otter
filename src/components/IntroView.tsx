@@ -26,6 +26,9 @@ export function IntroView({ exercise, weightKg, guide, decide, formatKg, failed,
   const [phase, setPhase] = useState<Phase>({ name: 'look' });
   const height = introFigure(useUsableHeight());
   const hold = isHold(exercise.id);
+  const machine = exercise.equipment === 'machine' || exercise.equipment === 'cable';
+  const weightHint = weightKg > 0 ? (machine ? `Stell ${formatKg(weightKg)} kg ein. ` : `Nimm ${formatKg(weightKg)} kg. `)
+    : exercise.equipment === 'bodyweight' ? '' : 'Fang mit wenig Gewicht an. ';
   // Ein doppelter Tipp darf das Kennenlernen nicht zweimal abschließen.
   const busy = useRef(false);
   const finish = async (after: AfterIntro) => {
@@ -57,7 +60,7 @@ export function IntroView({ exercise, weightKg, guide, decide, formatKg, failed,
   } else if (phase.name === 'try') {
     caption = 'Probier es aus';
     title = hold ? 'Halt 10 Sekunden' : 'Mach 5 Wiederholungen';
-    body = <Text style={s.lead}>{weightKg > 0 ? `Nimm ${formatKg(weightKg)} kg. ` : ''}{guide.cue}</Text>;
+    body = <Text style={s.lead}>{weightHint}{guide.cue}</Text>;
     keys = (
       <>
         <BigButton key="gemacht" label="Gemacht" onPress={() => setPhase({ name: 'check', index: 0, tip: false })} />

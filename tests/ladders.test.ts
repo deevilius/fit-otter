@@ -27,6 +27,13 @@ describe('Anleitungen', () => {
   });
 });
 
+it('Im Studio sind für Einsteiger die großen Muskelgruppen erklärt', () => {
+  const pool = exercisePool(EXERCISES, { place: 'gym', joints: [], experience: 'beginner' }, NO_WISHES);
+  for (const muscle of ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'core']) {
+    expect(pool.some((e) => e.muscleGroup === muscle && GUIDES[e.id]), muscle).toBe(true);
+  }
+});
+
 describe('Leitern', () => {
   it('belasten auf jeder Stufe dieselben Gelenke und dieselbe Muskelgruppe', () => {
     for (const e of EXERCISES) {

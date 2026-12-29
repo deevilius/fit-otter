@@ -28,16 +28,20 @@ export const pose = (p: PoseInput): Pose => {
 };
 
 export interface Joints {
-  head: Point; shoulder: Point; hip: Point;
+  head: Point; shoulder: Point; belly: Point; hip: Point;
   elbow: Point; hand: Point; knee: Point; foot: Point; toe: Point;
   farElbow: Point; farHand: Point; farKnee: Point; farFoot: Point; farToe: Point;
 }
 
 /** Der Teil der Figur, auf den es bei der Übung ankommt. */
-export type FocusJoint = 'knee' | 'elbow' | 'hip' | 'shoulder' | 'hand';
+export type FocusJoint = 'knee' | 'elbow' | 'hip' | 'shoulder' | 'hand' | 'belly';
 
 /** Was um die Figur herum steht: eine Wand, ein Polster oder ein Metallteil. */
-export interface Block { look: 'wall' | 'pad' | 'metal'; x: number; y: number; width: number; height: number }
+export interface Block { look: 'wall' | 'pad' | 'metal'; x: number; y: number; width: number; height: number; /** Drehung um die Mitte in Grad. */ turn?: number }
+
+/** Bewegliches Teil eines Geräts: ein Hebel mit Griff, ein Hebel mit Rolle vor oder hinter dem Unterschenkel, eine Fußplatte
+ * oder ein Rückenpolster, das sich mit dem Oberkörper neigt. */
+export type Lever = { end: 'grip' | 'shin' | 'calf'; pivot: Point } | { end: 'plate'; /** Höhe der Schiene. */ rail: number } | { end: 'back' };
 
 /** Wie die Hand aussieht: locker, um einen Griff geschlossen oder flach aufgestützt. */
 export type Grip = { kind: 'open' } | { kind: 'fist' } | {
@@ -56,6 +60,7 @@ export interface FigureMove {
   farGrip?: Grip;
   /** Kurzhantel in der zugewandten Hand: Winkel des Griffs in Grad, 0 ist senkrecht, oder `end`, wenn man auf die Scheibe sieht. */
   dumbbell?: number | 'end';
+  lever?: Lever;
   /** Rolle, von der ein Seil zur Hand läuft. Rechts daneben hebt sich der Gewichtsblock. */
   cable?: Point;
   /** Hin, halten, zurück und wieder halten in Millisekunden. */
@@ -115,6 +120,7 @@ export function jointsOf({ hip, torso, neck, hand, foot, toe, farHand, farFoot, 
   return {
     hip, hand, foot, shoulder, farHand, farFoot,
     head: along(shoulder, torso + neck, BONE.head),
+    belly: along(hip, torso, 20),
     elbow: bend(shoulder, hand, BONE.upperArm, BONE.forearm, -1),
     knee: bend(hip, foot, BONE.thigh, BONE.shank, 1),
     toe: along(foot, 90 - toe, BONE.foot),

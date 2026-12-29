@@ -79,6 +79,22 @@ describe('Haltung', () => {
     expect(low.shoulder.x).toBeLessThan(low.toe.x);
   });
 
+  it('lässt den Oberschenkel an Beinstrecker und Beinbeuger liegen', () => {
+    for (const id of ['leg_extension', 'leg_curl']) {
+      const { knee } = at(id, 0);
+      for (const t of STEPS) expect(distance(at(id, t).knee, knee)).toBeLessThan(1.5);
+    }
+    // Strecken und Beugen laufen in entgegengesetzte Richtungen.
+    expect(at('leg_extension', 1).foot.y).toBeLessThan(at('leg_extension', 0).foot.y);
+    expect(at('leg_curl', 1).foot.y).toBeGreaterThan(at('leg_curl', 0).foot.y);
+  });
+
+  it('drückt die Knie an der Beinpresse fast, aber nicht ganz durch', () => {
+    const { hip, foot } = at('leg_press', 1);
+    expect(distance(hip, foot)).toBeLessThan(BONE.thigh + BONE.shank - 1);
+    expect(distance(hip, foot)).toBeGreaterThan(BONE.thigh + BONE.shank - 2);
+  });
+
   it('zieht den Ellenbogen beim Rudern hinter den Rumpf', () => {
     const pulled = at('seated_row', 1);
     expect(pulled.elbow.x).toBeLessThan(pulled.shoulder.x);

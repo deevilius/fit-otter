@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedProps, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
-import { along, direction, FLOOR, jointsOf, placed, poseAt, shape, type Block, type FigureMove, type Grip, type Joints, type Point, type Shape } from '../lib/figure';
+import { along, direction, FLOOR, jointsOf, placed, poseAt, shape, type Block, type FigureMove, type Grip, type Joints, type Lever, type Point, type Shape } from '../lib/figure';
 import { C } from '../lib/theme';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -144,7 +144,12 @@ const Head = ({ joints }: { joints: J }) => (
   </>
 );
 
-function Prop({ look, x, y, width, height }: Block) {
+function Prop({ turn, ...block }: Block) {
+  if (!turn) return <Still {...block} />;
+  return <G transform={`rotate(${turn} ${block.x + block.width / 2} ${block.y + block.height / 2})`}><Still {...block} /></G>;
+}
+
+function Still({ look, x, y, width, height }: Block) {
   if (look === 'metal') return <Rect x={x} y={y} width={width} height={height} rx={2.5} fill={C.outline} />;
   if (look === 'pad') {
     return (
@@ -165,6 +170,70 @@ function Prop({ look, x, y, width, height }: Block) {
       <Rect x={x - 2} y={y + height - 10} width={width + 2} height={10} rx={1.5} fill={C.ghost} />
     </G>
   );
+}
+
+/** Rückenpolster mit Griffen, das sich mit dem Oberkörper neigt. */
+function BackPad({ joints }: { joints: J }) {
+  const points = useDerivedValue(() => {
+    const { hip, shoulder, hand } = joints.get();
+    const up = direction(hip, shoulder, 0);
+    const out = direction(hip, shoulder, -90);
+    const at = (height: number) => `${(hip.x + up.x * height + out.x * 20).toFixed(2)} ${(hip.y + up.y * height + out.y * 20).toFixed(2)}`;
+    return { pad: `M${at(4)}L${at(50)}`, frame: `M${hip.x} ${hip.y + 10}L${at(0)}L${at(66)}L${hand.x.toFixed(2)} ${hand.y.toFixed(2)}` };
+  });
+  const frame = useAnimatedProps(() => ({ d: points.get().frame }));
+  const pad = useAnimatedProps(() => ({ d: points.get().pad }));
+  return (
+    <>
+      <AnimatedPath animatedProps={frame} fill="none" stroke={C.outline} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+      <AnimatedPath animatedProps={pad} stroke={C.ink} strokeWidth={10} strokeLinecap="round" />
+    </>
+  );
+}
+
+/** Bewegt sich mit Hand oder Fuß. */
+function Machine({ joints, lever }: { joints: J; lever: Exclude<Lever, { end: 'back' }> }) {
+  const arm = useAnimatedProps(() => {
+    const { hand, foot, knee, toe } = joints.get();
+    if (lever.end === 'plate') {
+      const down = direction(foot, toe, 90);
+      const up = direction(foot, toe, 0);
+      const x = foot.x + down.x * 10;
+      const y = foot.y + down.y * 10;
+      return { d: `M${(x + up.x * 4).toFixed(2)} ${(y + up.y * 4).toFixed(2)}L${(x + 14).toFixed(2)} ${lever.rail}` };
+    }
+    const to = lever.end === 'grip' ? hand : foot;
+    const back = lever.end === 'grip' ? { x: 0, y: 0 } : direction(foot, knee, 0);
+    return { d: `M${lever.pivot.x} ${lever.pivot.y}L${(to.x + back.x * 6).toFixed(2)} ${(to.y + back.y * 6).toFixed(2)}` };
+  });
+  return (
+    <>
+      <AnimatedPath animatedProps={arm} stroke={C.outline} strokeWidth={5} strokeLinecap="round" />
+      {lever.end === 'plate' ? <Plate joints={joints} /> : <Circle cx={lever.pivot.x} cy={lever.pivot.y} r={5} fill={C.rule} stroke={C.outline} strokeWidth={2} />}
+    </>
+  );
+}
+
+function Plate({ joints }: { joints: J }) {
+  const plate = useAnimatedProps(() => {
+    const { foot, toe } = joints.get();
+    const down = direction(foot, toe, 90);
+    const up = direction(foot, toe, 0);
+    const point = (along: number) => `${(foot.x + down.x * 10 + up.x * along).toFixed(2)} ${(foot.y + down.y * 10 + up.y * along).toFixed(2)}`;
+    return { d: `M${point(-16)}L${point(26)}` };
+  });
+  return <AnimatedPath animatedProps={plate} stroke={C.ink} strokeWidth={6} strokeLinecap="round" />;
+}
+
+/** Polsterrolle knapp über dem Sprunggelenk, vor dem Schienbein oder hinter der Wade. */
+function Roller({ joints, side }: { joints: J; side: 'shin' | 'calf' }) {
+  const animatedProps = useAnimatedProps(() => {
+    const { knee, foot } = joints.get();
+    const up = direction(foot, knee, 0);
+    const out = direction(foot, knee, side === 'shin' ? 90 : -90);
+    return { cx: foot.x + up.x * 7 + out.x * 11, cy: foot.y + up.y * 7 + out.y * 11 };
+  });
+  return <AnimatedCircle animatedProps={animatedProps} r={7} fill={C.ink} stroke={C.outline} strokeWidth={2} />;
 }
 
 const PLATES = Array.from({ length: 7 }, (_, i) => 143 + i * 7.4);
@@ -260,6 +329,7 @@ export function Figure({ move, label, height }: { move: FigureMove; label: strin
         <Path d={`M10 ${FLOOR + 3}H230`} stroke={C.track} strokeWidth={6} strokeLinecap="round" />
         {move.blocks.map((b) => <Prop key={`${b.x}-${b.y}`} {...b} />)}
         {move.cable && <Cable joints={joints} from={move.cable} start={poses[0].hand} />}
+        {move.lever && (move.lever.end === 'back' ? <BackPad joints={joints} /> : <Machine joints={joints} lever={move.lever} />)}
         <Arm joints={joints} side="far" look={FAR} grip={farGrip} shift={4} />
         <Leg joints={joints} side="far" look={FAR} shift={5} />
         <Piece joints={joints} form={NECK} from="head" to="shoulder" color={FAR.skin} />
@@ -267,7 +337,8 @@ export function Figure({ move, label, height }: { move: FigureMove; label: strin
         <Head joints={joints} />
         <Leg joints={joints} side="near" look={NEAR} />
         {move.dumbbell !== undefined && <Dumbbell joints={joints} angle={move.dumbbell} />}
-        {move.cable && <Piece joints={joints} form={HANDLE} from="elbow" to="hand" end turn={90} line={C.ink} width={4} />}
+        {(move.lever?.end === 'shin' || move.lever?.end === 'calf') && <Roller joints={joints} side={move.lever.end} />}
+        {(move.cable || move.lever?.end === 'grip' || move.lever?.end === 'back') && <Piece joints={joints} form={HANDLE} from="elbow" to="hand" end turn={90} line={C.ink} width={4} />}
         <Arm joints={joints} side="near" look={NEAR} grip={grip} />
         <Ring at={focus} />
       </Svg>
