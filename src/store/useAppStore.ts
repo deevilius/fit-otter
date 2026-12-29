@@ -10,9 +10,10 @@ import * as suggestions from '../db/repositories/suggestions';
 import type { Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, PlanDay, Suggestion, Targets } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
 import { localDate, weekOf } from '../lib/format';
+import type { TodayState } from '../lib/modules';
 import { planSuggestions } from '../lib/suggestions';
 import { suggestDay } from '../lib/week';
-import { EFFORT, withLogged, type Effort } from '../lib/workout';
+import { EFFORT, nextOpenSet, REST_SECONDS, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
 
 export interface SetInput {
   exerciseId: string;
@@ -45,9 +46,14 @@ interface AppState {
 
   /** Anpassungen, die nur heute für den gewählten Trainingstag gelten. */
   changes: DayChange[];
+  /** Ansicht des laufenden Trainings, nur im Speicher. */
+  workoutView: WorkoutView | null;
   /** Offene Vorschläge für den Plan. */
   suggestions: Suggestion[];
 
+  changeWorkoutView: (key: string, patch: Partial<Omit<WorkoutView, 'key'>>) => void;
+  /** Startet die Pause nach dem Satz `after`. */
+  startRest: (key: string, after: SetRef) => void;
   init: () => Promise<void>;
   refreshDate: () => Promise<void>;
   selectDay: (dayIndex: number) => Promise<void>;
@@ -182,7 +188,12 @@ export const useAppStore = create<AppState>((set, get) => {
     lastWorkout: null,
     pain: {},
     changes: [],
+    workoutView: null,
     suggestions: [],
+
+    changeWorkoutView: (key, patch) => set({ workoutView: { ...viewFor(get().workoutView, key), ...patch } }),
+
+    startRest: (key, after) => get().changeWorkoutView(key, { rest: { endsAt: Date.now() + REST_SECONDS * 1000, after } }),
 
     init: async () => {
       set({ status: 'loading', error: null });
@@ -339,4 +350,16 @@ export function useToday() {
     const day = applyDayChanges(planned, changes, exercises);
     return { ...day, exercises: withLogged(day.exercises, sets, exercises) };
   }, [plan, dayIndex, changes, sets, exercises]);
+}
+
+/** Wie weit das heutige Training ist. */
+export function useTodayState(): TodayState | null {
+  const { plan, dayIndex, sets, cardio, resting } = useAppStore();
+  const day = useToday();
+  const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
+  if (!day || !planned) return null;
+  return {
+    day, resting, begun: sets.length > 0 || cardio !== null,
+    finished: planned.cardio ? !!cardio?.finished : day.exercises.length > 0 && !nextOpenSet(day.exercises, sets, {}),
+  };
 }

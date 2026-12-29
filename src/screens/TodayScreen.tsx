@@ -11,13 +11,13 @@ import { ProblemSheet } from '../components/ProblemSheet';
 import { RestView } from '../components/RestView';
 import { SetView } from '../components/SetView';
 import { KeepAwake } from '../components/Sheet';
-import { BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
+import { BackKey, BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
 import type { Plan, PlanDay, PlanExercise } from '../db/types';
 import { dayLabel, JOINT } from '../lib/labels';
 import { finishedKlotz, groundFor, moodFor, type Moment } from '../lib/klotz';
 import { C, F, R } from '../lib/theme';
 import {
-  exerciseDone, exercisePosition, finishesExercise, nextOpenSet, REST_SECONDS, setCount, setsOf, suggestSet, type Effort, type SetRef,
+  exerciseDone, exercisePosition, finishesExercise, nextOpenSet, setCount, setsOf, suggestSet, viewFor, type Effort, type SetRef, type WorkoutView,
 } from '../lib/workout';
 import { useAppStore, useToday } from '../store/useAppStore';
 
@@ -28,10 +28,11 @@ export default function TodayScreen() {
   const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
   if (!plan || !day || !planned) return null;
   if (resting || planned.cardio) return <QuietDay key={`${plan.id}-${cardio?.date ?? today}-${dayIndex}-${resting}`} plan={plan} day={planned} />;
+  const key = `${plan.id}-${today}-${dayIndex}-${changes.length}`;
   return (
     <>
       {/* Beim Wechsel von Plan, Datum oder Trainingstag und nach einer Anpassung beginnt die Auswahl von vorn. */}
-      <Workout key={`${plan.id}-${today}-${dayIndex}-${changes.length}`} plan={plan} planned={planned} day={day} onCoach={() => setCoaching(true)} />
+      <Workout key={key} viewKey={key} plan={plan} planned={planned} day={day} onCoach={() => setCoaching(true)} />
       {coaching && <DayCoach planned={planned} onClose={() => setCoaching(false)} />}
     </>
   );
@@ -45,7 +46,8 @@ function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
   const [overview, setOverview] = useState(false);
   const moment: Moment = resting ? 'rest' : cardio?.finished ? 'finished' : 'set';
   return (
-    <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, backgroundColor: groundFor(moment) }]}>
+    <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom, backgroundColor: groundFor(moment) }]}>
+      <View style={s.header}><BackKey /></View>
       {!resting && day.cardio ? <CardioView day={day} target={day.cardio} log={cardio} /> : (
         <>
           <View style={s.finished}>
@@ -65,38 +67,29 @@ function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
   );
 }
 
-/** Von Hand gewählter Satz. `start` sind die Werte eines rückgängig gemachten Satzes. */
-type Chosen = SetRef & { start?: { weightKg: number; reps: number } };
-
 /** Zeigt immer nur eines: einen Satz, „Wie war’s?“, die Pause oder den Abschluss. */
-function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
-  const { sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort } = useAppStore();
+function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
+  const { sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest } = useAppStore();
   const insets = useSafeAreaInsets();
   const klotz = finishedKlotz(useUsableHeight());
   const anyPain = Object.values(pain).some(Boolean);
-  const [chosen, setChosen] = useState<Chosen | null>(null);
-  const [current, setCurrent] = useState<string>();
-  const [extra, setExtra] = useState<Record<string, number>>({});
-  const [asking, setAsking] = useState<string | null>(null);
-  /** Laufende Pause nach dem Satz `after`. */
-  const [rest, setRest] = useState<{ endsAt: number; after: SetRef } | null>(null);
+  // Liegt im Store: Ein Blick auf die Startseite darf Pause, Rückfrage und zusätzliche Sätze nicht vergessen.
+  const { chosen, current, extra, asking, rest } = viewFor(useAppStore((st) => st.workoutView), viewKey);
+  const change = useCallback((patch: Partial<Omit<WorkoutView, 'key'>>) => changeWorkoutView(viewKey, patch), [changeWorkoutView, viewKey]);
   const [sheet, setSheet] = useState<'overview' | 'problem' | null>(null);
   const [failed, setFailed] = useState(false);
 
   const find = (id?: string | null) => day.exercises.find((e) => e.exercise.id === id);
   // Die gewählte Übung kann inzwischen im Plan getauscht oder entfernt sein.
-  const open: Chosen | null = chosen && find(chosen.exerciseId) ? chosen : nextOpenSet(day.exercises, sets, extra, current);
+  const open: WorkoutView['chosen'] = chosen && find(chosen.exerciseId) ? chosen : nextOpenSet(day.exercises, sets, extra, current);
   const openItem = find(open?.exerciseId);
   // In der Pause geht es noch um die Übung davor.
   const subject = find(asking ?? rest?.after.exerciseId ?? open?.exerciseId ?? current);
   const { position, total } = exercisePosition(day.exercises, subject?.exercise.id ?? '');
   const subjectPain = subject ? pain[subject.exercise.id] ?? null : null;
 
-  const show = (ref: Chosen | null, exerciseId: string) => {
-    setChosen(ref);
-    setCurrent(exerciseId);
-    setAsking(null);
-    setRest(null);
+  const show = (ref: WorkoutView['chosen'], exerciseId: string) => {
+    change({ chosen: ref, current: exerciseId, asking: null, rest: null });
     setFailed(false);
     setSheet(null);
   };
@@ -117,13 +110,13 @@ function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay
     const before = setsOf(sets, ref.exerciseId).find((l) => l.setNumber === ref.setNumber);
     const finishes = finishesExercise(item, sets, ref.setNumber, extra[ref.exerciseId]);
     // Bis alles gespeichert ist, bleibt dieser Satz stehen. Sonst blitzt der nächste kurz auf.
-    setChosen(ref);
+    change({ chosen: ref });
     if (!await attempt(() => saveSet({ exerciseId: ref.exerciseId, setNumber: ref.setNumber, weightKg, reps, rir: before?.rir ?? null }))) return;
     show(null, ref.exerciseId);
     if (before) return;
-    if (finishes) setAsking(ref.exerciseId);
+    if (finishes) change({ asking: ref.exerciseId });
     if (nextOpenSet(day.exercises, useAppStore.getState().sets, extra, ref.exerciseId)) {
-      setRest({ endsAt: Date.now() + REST_SECONDS * 1000, after: ref });
+      startRest(viewKey, ref);
     }
   };
 
@@ -134,22 +127,22 @@ function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay
   };
 
   const answer = async (id: string, effort: Effort) => {
-    if (await attempt(() => setEffort(id, effort))) setAsking(null);
+    if (await attempt(() => setEffort(id, effort))) change({ asking: null });
   };
 
-  const endRest = useCallback(() => setRest(null), []);
+  const endRest = useCallback(() => change({ rest: null }), [change]);
 
   const askingItem = find(asking);
   let view;
   let moment: Moment = 'set';
   if (askingItem) {
     moment = 'effort';
-    view = <EffortView key={`frage-${asking}`} name={askingItem.exercise.name} pain={!!subjectPain} failed={failed} onSkip={() => { setAsking(null); setFailed(false); }}
+    view = <EffortView key={`frage-${asking}`} name={askingItem.exercise.name} pain={!!subjectPain} failed={failed} onSkip={() => { change({ asking: null }); setFailed(false); }}
       onAnswer={(effort) => answer(askingItem.exercise.id, effort)} />;
   } else if (rest && open && openItem) {
     moment = 'rest';
     view = <RestView key="pause" endsAt={rest.endsAt} next={`${openItem.exercise.name}, Satz\u00a0${open.setNumber}`} pain={!!subjectPain} failed={failed}
-      onExtend={() => setRest({ ...rest, endsAt: rest.endsAt + 30_000 })} onDone={endRest} onUndo={undo} />;
+      onExtend={() => change({ rest: { ...rest, endsAt: rest.endsAt + 30_000 } })} onDone={endRest} onUndo={undo} />;
   } else if (open && openItem) {
     const id = open.exerciseId;
     const logged = setsOf(sets, id);
@@ -160,8 +153,8 @@ function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay
       pain={!!subjectPain} failed={failed} onSelect={(setNumber) => show({ exerciseId: id, setNumber }, id)}
       onSave={(weightKg, reps) => save(openItem, open, weightKg, reps)}
       onDrop={(extra[id] ?? 0) > 0 && open.setNumber > openItem.targetSets
-        ? () => { setExtra({ ...extra, [id]: extra[id] - 1 }); show(null, id); } : undefined}
-      onRemove={async (setId) => { setChosen(open); await attempt(() => deleteSet(setId)); }} />;
+        ? () => { change({ extra: { ...extra, [id]: extra[id] - 1 } }); show(null, id); } : undefined}
+      onRemove={async (setId) => { change({ chosen: open }); await attempt(() => deleteSet(setId)); }} />;
   } else {
     const text = planned.exercises.length === 0 ? 'Für diesen Tag sind keine Übungen geplant. Füge im Plan welche hinzu.'
       : day.exercises.length === 0 ? 'Für heute ist keine Übung übrig. Ein anderer Trainingstag passt vielleicht besser.' : null;
@@ -174,21 +167,24 @@ function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay
         </View>
         <View style={s.main}>
           {planned.exercises.length === 0 ? <BigButton key="plan" label="Plan öffnen" onPress={() => router.navigate('/plan')} />
-            : <BigButton key="start" label="Zur Startseite" onPress={() => router.navigate('/')} />}
+            : <BigButton key="start" label="Zur Startseite" onPress={() => router.dismissTo('/')} />}
         </View>
       </>
     );
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, backgroundColor: groundFor(moment) }]}>
+    <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom, backgroundColor: groundFor(moment) }]}>
       {rest && <KeepAwake tag="pause" until={rest.endsAt} />}
       <View style={s.header}>
-        <Text style={s.support}>{position > 0 ? `Übung ${position} von ${total}` : day.name}</Text>
-        <View style={s.track}>
-          {day.exercises.filter((e) => !e.replaced).map((e) => (
-            <View key={e.id} style={[s.segment, e === subject && s.segmentNow, exerciseDone(e, sets) && s.segmentDone]} />
-          ))}
+        <BackKey />
+        <View style={s.progress}>
+          <Text style={s.support}>{position > 0 ? `Übung ${position} von ${total}` : day.name}</Text>
+          <View style={s.track}>
+            {day.exercises.filter((e) => !e.replaced).map((e) => (
+              <View key={e.id} style={[s.segment, e === subject && s.segmentNow, exerciseDone(e, sets) && s.segmentDone]} />
+            ))}
+          </View>
         </View>
       </View>
 
@@ -209,7 +205,7 @@ function Workout({ plan, planned, day, onCoach }: { plan: Plan; planned: PlanDay
           }}
           onAddSet={(item) => {
             const id = item.exercise.id;
-            setExtra({ ...extra, [id]: setCount(item, sets, extra[id] ?? 0) + 1 - item.targetSets });
+            change({ extra: { ...extra, [id]: setCount(item, sets, extra[id] ?? 0) + 1 - item.targetSets } });
             show(null, id);
           }}
           onDay={(dayIndex) => { setSheet(null); void selectDay(dayIndex); }} />
@@ -233,7 +229,8 @@ const BarKey = ({ label, onPress }: { label: string; onPress: () => void }) => (
 
 const s = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingBottom: 4, gap: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 4, gap: 12 },
+  progress: { flex: 1, minWidth: 0, gap: 8 },
   support: { color: C.muted, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   track: { flexDirection: 'row', gap: 6 },
   segment: { flex: 1, height: 8, borderRadius: 4, backgroundColor: C.track },

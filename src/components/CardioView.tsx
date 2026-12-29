@@ -86,7 +86,7 @@ export function CardioView({ day, target, log }: { day: PlanDay; target: Cardio;
             {discard('Löschen')}
             <BigButton key="aendern" kind="text" label="Ändern" onPress={() => enter(minutesOf(log.seconds))} />
           </View>
-          <BigButton key="start" label="Zur Startseite" onPress={() => router.navigate('/')} />
+          <BigButton key="start" label="Zur Startseite" onPress={() => router.dismissTo('/')} />
         </View>
       </>
     );

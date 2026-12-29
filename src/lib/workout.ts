@@ -5,6 +5,24 @@ export interface SetRef {
   setNumber: number;
 }
 
+/** Was im laufenden Training gerade zu sehen ist. Bleibt erhalten, wenn man den Bildschirm verlässt. */
+export interface WorkoutView {
+  /** Plan, Datum, Trainingstag und Anpassungen, zu denen der Rest gehört. */
+  key: string;
+  /** Von Hand gewählter Satz. `start` sind die Werte eines rückgängig gemachten Satzes. */
+  chosen: (SetRef & { start?: { weightKg: number; reps: number } }) | null;
+  current?: string;
+  /** Zusätzliche Sätze je Übung. */
+  extra: Record<string, number>;
+  /** Übung, zu der „Wie war’s?“ offen ist. */
+  asking: string | null;
+  /** Laufende Pause nach dem Satz `after`. */
+  rest: { endsAt: number; after: SetRef } | null;
+}
+/** Der Stand zu `key`, sonst ein frischer. */
+export const viewFor = (view: WorkoutView | null, key: string): WorkoutView =>
+  (view?.key === key ? view : { key, chosen: null, extra: {}, asking: null, rest: null });
+
 export const setsOf = (sets: LoggedSet[], exerciseId: string) => sets.filter((l) => l.exerciseId === exerciseId);
 
 /** Übungen des Tages, davor solche mit Sätzen von heute, die nach einem Tausch nicht mehr dazugehören. */

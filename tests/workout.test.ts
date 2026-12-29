@@ -5,7 +5,7 @@ import { migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
 import type { Db, LoggedSet, PlanExercise } from '../src/db/types';
 import { formatClock } from '../src/lib/format';
-import { EFFORT, exercisePosition, finishesExercise, restLeft } from '../src/lib/workout';
+import { EFFORT, exercisePosition, finishesExercise, restLeft, viewFor } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
 
 const TODAY = '2026-12-28';
@@ -76,5 +76,14 @@ describe('Anstrengung', () => {
     await setEffort(db, TODAY, plan.id, 0, 'bench_press', EFFORT.easy);
     expect((await getSets(db, TODAY, plan.id, 0)).map((s) => [s.exerciseId, s.rir])).toEqual([['bench_press', 4], ['bench_press', 4], ['leg_press', null]]);
     expect((await getSets(db, '2026-12-21', plan.id, 0))[0].rir).toBeNull();
+  });
+});
+
+describe('Ansicht des laufenden Trainings', () => {
+  it('bleibt beim Verlassen erhalten und beginnt bei einem anderen Tag oder einer Anpassung von vorn', () => {
+    const view = { key: 'a', chosen: null, current: 'squat', extra: { squat: 1 }, asking: 'squat', rest: { endsAt: 5, after: { exerciseId: 'squat', setNumber: 1 } } };
+    expect(viewFor(view, 'a')).toBe(view);
+    expect(viewFor(view, 'b')).toEqual({ key: 'b', chosen: null, extra: {}, asking: null, rest: null });
+    expect(viewFor(null, 'b').rest).toBeNull();
   });
 });
