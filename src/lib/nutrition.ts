@@ -58,7 +58,9 @@ const roundTo = (value: number, step: number) => Math.round(value / step) * step
 
 /** Grobe Richtwerte pro Tag aus Profil, Trainingsplan und der Bewegung der letzten vier Wochen. */
 export function dailyNeeds(profile: Profile, kg: number | null, plan: Plan, recent: Recent, today: string): Needs {
-  const { heightCm, birthYear, sex, everyday, goal } = profile;
+  const { heightCm, birthYear, sex, everyday, goal, why } = profile;
+  // „Fit werden und abnehmen“ war bis 0.4.0 ein gemeinsames Ziel.
+  const losing = why === null ? goal === 'fitness' : why === 'lose';
   const age = birthYear === null ? null : Number(today.slice(0, 4)) - birthYear;
   // Bekannt ist nur das Jahr. Wer dieses Jahr 18 wird, kann noch 17 sein.
   if (age !== null && age <= 18) return { status: 'minor' };
@@ -72,7 +74,7 @@ export function dailyNeeds(profile: Profile, kg: number | null, plan: Plan, rece
   const need = resting * PAL[everyday] + trainingKcal;
   const squared = (heightCm / 100) ** 2;
   // Höchstens 15 %, damit bleibt der Wert immer über dem Grundumsatz.
-  const deficit = goal === 'fitness' && kg / squared >= MIN_BMI_FOR_DEFICIT && age < SENIOR_AGE
+  const deficit = losing && kg / squared >= MIN_BMI_FOR_DEFICIT && age < SENIOR_AGE
     ? Math.max(0, Math.min(500, need * 0.15, need - MIN_KCAL_WITH_DEFICIT)) : 0;
   const strength = plan.days.some((d) => !d.cardio);
   const perKg = strength ? 1.6 : age >= SENIOR_AGE ? 1 : 0.8;

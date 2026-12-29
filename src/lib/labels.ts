@@ -1,4 +1,4 @@
-import type { Activity, CardioPlace, Equipment, Everyday, Experience, Goal, Joint, MuscleGroup, Place, Sex } from '../db/types';
+import type { Activity, CardioPlace, Equipment, Everyday, Experience, Goal, Joint, MuscleGroup, Place, Sex, Venue, Why } from '../db/types';
 
 export const MUSCLE: Record<MuscleGroup, string> = {
   chest: 'Brust', back: 'Rücken', shoulders: 'Schultern', biceps: 'Bizeps', triceps: 'Trizeps', quads: 'Oberschenkel vorn',
@@ -11,6 +11,10 @@ export const JOINT: Record<Joint, string> = {
   shoulder: 'Schulter', elbow: 'Ellenbogen', wrist: 'Handgelenk', lower_back: 'Unterer Rücken', hip: 'Hüfte', knee: 'Knie', ankle: 'Sprunggelenk',
 };
 export const GOAL: Record<Goal, string> = { muscle: 'Muskeln aufbauen', strength: 'Stärker werden', fitness: 'Fit werden und abnehmen' };
+export const WHY: Record<Why, string> = {
+  stairs: 'Treppen ohne Schnaufen', back: 'Rücken stärken', stronger: 'Kräftiger werden', lose: 'Abnehmen', start: 'Einfach anfangen',
+};
+export const VENUE: Record<Venue, string> = { home: 'Zu Hause', gym: 'Im Fitnessstudio', both: 'Mal so, mal so' };
 export const EXPERIENCE: Record<Experience, string> = {
   beginner: 'Ich fange gerade an', returning: 'Ich steige wieder ein', advanced: 'Ich trainiere regelmäßig',
 };

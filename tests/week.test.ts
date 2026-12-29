@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { deleteCardio, finishCardio, getCardio, pauseCardio, startCardio } from '../src/db/repositories/cardio';
+import { deleteCardio, finishCardio, finishOpenCardio, getCardio, pauseCardio, startCardio } from '../src/db/repositories/cardio';
 import { getAllLogs, getLastStarted, getLastStrength, getLastTrained, getLastWorkout, getSets, getTrainedDates, saveSet } from '../src/db/repositories/logs';
 import { createPlan, getActivePlan, setCardioMinutes, setWeekGoal } from '../src/db/repositories/plans';
 import { getDayChanges } from '../src/db/repositories/dayChanges';
 import { addActivity, deleteActivity, getMovement } from '../src/db/repositories/movement';
 import { getWorkouts } from '../src/db/repositories/progress';
 import { MIGRATIONS, migrate } from '../src/db/schema';
-import { EXERCISES, SEED_PLAN_ID, seed } from '../src/db/seed';
+import { EXERCISES } from '../src/db/seed';
 import type { Db, NewPlan, Plan } from '../src/db/types';
 import { substitute } from '../src/lib/suggestions';
 import { elapsedSeconds, restSuggested, suggestDay, validActivityMinutes, weekGoal } from '../src/lib/week';
 import { memoryDb, saveOldSet } from './memoryDb';
+import { SEED_PLAN_ID, seedSample } from './samplePlan';
 
 const squat = { exerciseId: 'squat', targetSets: 3, targetRepsMin: 8, targetRepsMax: 12, targetWeightKg: 40, weightSetOn: null };
 // Studio, Joggen, Rudergerät, zu Hause
@@ -31,7 +32,7 @@ const reload = async () => { plan = (await getActivePlan(db))!; };
 beforeEach(async () => {
   db = memoryDb();
   await migrate(db);
-  await seed(db);
+  await seedSample(db);
   await createPlan(db, 'p', NEW, MON);
   await reload();
 });
@@ -64,6 +65,20 @@ describe('Training für heute', () => {
     expect(await getLastStarted(db, 'p', MON)).toMatchObject({ dayIndex: 0 });
     expect(await getLastStarted(db, 'p', TUE)).toBeNull();
     expect((await getWorkouts(db))[0].name).toBe('5-Minuten-Mini');
+  });
+});
+
+describe('Offene Uhr', () => {
+  it('wird abgeschlossen, bevor ein neuer Plan sie unerreichbar macht', async () => {
+    const start = Date.now();
+    await startCardio(db, TUE, 'p', 1, 'running', start);
+    await finishOpenCardio(db, TUE, start + 30_000);
+    expect((await getCardio(db, TUE, 'p', 1))!.finished).toBe(false); // zu kurz für ein Training
+    await finishOpenCardio(db, TUE, start + 20 * 60_000);
+    expect(await getCardio(db, TUE, 'p', 1)).toMatchObject({ finished: true, seconds: 1200, runningSince: null });
+    await startCardio(db, WED, 'p', 1, 'running', start);
+    await finishOpenCardio(db, WED, start + 20 * 3_600_000);
+    expect((await getCardio(db, WED, 'p', 1))!.seconds).toBe(3 * 3600);
   });
 });
 
@@ -156,7 +171,7 @@ describe('Update einer App mit Version 3', () => {
     const old = memoryDb();
     for (const sql of MIGRATIONS.slice(0, 3)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 3');
-    await seed(old);
+    await seedSample(old);
     await saveOldSet(old, { date: MON, planId: SEED_PLAN_ID, dayIndex: 0, exerciseId: 'squat', setNumber: 1, weightKg: 40, reps: 8, rir: null, painFlag: null });
     await old.runAsync('INSERT INTO day_changes (date, plan_id, day_index, change_json) VALUES (?, ?, ?, ?)', [MON, SEED_PLAN_ID, 0, '{"type":"shorten_workout","sets":[]}']);
     await migrate(old);

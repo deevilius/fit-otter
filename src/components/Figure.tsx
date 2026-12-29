@@ -300,9 +300,12 @@ function Dumbbell({ joints, angle }: { joints: J; angle: number | 'end' }) {
 /** Griff quer in der Faust, von der Seite ein kurzes Stück Stange. */
 const HANDLE = shape('M0 -1L0 10');
 
-/** Eine Menschfigur, die eine Übung in Schleife vormacht. Ohne Animationen im System steht sie in der Endstellung. */
-export function Figure({ move, label, height }: { move: FigureMove; label: string; height: number }) {
-  const reduced = useReducedMotion();
+/**
+ * Eine Menschfigur, die eine Übung in Schleife vormacht. Mit `still` und ohne Animationen im System steht sie in der
+ * Endstellung.
+ */
+export function Figure({ move, label, height, still = false }: { move: FigureMove; label: string; height: number; still?: boolean }) {
+  const reduced = useReducedMotion() || still;
   const focused = useIsFocused();
   const progress = useSharedValue(reduced ? 1 : 0);
   const { poses, tempo, grip, farGrip = grip } = move;

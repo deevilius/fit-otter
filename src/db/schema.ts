@@ -144,6 +144,14 @@ export const MIGRATIONS: string[] = [
   `,
   // Sätze an einem bewusst leichteren Tag ('lighter') oder aus dem 5-Minuten-Mini ('mini').
   `ALTER TABLE workout_logs ADD COLUMN eased TEXT;`,
+  // Antworten aus dem Onboarding. Wer die App schon benutzt, durchläuft es einmal neu.
+  `
+  ALTER TABLE profile ADD COLUMN why TEXT;
+  ALTER TABLE profile ADD COLUMN venue TEXT;
+  ALTER TABLE profile ADD COLUMN dumbbells INTEGER;
+  ALTER TABLE profile ADD COLUMN minutes INTEGER;
+  ALTER TABLE settings ADD COLUMN onboarded INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

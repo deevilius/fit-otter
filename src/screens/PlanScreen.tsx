@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DaySheet } from '../components/DaySheet';
 import { PlanEditor } from '../components/PlanEditor';
-import { PlanInterview } from '../components/PlanInterview';
 import { SuggestionCard } from '../components/SuggestionCard';
 import { IconAction, ScreenHeader } from '../components/ui';
 import type { PlanDay, PlanExercise } from '../db/types';
@@ -19,15 +19,14 @@ export default function PlanScreen() {
   const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState<{ day: PlanDay; item: PlanExercise | null } | null>(null);
   const [timing, setTiming] = useState<PlanDay | null>(null);
-  const [interviewing, setInterviewing] = useState(false);
-  if (!plan) return null;
+  if (!plan) return <Redirect href="/onboarding" />;
 
   return (
     <View style={s.screen}>
       <ScreenHeader caption="Trainingsplan" title={plan.name} />
       <ScrollView contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 24 }]}>
         {plan.days.length > 1 && <Text style={s.minutes}>Die Trainings wechseln sich ab. An welchen Tagen du trainierst, ist egal.</Text>}
-        <IconAction label="Neuen Plan erstellen" icon="sparkles-outline" onPress={() => setInterviewing(true)} />
+        <IconAction label="Neuen Plan erstellen" icon="sparkles-outline" onPress={() => router.navigate('/onboarding')} />
         {suggestions.length > 0 && <Text style={s.day}>{suggestions.length === 1 ? 'Vorschlag' : 'Vorschläge'} für deinen Plan</Text>}
         {suggestions.map((x) => <SuggestionCard key={x.id} suggestion={x} />)}
         {plan.days.map((day) => (
@@ -54,7 +53,6 @@ export default function PlanScreen() {
           </View>
         ))}
       </ScrollView>
-      {interviewing && <PlanInterview onClose={() => setInterviewing(false)} />}
       {timing && <DaySheet day={timing} onClose={() => setTiming(null)} />}
       {editing && <PlanEditor day={editing.day} item={editing.item} onClose={() => setEditing(null)} />}
     </View>

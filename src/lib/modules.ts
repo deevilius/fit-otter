@@ -1,6 +1,6 @@
 import type { PlanDay, Profile } from '../db/types';
 import { formatCount, pastDay } from './format';
-import { GOAL } from './labels';
+import { GOAL, WHY } from './labels';
 import type { Needs } from './nutrition';
 
 /** Stand des heutigen Trainings. */
@@ -20,8 +20,9 @@ export function trainingStatus({ day, resting, begun, finished }: TodayState): s
 }
 
 export function profileStatus(profile: Profile): string {
+  if (profile.why) return WHY[profile.why];
   if (profile.goal) return GOAL[profile.goal];
-  return Object.values(profile).some((v) => v !== null) ? 'Ziel fehlt noch' : 'Noch leer';
+  return Object.values(profile).some((v) => v !== null) ? 'Warum fehlt noch' : 'Noch leer';
 }
 
 export const progressStatus = (lastTrained: string | null, today: string): string =>

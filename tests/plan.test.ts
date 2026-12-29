@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDES } from '../src/content/exercises';
 import { EXERCISES } from '../src/db/seed';
-import type { Joint, Place } from '../src/db/types';
-import { findTerms, meaningsFor, readNote, soundsPainful, wishesFrom, type Meaning } from '../src/lib/noteTerms';
+import type { Joint, Place, Plan } from '../src/db/types';
+import { findTerms } from '../src/lib/noteTerms';
 import { exercisePool, fitsPlace, NO_WISHES, proposePlan, type Interview, type Minutes, type StrengthDays } from '../src/lib/planRules';
+import { currentSteps, reached } from '../src/lib/ladders';
 import { minutesFor } from '../src/lib/workout';
 
 const interview = (over: Partial<Interview> = {}): Interview => ({
@@ -11,7 +12,6 @@ const interview = (over: Partial<Interview> = {}): Interview => ({
 });
 const find = (id: string) => EXERCISES.find((e) => e.id === id)!;
 const words = (note: string) => findTerms(note, EXERCISES).map((t) => t.word);
-const read = (note: string, meaning: Meaning) => wishesFrom(findTerms(note, EXERCISES).map((term) => ({ term, meaning })), EXERCISES);
 
 describe('Planregeln', () => {
   it('ergeben für jede Kombination einen gültigen Plan', () => {
@@ -83,16 +83,48 @@ describe('Planregeln', () => {
     for (const day of plan.days) expect(day.exercises.slice(2).every((e) => e.targetRepsMax > 6)).toBe(true);
   });
 
-  it('rücken Schwerpunkte nach vorn und bevorzugen gewünschte Geräte', () => {
-    const wishes = read('Brust mit der Langhantel', 'more');
+  it('rücken Schwerpunkte nach vorn und nehmen gewünschte Übungen', () => {
+    const wishes = { focus: ['chest' as const], exercises: ['bench_press'] };
     const { plan } = proposePlan(EXERCISES, interview({ minutes: 30 }), wishes, {});
     expect(plan.days[0].exercises[0]).toMatchObject({ exerciseId: 'bench_press', targetSets: 4 });
     expect(plan.days.every((d) => find(d.exercises[0].exerciseId).muscleGroup === 'chest')).toBe(true);
   });
 
   it('melden, wenn keine Übung übrig bleibt', () => {
-    const wishes = { ...NO_WISHES, avoid: EXERCISES.map((e) => e.id) };
-    expect(() => proposePlan(EXERCISES, interview(), wishes, {})).toThrow('keine Übung');
+    expect(() => proposePlan([], interview(), NO_WISHES, {})).toThrow('keine Übung');
+  });
+});
+
+describe('Schon Erreichtes', () => {
+  it('enthält für Einsteiger nur erklärte Übungen, an jedem Ort und mit jeder Beschwerde', () => {
+    const joints: Joint[] = ['shoulder', 'elbow', 'wrist', 'lower_back', 'hip', 'knee', 'ankle'];
+    for (const place of ['gym', 'dumbbells', 'none'] as const) for (const days of [1, 2, 3, 4, 5] as const) for (const minutes of [10, 20, 30, 45] as const) {
+      for (const j of [[], joints, ...joints.map((x) => [x])]) {
+        const { plan } = proposePlan(EXERCISES, interview({ place, days, minutes, joints: j, experience: 'beginner' }), NO_WISHES, {});
+        expect(plan.days.flatMap((d) => d.exercises).filter((e) => !GUIDES[e.exerciseId]).map((e) => e.exerciseId)).toEqual([]);
+      }
+    }
+    const few = proposePlan(EXERCISES, interview({ place: 'none', days: 5, minutes: 45, joints, experience: 'beginner' }), NO_WISHES, {});
+    expect(few.onlyMinutes).toBeLessThan(27);
+    expect(proposePlan(EXERCISES, interview({ days: 2, minutes: 20, experience: 'beginner' }), NO_WISHES, {}).onlyMinutes).toBeNull();
+  });
+
+  it('zählt auch ohne Satz, wenn die Stufe im Plan selbst gewählt wurde', () => {
+    const item = { id: 1, dayIndex: 0, orderIndex: 0, targetSets: 2, targetRepsMin: 8, targetRepsMax: 15, targetWeightKg: 0, exercise: find('table_push_up') };
+    const planOf = (weightSetOn: string | null) => ({ days: [{ exercises: [{ ...item, weightSetOn }] }] }) as Plan;
+    expect(currentSteps(reached(['wall_push_up'], planOf('2026-12-29')))).toEqual(['table_push_up']);
+    expect(currentSteps(reached(['wall_push_up'], planOf(null)))).toEqual(['wall_push_up']);
+    expect(reached([], null)).toEqual([]);
+  });
+
+  it('bleibt im neuen Plan: die Stufe jeder Leiter, auch bei Einsteigern', () => {
+    const input = interview({ place: 'none', experience: 'beginner' });
+    const ids = (trained: string[]) => proposePlan(EXERCISES, input, NO_WISHES, {}, trained).plan.days.flatMap((d) => d.exercises.map((e) => e.exerciseId));
+    expect(ids([])).toContain('wall_push_up');
+    expect(ids(['wall_push_up', 'table_push_up', 'knee_push_up'])).toContain('knee_push_up');
+    expect(ids(['wall_push_up', 'table_push_up', 'knee_push_up'])).not.toContain('wall_push_up');
+    // Im Studio verdrängen sie keine Geräte.
+    expect(proposePlan(EXERCISES, interview(), NO_WISHES, {}, ['knee_push_up']).plan.days.flatMap((d) => d.exercises.map((e) => e.exerciseId))).not.toContain('knee_push_up');
   });
 });
 
@@ -109,35 +141,10 @@ describe('Freitext', () => {
     for (const note of ['Knieprobleme', 'alte Knieverletzung']) {
       const [term] = findTerms(note, EXERCISES);
       expect(term.joints, note).toEqual(['knee']);
-      expect(soundsPainful(note, term), note).toBe(true);
     }
     for (const note of ['Trizepsdrücken', 'Überkopfdrücken', 'Beindrücken']) {
       expect(findTerms(note, EXERCISES).flatMap((t) => t.muscles), note).toEqual([]);
     }
     expect(findTerms('oberer Rücken', EXERCISES)[0].muscles).toEqual(['back']);
-  });
-
-  it('erkennt Schmerzwörter nur im selben Satzteil', () => {
-    const painful = (note: string) => findTerms(note, EXERCISES).filter((t) => soundsPainful(note, t)).map((t) => t.word);
-    expect(painful('Mein Knie ist empfindlich, Fokus Bauch')).toEqual(['Knie']);
-    expect(painful('ich hab öfter Rückenschmerzen')).toEqual(['Rückenschmerzen']);
-    expect(painful('Mehr Rücken')).toEqual([]);
-  });
-
-  it('deutet Eindeutiges und lässt den Rest offen', () => {
-    const readings = readNote('Mehr Waden, das Knie zwickt', EXERCISES);
-    expect(readings.map((r) => [r.term.word, r.meaning])).toEqual([['Waden', 'more'], ['Knie', 'pain']]);
-    const [knee] = readNote('Knie', EXERCISES);
-    expect(knee.meaning).toBe('other');
-    expect(meaningsFor(knee.term)).toEqual(['pain', 'other']);
-    expect(readNote('abends', EXERCISES)).toEqual([]);
-  });
-
-  it('macht aus bestätigten Deutungen Wünsche', () => {
-    expect(read('Rücken', 'more').focus).toEqual(['back']);
-    expect(read('Rücken', 'pain')).toMatchObject({ focus: [], joints: ['lower_back'], avoid: [] });
-    expect(read('Kreuzheben', 'avoid').avoid).toEqual(['deadlift', 'romanian_deadlift', 'db_rdl']);
-    expect(read('Bizeps', 'pain').avoid).toEqual(['biceps_curl', 'cable_curl']);
-    expect(read('Rücken', 'other')).toEqual(NO_WISHES);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EMPTY_PROFILE } from '../src/db/repositories/profile';
 import { EXERCISES } from '../src/db/seed';
 import type { Movement, Plan, PlanDay, Profile } from '../src/db/types';
 import { dailyNeeds, type Needs } from '../src/lib/nutrition';
@@ -9,7 +10,9 @@ const day = (over: Partial<PlanDay>): PlanDay => ({ dayIndex: 0, name: 'A', plac
 const planOf = (...days: PlanDay[]): Plan => ({ id: 'p', name: 'P', targetDaysPerWeek: days.length, createdOn: null, days });
 const none = planOf(day({}));
 const run = planOf(day({ cardio: { activity: 'running', minutes: 60 } }));
-const person: Profile = { goal: 'muscle', experience: null, joints: null, heightCm: 180, birthYear: 1996, sex: 'male', everyday: 'sitting' };
+const person: Profile = {
+  ...EMPTY_PROFILE, goal: 'muscle', heightCm: 180, birthYear: 1996, sex: 'male', everyday: 'sitting',
+};
 const ok = (needs: Needs) => {
   if (needs.status !== 'ok') throw new Error(needs.status);
   return needs;
@@ -53,6 +56,9 @@ describe('Richtwerte', () => {
   it('ziehen beim Abnehmen mäßig ab, bleiben über dem Grundumsatz und verschonen Schlanke', () => {
     const fitness: Profile = { ...person, goal: 'fitness' };
     expect(ok(dailyNeeds(fitness, 80, none, NOTHING, TODAY))).toMatchObject({ kcal: 2100, deficitKcal: 350 });
+    // Wer sein Warum genannt hat, bekommt den Abzug nur beim Abnehmen.
+    expect(ok(dailyNeeds({ ...fitness, why: 'lose' }, 80, none, NOTHING, TODAY)).deficitKcal).toBe(350);
+    expect(ok(dailyNeeds({ ...fitness, why: 'stairs' }, 80, none, NOTHING, TODAY)).deficitKcal).toBe(0);
     expect(ok(dailyNeeds(fitness, 64, none, NOTHING, TODAY)).deficitKcal).toBe(0); // BMI 19,8
     for (const kg of [65, 90, 150, 250]) {
       const needs = ok(dailyNeeds(fitness, kg, none, NOTHING, TODAY));

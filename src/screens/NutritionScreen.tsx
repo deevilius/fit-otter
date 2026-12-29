@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Section } from '../components/Choices';
@@ -13,7 +13,7 @@ const FIELD: Record<MissingField, string> = { heightCm: 'Größe', weight: 'Gewi
 export default function NutritionScreen() {
   const needs = useNeeds();
   const insets = useSafeAreaInsets();
-  if (!needs) return null;
+  if (!needs) return <Redirect href="/onboarding" />;
   const toProfile = (label: string) => <Button label={label} onPress={() => router.navigate('/profile')} />;
   return (
     <View style={s.screen}>

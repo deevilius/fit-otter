@@ -12,13 +12,14 @@ import * as profiles from '../db/repositories/profile';
 import { getWorkouts } from '../db/repositories/progress';
 import * as settings from '../db/repositories/settings';
 import * as suggestions from '../db/repositories/suggestions';
-import type { Activity, BodyWeight, Cardio, CardioLog, DayChange, DaySetup, Db, Eased, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, Movement, NewPlan, PastWorkout, Plan, PlanDay, PlanExercise, Profile, Suggestion, Targets } from '../db/types';
+import type { Activity, BodyWeight, Cardio, CardioLog, DayChange, DaySetup, Db, Eased, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, Movement, MuscleGroup, NewPlan, PastWorkout, Plan, PlanDay, PlanExercise, Profile, Suggestion, Targets } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
 import { arrangeDay, setupOf } from '../lib/daySetup';
 import { daysBefore, localDate, weekOf } from '../lib/format';
-import { introEdits, type AfterIntro } from '../lib/ladders';
+import { introEdits, reached, type AfterIntro } from '../lib/ladders';
 import type { TodayState } from '../lib/modules';
 import { dailyNeeds, MOVEMENT_WEEKS } from '../lib/nutrition';
+import { NO_WISHES, proposePlan, type Interview, type Proposal } from '../lib/planRules';
 import { planSuggestions } from '../lib/suggestions';
 import { BadAnswer, newerUpdate, parseUpdate, shouldCheck, type AppUpdate } from '../lib/update';
 import { restSuggested, suggestDay } from '../lib/week';
@@ -38,6 +39,9 @@ export interface SetInput {
 interface AppState {
   status: 'loading' | 'ready' | 'error';
   error: string | null;
+  onboarded: boolean;
+  /** Onboarding für diesmal geschlossen. Das geht nur mit einem Plan. */
+  postponed: boolean;
   today: string;
   dayIndex: number;
   /** Trainingstag, der heute dran ist. `dayIndex` kann ein anderer sein, wenn die Person ihn gewählt hat. */
@@ -115,8 +119,12 @@ interface AppState {
   removePlanExercise: (id: number) => Promise<void>;
   /** Bekannte Gewichte für einen neuen Plan: im jetzigen Plan später gesetzt, sonst zuletzt trainiert. */
   knownWeights: () => Promise<Record<string, KnownWeight>>;
-  /** Übernimmt den Plan. `answers` sind Antworten aus dem Interview fürs Profil. */
-  adoptPlan: (plan: NewPlan, answers?: Partial<Profile>) => Promise<void>;
+  /** Plan aus den Antworten im Onboarding, mit bekannten Gewichten und erreichten Stufen. */
+  proposePlan: (interview: Interview, focus: MuscleGroup[]) => Promise<Proposal>;
+  /** Übernimmt den Plan und schließt das Onboarding ab. `answers` sind Antworten fürs Profil. */
+  adoptPlan: (plan: NewPlan, answers: Partial<Profile>) => Promise<void>;
+  /** Fragt erst beim nächsten Start wieder. */
+  postponeOnboarding: () => void;
   startCardio: () => Promise<void>;
   pauseCardio: () => Promise<void>;
   finishCardio: (seconds: number, distanceKm: number | null) => Promise<void>;
@@ -270,6 +278,8 @@ export const useAppStore = create<AppState>((set, get) => {
   return {
     status: 'loading',
     error: null,
+    onboarded: false,
+    postponed: false,
     today: localDate(new Date()),
     dayIndex: 0,
     suggestedDay: 0,
@@ -363,12 +373,12 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         const db = await getDb();
         const plan = await plans.getActivePlan(db);
-        if (!plan) throw new Error('Kein Trainingsplan gefunden.');
         const today = localDate(new Date());
-        const day = await loadToday(plan, today);
+        const day = plan ? await loadToday(plan, today) : { today };
         const person = { profile: await profiles.getProfile(db), bodyWeights: await profiles.getBodyWeights(db), restSeconds: await settings.getRestSeconds(db) };
         const update = await loadUpdate(db);
-        set({ ...day, ...person, ...update, exercises: await getExercises(db), learned: await learned.getLearned(db), status: 'ready' });
+        const onboarded = plan !== null && await settings.getOnboarded(db);
+        set({ ...day, onboarded, ...person, ...update, exercises: await getExercises(db), learned: await learned.getLearned(db), status: 'ready' });
         void evaluate();
         cleanUp(update.update);
         void autoCheck();
@@ -381,7 +391,8 @@ export const useAppStore = create<AppState>((set, get) => {
       if (get().status === 'ready') void autoCheck();
       const { plan, today } = get();
       const now = localDate(new Date());
-      if (!plan || now === today) return;
+      if (now === today) return;
+      if (!plan) return set({ today: now });
       set(await loadToday(plan, now));
       void evaluate();
     },
@@ -464,15 +475,27 @@ export const useAppStore = create<AppState>((set, get) => {
       return weightsFrom(get().plan, await logs.getLastWeights(await getDb()));
     },
 
-    adoptPlan: async (newPlan, answers = {}) => {
+    proposePlan: async (interview, focus) => {
+      const last = await logs.getLastWeights(await getDb());
+      return proposePlan(get().exercises, interview, { ...NO_WISHES, focus }, weightsFrom(get().plan, last), reached(await logs.getTrained(await getDb()), get().plan));
+    },
+
+    adoptPlan: async (newPlan, answers) => {
       const db = await getDb();
-      await plans.createPlan(db, `plan_${Date.now()}`, newPlan, get().today);
+      await enqueue(async () => {
+        await plans.createPlan(db, `plan_${Date.now()}`, newPlan, get().today);
+        await cardioLogs.finishOpenCardio(db, get().today, Date.now());
+      });
       const plan = await plans.getActivePlan(db);
-      if (plan) set(await loadToday(plan, get().today));
+      if (plan) set({ ...await loadToday(plan, get().today), workoutView: null });
       // Der Plan steht schon. Ein Fehler hier soll ihn nicht als gescheitert melden.
       await get().saveProfile(answers).catch((e) => console.warn('Das Profil konnte nicht gespeichert werden.', e));
-      await evaluate();
+      await enqueue(() => settings.setOnboarded(db)).catch((e) => console.warn('Das Onboarding konnte nicht abgeschlossen werden.', e));
+      set({ onboarded: true });
+      void evaluate();
     },
+
+    postponeOnboarding: () => { if (get().plan) set({ postponed: true }); },
 
     startCardio: () => changeCardio((db, date, planId, day) => cardioLogs.startCardio(db, date, planId, day.dayIndex, day.cardio.activity, Date.now())),
     pauseCardio: () => changeCardio((db, date, planId, day) => cardioLogs.pauseCardio(db, date, planId, day.dayIndex, Date.now())),
@@ -531,7 +554,7 @@ export const useAppStore = create<AppState>((set, get) => {
         const last = await logs.getLastWeights(db);
         const next = arrangeDay({
           plan, planned, changes, exercises, sets: await logs.getSets(db, today, plan.id, dayIndex),
-          kg: Object.fromEntries(Object.entries(weightsFrom(plan, last)).map(([id, { kg }]) => [id, kg])), trained: Object.keys(last),
+          kg: Object.fromEntries(Object.entries(weightsFrom(plan, last)).map(([id, { kg }]) => [id, kg])), trained: reached(await logs.getTrained(db), plan),
           experience: profile.experience ?? 'beginner', joints: [...profile.joints ?? [], ...Object.values(pain).flatMap((j) => j ?? [])],
         }, { ...setupOf(changes), ...change(setupOf(changes)) });
         await dayChanges.replaceDayChanges(db, today, plan.id, dayIndex, next);

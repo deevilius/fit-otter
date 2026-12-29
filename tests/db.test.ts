@@ -8,14 +8,15 @@ import { getLearned, markLearned } from '../src/db/repositories/learned';
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise, swapInPlan } from '../src/db/repositories/plans';
 import { deleteBodyWeight, EMPTY_PROFILE, getBodyWeights, getProfile, saveBodyWeight, updateProfile } from '../src/db/repositories/profile';
 import { getWorkouts } from '../src/db/repositories/progress';
-import { dismissUpdate, getRestSeconds, getUpdateSettings, markUpdateSearch, saveUpdateSearch, setRestSeconds, setUpdateCheck } from '../src/db/repositories/settings';
+import { dismissUpdate, getOnboarded, getRestSeconds, getUpdateSettings, markUpdateSearch, saveUpdateSearch, setRestSeconds, setUpdateCheck } from '../src/db/repositories/settings';
 import { MIGRATIONS, migrate } from '../src/db/schema';
-import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
+import { EXERCISES, seed } from '../src/db/seed';
 import type { DayChange, Db, NewSet, Plan } from '../src/db/types';
 import { dayProgress, nextOpenSet, setCount, suggestSet, withLogged } from '../src/lib/workout';
 import { suggestDay } from '../src/lib/week';
 import { formatKg, localDate, parseNumber, pastDay, weekOf } from '../src/lib/format';
 import { memoryDb, saveOldSet } from './memoryDb';
+import { SEED_DAYS, SEED_PLAN_ID, seedSample } from './samplePlan';
 
 const set = (over: Partial<NewSet> = {}): NewSet => ({
   date: '2026-12-28', planId: SEED_PLAN_ID, dayIndex: 0, exerciseId: 'bench_press', setNumber: 1,
@@ -27,7 +28,7 @@ let plan: Plan;
 beforeEach(async () => {
   db = memoryDb();
   await migrate(db);
-  await seed(db);
+  await seedSample(db);
   plan = (await getActivePlan(db))!;
 });
 
@@ -60,7 +61,7 @@ describe('Update einer installierten App', () => {
     const old = memoryDb();
     await old.execAsync(MIGRATIONS[0]);
     await old.execAsync('PRAGMA user_version = 1');
-    await seed(old);
+    await seedSample(old);
     await saveOldSet(old, set());
     await migrate(old);
     await seed(old);
@@ -74,7 +75,7 @@ describe('Kennengelernte Übungen', () => {
     const old = memoryDb();
     for (const sql of MIGRATIONS.slice(0, 6)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 6');
-    await seed(old);
+    await seedSample(old);
     await saveOldSet(old, set());
     await saveOldSet(old, set({ setNumber: 2 }));
     await finishCardio(old, '2026-12-27', SEED_PLAN_ID, 1, 'running', 1800, 5);
@@ -106,7 +107,7 @@ describe('Freies Wochenziel', () => {
     const old = memoryDb();
     for (const sql of MIGRATIONS.slice(0, 7)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 7');
-    await seed(old);
+    await seedSample(old);
     // Der dritte Tag liegt vor dem ersten.
     for (const [day, weekday] of [[0, 3], [1, 5], [2, 1]]) await old.runAsync('UPDATE plan_days SET weekday = ? WHERE day_index = ?', [weekday, day]);
     await saveOldSet(old, set());
@@ -121,12 +122,31 @@ describe('Freies Wochenziel', () => {
   });
 });
 
+describe('Onboarding', () => {
+  it('kommt einmal in eine App mit Version 9: Plan, Sätze, Profil und Gewicht bleiben', async () => {
+    const old = memoryDb();
+    for (const sql of MIGRATIONS.slice(0, 9)) await old.execAsync(sql);
+    await old.execAsync('PRAGMA user_version = 9');
+    await seedSample(old);
+    await saveSet(old, set());
+    await saveBodyWeight(old, '2026-12-28', 80);
+    await old.runAsync("UPDATE profile SET goal = 'strength', experience = 'advanced', joints = ? WHERE id = 1", ['["knee"]']);
+    await migrate(old);
+    await seed(old);
+    expect(await getOnboarded(old)).toBe(false);
+    expect((await getActivePlan(old))!.id).toBe(SEED_PLAN_ID);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+    expect(await getBodyWeights(old)).toHaveLength(1);
+    expect(await getProfile(old)).toEqual({ ...EMPTY_PROFILE, goal: 'strength', experience: 'advanced', joints: ['knee'] });
+  });
+});
+
 describe('Suche nach Updates', () => {
   it('kommt in eine App mit Version 5, ohne Plan, Sätze, Profil und Pausenlänge zu verlieren', async () => {
     const old = memoryDb();
     for (const sql of MIGRATIONS.slice(0, 5)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 5');
-    await seed(old);
+    await seedSample(old);
     await saveOldSet(old, set());
     await updateProfile(old, { goal: 'strength' });
     await setRestSeconds(old, 150);
@@ -157,7 +177,7 @@ describe('Profil, Körpergewicht und Einstellungen', () => {
     const old = memoryDb();
     for (const sql of MIGRATIONS.slice(0, 4)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 4');
-    await seed(old);
+    await seedSample(old);
     await saveOldSet(old, set());
     await finishCardio(old, '2026-12-27', SEED_PLAN_ID, 1, 'running', 1800, 5);
     await migrate(old);
@@ -213,7 +233,7 @@ describe('Anpassungen für einen Tag', () => {
     const old = memoryDb();
     for (const sql of MIGRATIONS.slice(0, 2)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 2');
-    await seed(old);
+    await seedSample(old);
     await saveOldSet(old, set());
     await migrate(old);
     expect((await getActivePlan(old))!.days).toHaveLength(3);

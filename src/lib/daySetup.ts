@@ -24,7 +24,7 @@ export interface DayInput {
   exercises: Exercise[];
   /** Bekanntes Gewicht je Übung. */
   kg: Record<string, number>;
-  /** Trainierte Übungen, zuletzt trainierte am Ende. */
+  /** Trainierte oder selbst gewählte Übungen, die neuesten am Ende. */
   trained: string[];
   experience: Experience;
   /** Beschwerden aus dem Profil und heute gemeldete Schmerzen. */

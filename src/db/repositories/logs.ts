@@ -80,6 +80,12 @@ export async function getLastWeights(db: Db): Promise<Record<string, { kg: numbe
   return Object.fromEntries(last);
 }
 
+/** Normal trainierte Übungen, die zuletzt trainierte am Ende. Leichtere Tage und das Mini sagen nichts über die Stufe. */
+export async function getTrained(db: Db): Promise<string[]> {
+  return (await db.getAllAsync<{ exercise_id: string }>(
+    'SELECT exercise_id FROM workout_logs WHERE eased IS NULL GROUP BY exercise_id ORDER BY MAX(date), MAX(id)', [])).map((r) => r.exercise_id);
+}
+
 // Sätze (`strength` 1) und abgeschlossene Ausdauertrainings (0) je Datum und Trainingstag, dazu jede eingetragene Bewegung (-1).
 export const WORKOUTS = `
   SELECT date, plan_id, day_index, COUNT(*) AS set_count, MAX(id) AS last_id, 1 AS strength, MIN(eased IS 'mini') AS mini FROM workout_logs GROUP BY date, plan_id, day_index

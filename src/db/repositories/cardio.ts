@@ -30,6 +30,17 @@ export async function pauseCardio(db: Db, date: string, planId: string, dayIndex
      WHERE date = ? AND plan_id = ? AND day_index = ? AND running_since IS NOT NULL`, [now, date, planId, dayIndex]);
 }
 
+/** Länger läuft eine Uhr nur, wenn sie jemand vergessen hat. */
+const MAX_OPEN_SECONDS = 3 * 60 * 60;
+
+/** Schließt offene Trainings ab, bevor ihr Plan ersetzt wird. Danach käme niemand mehr an sie heran. */
+export async function finishOpenCardio(db: Db, today: string, now: number): Promise<void> {
+  const total = 'seconds + COALESCE(MIN(MAX(0, CAST((?1 - running_since) / 1000 AS INTEGER)), ?2), 0)';
+  await db.runAsync(
+    `UPDATE cardio_logs SET seconds = ${total}, running_since = NULL, finished = 1 WHERE finished = 0 AND date >= ?3 AND ${total} >= 60`,
+    [now, MAX_OPEN_SECONDS, dayBefore(today)]);
+}
+
 /** Schließt das Training mit den bestätigten Werten ab, auch wenn die Uhr nie lief. */
 export async function finishCardio(
   db: Db, date: string, planId: string, dayIndex: number, activity: Activity, seconds: number, distanceKm: number | null,

@@ -1,19 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getActivePlan } from '../src/db/repositories/plans';
 import { migrate } from '../src/db/schema';
-import { EXERCISES, seed } from '../src/db/seed';
+import { EXERCISES } from '../src/db/seed';
 import type { LoggedSet, Plan, PlanDay } from '../src/db/types';
 import {
   applyDayChanges, describeRequest, findMinutes, proposeDay, readClearly, readDayNote, soundsIll, soundsSerious, soundsTired, unknownPain, type DayReading, type DayRequest,
 } from '../src/lib/dayRules';
 import { dayMinutes, nextOpenSet } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
+import { seedSample } from './samplePlan';
 
 let plan: Plan;
 beforeEach(async () => {
   const db = memoryDb();
   await migrate(db);
-  await seed(db);
+  await seedSample(db);
   plan = (await getActivePlan(db))!;
 });
 

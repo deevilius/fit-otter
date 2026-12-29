@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Taro } from '../components/Taro';
@@ -11,10 +11,11 @@ import { C, F } from '../lib/theme';
 import { useAppStore, useNeeds, useTodayState } from '../store/useAppStore';
 
 export default function HomeScreen() {
-  const { today, lastTrained, pain, profile, restSeconds } = useAppStore();
+  const { onboarded, postponed, today, lastTrained, pain, profile, restSeconds } = useAppStore();
   const insets = useSafeAreaInsets();
   const state = useTodayState();
   const needs = useNeeds();
+  if (!onboarded && !postponed) return <Redirect href="/onboarding" />;
   if (!state) return null;
   const { resting, begun, finished } = state;
   const firstTime = lastTrained === null && !begun;

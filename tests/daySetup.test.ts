@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getLastStrength, getLastWeights, getPlanLogs, getPreviousSets, saveSet } from '../src/db/repositories/logs';
+import { getLastStrength, getLastWeights, getPlanLogs, getPreviousSets, getTrained, saveSet } from '../src/db/repositories/logs';
 import { createPlan, getActivePlan } from '../src/db/repositories/plans';
 import { migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
@@ -197,6 +197,8 @@ describe('Nach einem leichteren Tag', () => {
     expect((await getPreviousSets(db, 'leg_press', TODAY, plan.id, 0))[0].weightKg).toBe(60);
     expect((await getLastWeights(db)).leg_press.kg).toBe(60);
     expect((await getPlanLogs(db, plan.id)).map((l) => l.weightKg)).toEqual([60]);
+    await save('2026-12-24', 0, { exerciseId: 'wall_push_up', eased: 'mini' });
+    expect(await getTrained(db)).toEqual(['leg_press']);
     // Schmerz zählt trotzdem, und der Satz bleibt ein leichter.
     await save('2026-12-23', 45, { painFlag: 'knee' });
     expect(await getPlanLogs(db, plan.id)).toHaveLength(2);

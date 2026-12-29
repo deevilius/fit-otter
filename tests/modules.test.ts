@@ -1,7 +1,6 @@
 import { EMPTY_PROFILE } from '../src/db/repositories/profile';
 import { describe, expect, it } from 'vitest';
 import { nutritionStatus, profileStatus, progressStatus, trainingStatus } from '../src/lib/modules';
-import { stepsFor } from '../src/lib/planRules';
 import { birthYears, HEIGHT_CM, readWithin, WEIGHT_KG } from '../src/lib/profile';
 
 describe('Kacheln der Startseite', () => {
@@ -21,8 +20,9 @@ describe('Kacheln der Startseite', () => {
 
   it('zeigen das Ziel aus dem Profil', () => {
     expect(profileStatus(EMPTY_PROFILE)).toBe('Noch leer');
-    expect(profileStatus({ ...EMPTY_PROFILE, joints: [] })).toBe('Ziel fehlt noch');
+    expect(profileStatus({ ...EMPTY_PROFILE, joints: [] })).toBe('Warum fehlt noch');
     expect(profileStatus({ ...EMPTY_PROFILE, goal: 'muscle' })).toBe('Muskeln aufbauen');
+    expect(profileStatus({ ...EMPTY_PROFILE, goal: 'fitness', why: 'stairs' })).toBe('Treppen ohne Schnaufen');
   });
 });
 
@@ -31,12 +31,5 @@ describe('Zahlen im Profil', () => {
     expect([readWithin('80,5', WEIGHT_KG), readWithin('8', WEIGHT_KG), readWithin('', WEIGHT_KG)]).toEqual([80.5, null, null]);
     expect([readWithin('1,78', HEIGHT_CM), readWithin('178', HEIGHT_CM)]).toEqual([null, 178]);
     expect([readWithin('2027', birthYears('2026-12-29')), readWithin('1990', birthYears('2026-12-29'))]).toEqual([null, 1990]);
-  });
-});
-
-describe('Fragen für einen neuen Plan', () => {
-  it('lassen weg, was im Profil steht, aber nie die Beschwerden', () => {
-    expect(stepsFor({ goal: null, experience: null })).toEqual(['goal', 'experience', 'place', 'days', 'minutes', 'joints', 'note']);
-    expect(stepsFor({ goal: 'muscle', experience: 'advanced' })).toEqual(['place', 'days', 'minutes', 'joints', 'note']);
   });
 });

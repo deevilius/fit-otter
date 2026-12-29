@@ -9,6 +9,10 @@ export type CardioPlace = 'gym' | 'home' | 'outside';
 export type Activity = 'treadmill' | 'rower' | 'elliptical' | 'gym_bike' | 'home_bike' | 'running' | 'cycling' | 'walking';
 
 export type Goal = 'muscle' | 'strength' | 'fitness';
+/** Warum jemand trainiert. Daraus folgt `Goal`. */
+export type Why = 'stairs' | 'back' | 'stronger' | 'lose' | 'start';
+/** Wo jemand trainiert. */
+export type Venue = 'home' | 'gym' | 'both';
 export type Experience = 'beginner' | 'returning' | 'advanced';
 /** `unspecified` heißt: gefragt, aber keine Angabe. */
 export type Sex = 'female' | 'male' | 'unspecified';
@@ -17,10 +21,16 @@ export type Everyday = 'sitting' | 'mixed' | 'standing';
 
 /** Angaben zur Person. `null` heißt: noch nicht angegeben. */
 export interface Profile {
+  why: Why | null;
   goal: Goal | null;
   experience: Experience | null;
   /** Eine leere Liste heißt: keine Beschwerden. */
   joints: Joint[] | null;
+  venue: Venue | null;
+  /** Gibt es zu Hause Kurzhanteln? */
+  dumbbells: boolean | null;
+  /** Gewünschte Dauer eines Trainings. */
+  minutes: number | null;
   heightCm: number | null;
   birthYear: number | null;
   sex: Sex | null;

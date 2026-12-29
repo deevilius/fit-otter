@@ -3,11 +3,12 @@ import { getPlanLogs, saveSet } from '../src/db/repositories/logs';
 import { addPlanExercise, createPlan, getActivePlan, savePlanExercise } from '../src/db/repositories/plans';
 import { decide, getDecided, replacePending } from '../src/db/repositories/suggestions';
 import { migrate } from '../src/db/schema';
-import { EXERCISES, seed } from '../src/db/seed';
+import { EXERCISES } from '../src/db/seed';
 import type { Db, Exercise, Joint, LoggedSet, Plan, PlanExercise, Suggestion } from '../src/db/types';
 import { planSuggestions, substitute, swapTargets } from '../src/lib/suggestions';
 import { EFFORT } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
+import { seedSample } from './samplePlan';
 
 const TODAY = '2026-12-28';
 const find = (id: string) => EXERCISES.find((e) => e.id === id)!;
@@ -255,7 +256,7 @@ describe('Entscheidung', () => {
   beforeEach(async () => {
     db = memoryDb();
     await migrate(db);
-    await seed(db);
+    await seedSample(db);
     plan = (await getActivePlan(db))!;
   });
 

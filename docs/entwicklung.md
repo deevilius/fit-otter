@@ -16,9 +16,13 @@ Zwei Agenten prüfen dabei mit: `code-reviewer` liest die Änderungen, `app-test
 
 Regeln für Claude stehen in `CLAUDE.md` und `.claude/`. `AGENTS.md` stammt von Expo und wird von dessen Werkzeug teilweise neu geschrieben, eigene Regeln gehören deshalb nicht hinein.
 
-## Plan und Freitext
+## Onboarding und Plan
 
-Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Übungen, Sätze und Gewichte fest. `readNote` in `src/lib/noteTerms.ts` wählt eindeutige Wünsche wie „kein Seitheben“ vor, alles andere steht auf „Egal“, bis die Person es ändert.
+`src/screens/OnboardingScreen.tsx` stellt beim ersten Start die Fragen und dient später auch „Neuen Plan erstellen“. Die Regeln dazu stehen in `src/lib/onboarding.ts`: Aus dem Warum folgen Ziel und Schwerpunkt, aus Ort und Kurzhanteln der Ort des Plans. Nach der Erfahrung fragt die App nicht, ohne Angabe im Profil gilt „Einsteiger“.
+
+Ob das Onboarding erledigt ist, steht in `settings.onboarded`. Solange es fehlt, leitet die Startseite dorthin um. Wer schon einen Plan hat, kann es schließen und wird beim nächsten Start wieder gefragt. Ohne Plan leiten auch die Bildschirme um, die einen brauchen.
+
+Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Übungen, Sätze und Gewichte fest. Bekannte Gewichte und erreichte Stufen der Leitern übernehmen sie.
 
 Bis 0.4.0 half dabei ein Sprachmodell auf dem Gerät. Die Datei mit 1,1 GB löscht `src/update/updater.ts` beim ersten Start nach dem Update.
 
@@ -45,7 +49,7 @@ Die Startseite (`src/screens/HomeScreen.tsx`) zeigt je Modul eine Kachel mit ein
 
 Navigiert wird in einem `Stack`. Zurück zum Start führt `router.dismissTo('/')`, sonst bliebe das fertige Training im Verlauf.
 
-Profil, Körpergewicht und Einstellungen liegen in der SQLite-Datenbank. Eine Änderung im Profil ändert den laufenden Plan nicht. „Plan übernehmen“ schreibt Ziel, Erfahrung und Beschwerden ins Profil zurück.
+Profil, Körpergewicht und Einstellungen liegen in der SQLite-Datenbank. Eine Änderung im Profil ändert den laufenden Plan nicht. Ein neuer Plan schreibt die Antworten aus dem Onboarding ins Profil zurück.
 
 ## Ernährung
 
@@ -54,7 +58,7 @@ Profil, Körpergewicht und Einstellungen liegen in der SQLite-Datenbank. Eine Ä
 - Grundumsatz nach [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/), ohne Angabe zum Geschlecht der Mittelwert beider Formeln
 - Alltag als PAL 1,4, 1,6 oder 1,8 nach der [DGE](https://www.dge.de/wissenschaft/referenzwerte/energie/)
 - Ausdauer aus der eingetragenen Bewegung der letzten vier Wochen, Kraft aus den trainierten Tagen oder dem Rest des Wochenziels, mindestens aber das geplante Krafttraining. Die MET-Werte stammen aus dem [Compendium of Physical Activities 2024](https://pacompendium.com/), abgezogen ist der Verbrauch in Ruhe
-- Beim Ziel „Fit werden und abnehmen“ 15 % weniger, höchstens 500 kcal und nicht unter 1500 kcal. Die [Adipositas-Leitlinie](https://register.awmf.org/de/leitlinien/detail/050-001) nennt etwa 500 bis 600 kcal, die App bleibt darunter. Unter BMI 20 und ab 65 Jahren wird nichts abgezogen. Diese Grenzen sind eigene, vorsichtige Festlegungen. Bei Untergewicht (BMI unter 18,5) verweist die App an die Arztpraxis
+- Beim Wunsch „Abnehmen“ 15 % weniger, höchstens 500 kcal und nicht unter 1500 kcal. Die [Adipositas-Leitlinie](https://register.awmf.org/de/leitlinien/detail/050-001) nennt etwa 500 bis 600 kcal, die App bleibt darunter. Unter BMI 20 und ab 65 Jahren wird nichts abgezogen. Diese Grenzen sind eigene, vorsichtige Festlegungen. Bei Untergewicht (BMI unter 18,5) verweist die App an die Arztpraxis
 - Eiweiß 1,6 g je kg mit Krafttraining ([Morton 2018](https://pubmed.ncbi.nlm.nih.gov/28698222/)), sonst 0,8 g, ab 65 Jahren 1 g. Es zählt höchstens das Gewicht bei BMI 30, ebenfalls eine eigene Festlegung
 
 Unter 18 Jahren gibt es keine Richtwerte. Bekannt ist nur das Geburtsjahr, deshalb zählt das ganze Jahr des 18. Geburtstags noch dazu.
@@ -104,7 +108,7 @@ adb shell bmgr backupnow de.fitaroo.app
 
 Lösche die App erst, wenn dort `Package de.fitaroo.app with result: Success` steht (die Schlusszeile allein genügt nicht), und am besten auf einem Handy ohne echte Trainingsdaten. Danach die APK neu installieren: Plan und Sätze sind wieder da.
 
-Android behält nur die neueste Sicherung. Erscheint nach der Neuinstallation nur der Beispielplan, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren, dabei zählt der `versionCode`) und installiere erneut.
+Android behält nur die neueste Sicherung. Begrüßt dich Taro nach der Neuinstallation wie beim ersten Mal, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren, dabei zählt der `versionCode`) und installiere erneut.
 
 ## Update aus der App
 

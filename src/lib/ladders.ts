@@ -44,6 +44,10 @@ export const movementOf = (e: Exercise) => MOVEMENT[e.muscleGroup];
 /** Die zuletzt trainierte Stufe jeder Leiter. `trained` ist nach Datum sortiert, das Neueste am Ende. */
 export const currentSteps = (trained: string[]) => LADDERS.flatMap(({ steps }) => trained.filter((id) => steps.includes(id)).at(-1) ?? []);
 
+/** Trainierte Übungen und danach die im Plan selbst gewählten, etwa ein Aufstieg, der noch nicht trainiert ist. */
+export const reached = (trained: string[], plan: Plan | null) =>
+  [...trained, ...(plan?.days ?? []).flatMap((d) => d.exercises.flatMap((e) => (e.weightSetOn !== null && ladderOf(e.exercise.id) ? e.exercise.id : [])))];
+
 const HOLDS = new Set(['knee_plank', 'plank']);
 /** Halteübungen laufen auf Zeit. Ihre Wiederholungen sind Sekunden. */
 export const isHold = (id: string) => HOLDS.has(id);

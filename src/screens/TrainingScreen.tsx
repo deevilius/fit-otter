@@ -1,15 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
 import { DayTaro, Taro } from '../components/Taro';
-import { PlanInterview } from '../components/PlanInterview';
 import { ActivitySheet, GoalSheet, JointsSheet, PlaceSheet } from '../components/TodaySheets';
 import { BackKey, BigButton, Check, Chip, IconAction, useGuardedPress } from '../components/ui';
 import type { DaySetup } from '../db/types';
-import { SEED_PLAN_ID } from '../db/seed';
 import { setupOf } from '../lib/daySetup';
 import { longDate, pastDay, weekOf } from '../lib/format';
 import { ACTIVITY, JOINT, MINI_NAME, PLACE } from '../lib/labels';
@@ -26,12 +24,13 @@ export default function TrainingScreen() {
   const { plan, today, dayIndex, suggestedDay, sets, trainedDates, movement, lastWorkout, suggestions, changes, pain, cardio, selectToday, arrangeToday, resetDay,
     addActivity, deleteActivity, setWeekGoal } = useAppStore();
   const insets = useSafeAreaInsets();
-  const [sheet, setSheet] = useState<'interview' | 'coach' | 'place' | 'joints' | 'activity' | 'goal' | null>(null);
+  const [sheet, setSheet] = useState<'coach' | 'place' | 'joints' | 'activity' | 'goal' | null>(null);
   const [failed, setFailed] = useState(false);
   const day = useToday();
   const state = useTodayState();
   const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
-  if (!plan || !day || !planned || !state) return null;
+  if (!plan) return <Redirect href="/onboarding" />;
+  if (!day || !planned || !state) return null;
 
   const close = () => setSheet(null);
   const { begun, finished, resting } = state;
@@ -163,12 +162,6 @@ export default function TrainingScreen() {
           <Row icon="bulb-outline" label={`${suggestions.length === 1 ? '1 Vorschlag' : `${suggestions.length} Vorschläge`} für deinen Plan`} onPress={() => router.navigate('/plan')} />
         )}
 
-        {firstTime && plan.id === SEED_PLAN_ID && (
-          <View style={s.inset}>
-            <Text style={s.support}>Das ist ein Beispielplan. Beantworte ein paar Fragen, und du bekommst einen eigenen.</Text>
-            <IconAction label="Eigenen Plan erstellen" icon="sparkles-outline" onPress={() => setSheet('interview')} />
-          </View>
-        )}
         {lastWorkout && lastDay && (
           <View style={s.inset}>
             <Text style={s.small}>Zuletzt {pastDay(lastWorkout.date, today)}</Text>
@@ -176,7 +169,6 @@ export default function TrainingScreen() {
           </View>
         )}
       </ScrollView>
-      {sheet === 'interview' && <PlanInterview onClose={close} />}
       {sheet === 'coach' && <DayCoach planned={planned} onClose={close} />}
       {sheet === 'place' && <PlaceSheet place={place} onClose={close}
         // Der Ort aus dem Plan ist keine Anpassung.

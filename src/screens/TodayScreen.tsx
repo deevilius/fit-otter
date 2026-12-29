@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +32,8 @@ export default function TodayScreen() {
   const day = useToday();
   const [coaching, setCoaching] = useState(false);
   const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
-  if (!plan || !day || !planned) return null;
+  if (!plan) return <Redirect href="/onboarding" />;
+  if (!day || !planned) return null;
   if (day.cardio) return <CardioDay key={`${plan.id}-${cardio?.date ?? today}-${dayIndex}`} plan={plan} day={day} target={day.cardio} />;
   const key = workoutKey(plan.id, today, dayIndex, changes);
   return (

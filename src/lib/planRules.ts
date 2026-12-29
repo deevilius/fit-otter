@@ -1,6 +1,6 @@
-import type { CardioPlace, Equipment, Exercise, Experience, Goal, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
+import type { CardioPlace, Exercise, Experience, Goal, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
 import { GUIDES } from '../content/exercises';
-import { oneStepEach, usualReps } from './ladders';
+import { currentSteps, oneStepEach, usualReps } from './ladders';
 import { minutesFor } from './workout';
 
 export type StrengthDays = 1 | 2 | 3 | 4 | 5;
@@ -18,21 +18,13 @@ export interface Interview {
   joints: Joint[];
 }
 
-export type InterviewStep = 'goal' | 'experience' | 'place' | 'days' | 'minutes' | 'joints' | 'note';
-
-/** Nur Fragen, die das Profil nicht schon beantwortet. */
-export const stepsFor = (known: { goal: Goal | null; experience: Experience | null }): InterviewStep[] =>
-  [...(known.goal ? [] : ['goal' as const]), ...(known.experience ? [] : ['experience' as const]), 'place', 'days', 'minutes', 'joints', 'note'];
-
-/** Was aus dem Freitext folgt. */
 export interface Wishes {
+  /** Muskelgruppen, die an jedem Tag nach vorn rücken. */
   focus: MuscleGroup[];
-  joints: Joint[];
-  avoid: string[]; // Übungs-IDs
-  prefer: Equipment[];
-  exercises: string[]; // gewünschte Übungs-IDs
+  /** Übungen, die auch ausgewählt werden, wenn sie sonst nur eine Notlösung wären. */
+  exercises: string[];
 }
-export const NO_WISHES: Wishes = { focus: [], joints: [], avoid: [], prefer: [], exercises: [] };
+export const NO_WISHES: Wishes = { focus: [], exercises: [] };
 
 export interface DayFrame {
   name: string;
@@ -110,16 +102,15 @@ export const fitsPlace = (e: Exercise, place: Place) => place === 'gym'
 
 /**
  * Übungen, die zu Ort, Beschwerden, Wünschen und Erfahrung passen, Grundübungen zuerst. Mit `easyStart` beginnen Leitern
- * unten, und erklärte Übungen kommen vor unerklärten.
+ * unten, und erklärte Übungen kommen vor unerklärten. `steps` sind die Stufen, die jemand auf den Leitern schon erreicht hat.
  */
 export function exercisePool(
   exercises: Exercise[], interview: Pick<Interview, 'joints' | 'experience'> & { place: Place }, wishes: Wishes,
-  easyStart = interview.experience === 'beginner',
+  easyStart = interview.experience === 'beginner', steps: string[] = [],
 ): Exercise[] {
-  const joints = new Set([...interview.joints, ...wishes.joints]);
-  const possible = exercises.filter((e) => !e.jointStress.some((j) => joints.has(j)) && !wishes.avoid.includes(e.id) && fitsPlace(e, interview.place)
+  const possible = exercises.filter((e) => !e.jointStress.some((j) => interview.joints.includes(j)) && fitsPlace(e, interview.place)
     && !(interview.experience === 'beginner' && DEMANDING.has(e.id) && !wishes.exercises.includes(e.id)));
-  const fits = oneStepEach(possible, easyStart, wishes.exercises);
+  const fits = oneStepEach(possible, easyStart, [...wishes.exercises, ...steps]);
   const lastResort = (e: Exercise) =>
     !wishes.exercises.includes(e.id)
     && ((interview.place === 'gym' && MAKESHIFT.has(e.id))
@@ -129,8 +120,10 @@ export function exercisePool(
 }
 
 /** Verteilt die Muskelgruppen auf die Trainingstage. Schwerpunkte rücken an jedem Tag, an dem sie vorkommen, nach vorn. */
-function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes): PlanFrame {
-  const pool = exercisePool(exercises, interview, wishes);
+function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes, steps: string[]): PlanFrame {
+  // Wer anfängt, bekommt nur Übungen, die die App erklären kann.
+  const pool = exercisePool(exercises, interview, wishes, undefined, steps)
+    .filter((e) => interview.experience !== 'beginner' || GUIDES[e.id] || wishes.exercises.includes(e.id));
   const available = (m: MuscleGroup) => pool.filter((e) => e.muscleGroup === m).length;
   const fill = (split: Split): DayFrame[] => split.days.map(([name, muscles]) => {
     const ordered = [...muscles.filter((m) => wishes.focus.includes(m)), ...muscles.filter((m) => !wishes.focus.includes(m))];
@@ -158,15 +151,13 @@ function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes):
   };
 }
 
-/** Auswahl für einen Platz. Gewünschte Übungen und Geräte gehen vor, danach Übungen, die an keinem anderen Tag vorkommen. */
+/** Auswahl für einen Platz. Gewünschte Übungen gehen vor, danach Übungen, die an keinem anderen Tag vorkommen. */
 function candidates(pool: Exercise[], muscle: MuscleGroup, usedOnOtherDays: string[], wishes: Wishes): Exercise[] {
   const inGroup = pool.filter((e) => e.muscleGroup === muscle);
   const named = inGroup.filter((e) => wishes.exercises.includes(e.id) && !usedOnOtherDays.includes(e.id));
   if (named.length > 0) return named;
-  const wanted = inGroup.filter((e) => wishes.prefer.includes(e.equipment));
-  const all = wanted.length > 0 ? wanted : inGroup;
-  const fresh = all.filter((e) => !usedOnOtherDays.includes(e.id));
-  return fresh.length > 0 ? fresh : all;
+  const fresh = inGroup.filter((e) => !usedOnOtherDays.includes(e.id));
+  return fresh.length > 0 ? fresh : inGroup;
 }
 
 /** Wählt je Platz des Tages die erste passende Übung, die dort noch nicht vorkommt. */
@@ -212,18 +203,20 @@ export function targetsFor(e: Exercise, interview: Interview, main: boolean, foc
   else if (interview.goal === 'fitness') [min, max] = [10, 15];
   else if (interview.goal === 'strength') [sets, min, max] = main ? (beginner ? [3, 6, 8] : [4, 4, 6]) : [3, 6, 10];
   if (beginner && !COMPOUND.has(e.id)) sets = 2;
-  if (focus) sets = Math.min(sets + 1, 4);
+  if (focus && !beginner) sets = Math.min(sets + 1, 4);
   return { targetSets: sets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: knownKg ?? START_KG[e.id] ?? 0 };
 }
 
 export interface Proposal {
   plan: NewPlan;
   missing: MuscleGroup[];
+  /** Dauer des längsten Trainings, wenn für die gewählte Zeit zu wenige Übungen übrig bleiben. */
+  onlyMinutes: number | null;
 }
 
-/** Erstellt einen Plan aus den Antworten im Interview. */
-export function proposePlan(exercises: Exercise[], interview: Interview, wishes: Wishes, known: Record<string, KnownWeight>): Proposal {
-  const frame = planFrame(exercises, interview, wishes);
+/** Erstellt einen Plan aus den Antworten im Onboarding. `trained` sind trainierte oder selbst gewählte Übungen, die neuesten am Ende. */
+export function proposePlan(exercises: Exercise[], interview: Interview, wishes: Wishes, known: Record<string, KnownWeight>, trained: string[] = []): Proposal {
+  const frame = planFrame(exercises, interview, wishes, currentSteps(trained));
   if (frame.days.length === 0) throw new Error('Mit diesen Angaben bleibt keine Übung übrig. Gib weniger Beschwerden an.');
   const chosen: Exercise[][] = [];
   for (const day of frame.days) chosen.push(settleDay(day, frame.pool, chosen.flat().map((e) => e.id), wishes));
@@ -233,5 +226,6 @@ export function proposePlan(exercises: Exercise[], interview: Interview, wishes:
       exercise, ...targetsFor(exercise, interview, position < 2, wishes.focus.includes(exercise.muscleGroup), known[exercise.id]?.kg),
     })), interview.minutes).map(({ exercise: { id }, ...targets }) => ({ exerciseId: id, weightSetOn: known[id]?.setOn ?? null, ...targets })),
   }));
-  return { plan: { name: frame.name, days }, missing: frame.missing };
+  const longest = Math.max(...days.map((d) => d.exercises.reduce((sum, e) => sum + minutesFor(exercises.find((x) => x.id === e.exerciseId)!, e.targetSets), 0)));
+  return { plan: { name: frame.name, days }, missing: frame.missing, onlyMinutes: longest < interview.minutes * 0.6 ? Math.round(longest) : null };
 }

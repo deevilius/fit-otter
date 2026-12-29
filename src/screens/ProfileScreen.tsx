@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choices, Section } from '../components/Choices';
 import { Button, Chip, ScreenHeader } from '../components/ui';
 import { formatKg, pastDay } from '../lib/format';
-import { EVERYDAY, EXPERIENCE, GOAL, JOINT, SEX } from '../lib/labels';
+import { EVERYDAY, EXPERIENCE, JOINT, SEX, WHY } from '../lib/labels';
+import { goalFor } from '../lib/onboarding';
 import { birthYears, HEIGHT_CM, readWithin, WEIGHT_KG } from '../lib/profile';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
@@ -22,7 +23,7 @@ export default function ProfileScreen() {
       setFailed(true);
     });
   };
-  const choose = <K extends 'goal' | 'experience' | 'sex' | 'everyday'>(key: K) => ({
+  const choose = <K extends 'experience' | 'sex' | 'everyday'>(key: K) => ({
     selected: (value: string) => profile[key] === value,
     onPress: (value: NonNullable<(typeof profile)[K]>) => save(saveProfile({ [key]: value })),
   });
@@ -33,9 +34,11 @@ export default function ProfileScreen() {
     <KeyboardAvoidingView behavior="padding" style={s.screen}>
       <ScreenHeader title="Profil" />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 24 }]}>
-        <Text style={s.intro}>Alles ist freiwillig und wird von selbst gespeichert. Ziel, Erfahrung und Beschwerden gelten für den nächsten Plan, dein jetziger ändert sich nicht.</Text>
+        <Text style={s.intro}>Alles ist freiwillig und wird von selbst gespeichert. Warum, Erfahrung und Beschwerden gelten für den nächsten Plan, dein jetziger ändert sich nicht.</Text>
         {failed && <Text style={[s.intro, { color: C.problem }]}>Das konnte nicht gespeichert werden. Versuch es noch einmal.</Text>}
-        <Section title="Ziel"><Choices options={entries(GOAL)} {...choose('goal')} /></Section>
+        <Section title="Dein Warum">
+          <Choices options={entries(WHY)} selected={(why) => profile.why === why} onPress={(why) => save(saveProfile({ why, goal: goalFor(why, profile.goal) }))} />
+        </Section>
         <Section title="Erfahrung mit Krafttraining"><Choices options={entries(EXPERIENCE)} {...choose('experience')} /></Section>
         <Section title="Beschwerden">
           <View style={s.chips}>
