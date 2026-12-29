@@ -6,7 +6,7 @@ import { deleteSet, getAllLogs, getLastWeights, getLastStarted, getLastTrained, 
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
 import { deleteBodyWeight, EMPTY_PROFILE, getBodyWeights, getProfile, saveBodyWeight, updateProfile } from '../src/db/repositories/profile';
 import { getWorkouts } from '../src/db/repositories/progress';
-import { getRestSeconds, setRestSeconds } from '../src/db/repositories/settings';
+import { dismissUpdate, getRestSeconds, getUpdateSettings, markUpdateSearch, saveUpdateSearch, setRestSeconds, setUpdateCheck } from '../src/db/repositories/settings';
 import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, SEED_DAYS, SEED_PLAN_ID, seed } from '../src/db/seed';
 import type { DayChange, Db, NewSet, Plan } from '../src/db/types';
@@ -64,6 +64,37 @@ describe('Update einer installierten App', () => {
     await seed(old);
     expect((await getActivePlan(old))!.days[0].exercises[0].weightSetOn).toBeNull();
     expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+  });
+});
+
+describe('Suche nach Updates', () => {
+  it('kommt in eine App mit Version 5, ohne Plan, Sätze, Profil und Pausenlänge zu verlieren', async () => {
+    const old = memoryDb();
+    for (const sql of MIGRATIONS.slice(0, 5)) await old.execAsync(sql);
+    await old.execAsync('PRAGMA user_version = 5');
+    await seed(old);
+    await saveSet(old, set());
+    await updateProfile(old, { goal: 'strength' });
+    await setRestSeconds(old, 150);
+    await migrate(old);
+    await seed(old);
+    expect((await getActivePlan(old))!.days).toHaveLength(3);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+    expect(await getProfile(old)).toMatchObject({ goal: 'strength' });
+    expect(await getRestSeconds(old)).toBe(150);
+    expect(await getUpdateSettings(old)).toEqual({ check: true, checkedOn: null, found: null, dismissed: null });
+  });
+
+  it('merkt sich Auswahl, Fund und „Später“', async () => {
+    await setUpdateCheck(db, false);
+    await saveUpdateSearch(db, '2027-01-02', '{}');
+    await dismissUpdate(db, 8);
+    expect(await getUpdateSettings(db)).toEqual({ check: false, checkedOn: '2027-01-02', found: '{}', dismissed: 8 });
+    await markUpdateSearch(db, '2027-01-04');
+    expect(await getUpdateSettings(db)).toMatchObject({ checkedOn: '2027-01-04', found: '{}' });
+    await setUpdateCheck(db, true);
+    await saveUpdateSearch(db, '2027-01-03', null);
+    expect(await getUpdateSettings(db)).toEqual({ check: true, checkedOn: '2027-01-03', found: null, dismissed: 8 });
   });
 });
 

@@ -1,8 +1,9 @@
 // Aufgerufen von "npm version" (pre, version) und vom Release-Workflow (tag, notes, page).
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { bumpApp, dateFor, notesFor, releaseChangelog, unreleased } from './changelog.mjs';
+import { bumpApp, dateFor, notesFor, releaseChangelog, unreleased, updateInfo } from './changelog.mjs';
 
 const read = (file) => readFileSync(file, 'utf8');
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -41,9 +42,13 @@ if (command === 'pre') {
   const { downloadPage } = await import('./downloadPage.mjs');
   const { version } = app.expo;
   const date = dateFor(read('CHANGELOG.md'), version);
-  const page = downloadPage({ version, date, notes: currentNotes(), size: statSync(argument).size });
+  const notes = currentNotes();
+  const { size } = statSync(argument);
+  const sha256 = createHash('sha256').update(readFileSync(argument)).digest('hex');
+  const page = downloadPage({ version, date, notes, size });
   mkdirSync(target, { recursive: true });
   writeFileSync(join(target, 'index.html'), page);
+  writeFileSync(join(target, 'update.json'), `${JSON.stringify(updateInfo(app, { date, size, sha256, notes }), null, 2)}\n`);
   copyFileSync(argument, join(target, 'fitaroo.apk'));
   copyFileSync('assets/icon.png', join(target, 'icon.png'));
   cpSync('assets/web', join(target, 'bilder'), { recursive: true });

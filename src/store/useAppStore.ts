@@ -16,8 +16,10 @@ import { localDate, weekOf } from '../lib/format';
 import type { TodayState } from '../lib/modules';
 import { dailyNeeds } from '../lib/nutrition';
 import { planSuggestions } from '../lib/suggestions';
+import { BadAnswer, newerUpdate, parseUpdate, shouldCheck, type AppUpdate } from '../lib/update';
 import { suggestDay } from '../lib/week';
 import { EFFORT, nextOpenSet, REST_SECONDS, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
+import { cleanUp, fetchLatest, installedCode } from '../update/updater';
 
 export interface SetInput {
   exerciseId: string;
@@ -62,6 +64,13 @@ interface AppState {
   bodyWeights: BodyWeight[];
   restSeconds: number;
 
+  /** Neuere Version der App, falls eine gefunden wurde. */
+  update: AppUpdate | null;
+  /** Einmal am Tag von selbst nach Updates suchen. */
+  updateCheck: boolean;
+  /** Mit „Später“ ausgeblendeter versionCode. */
+  updateDismissed: number | null;
+
   /** Alle Trainings und Sätze für den Fortschritt. */
   loadProgress: () => Promise<{ workouts: PastWorkout[]; logs: LoggedSet[] }>;
   saveProfile: (patch: Partial<Profile>) => Promise<void>;
@@ -70,6 +79,10 @@ interface AppState {
   /** Trägt das Gewicht für heute ein. */
   saveBodyWeight: (kg: number) => Promise<void>;
   setRestSeconds: (seconds: number) => Promise<void>;
+  setUpdateCheck: (check: boolean) => Promise<void>;
+  /** Sucht nach einer neuen Version. Null, wenn die App aktuell ist. */
+  checkForUpdate: () => Promise<AppUpdate | null>;
+  dismissUpdate: () => Promise<void>;
   changeWorkoutView: (key: string, patch: Partial<Omit<WorkoutView, 'key'>>) => void;
   /** Startet die Pause nach dem Satz `after`. */
   startRest: (key: string, after: SetRef) => void;
@@ -157,6 +170,32 @@ export const useAppStore = create<AppState>((set, get) => {
     }).catch((e) => console.warn('Vorschläge konnten nicht berechnet werden.', e));
   }
 
+  /** Lädt die Einstellungen zu Updates. Nach der Installation ist das gefundene Update nicht mehr neuer und fällt weg. */
+  async function loadUpdate(db: Db) {
+    const { check, found, dismissed } = await settings.getUpdateSettings(db);
+    const update = found !== null && installedCode !== null ? newerUpdate(parseUpdate(found), installedCode) : null;
+    return { update, updateCheck: check, updateDismissed: dismissed };
+  }
+
+  let searching = false;
+
+  /** Sucht höchstens einmal am Tag von selbst. Ohne Netz bleibt es still, der nächste Start versucht es wieder. */
+  async function autoCheck() {
+    if (installedCode === null || searching) return;
+    searching = true;
+    try {
+      const { check, checkedOn } = await settings.getUpdateSettings(await getDb());
+      if (shouldCheck(check, checkedOn, localDate(new Date()))) await get().checkForUpdate();
+    } catch (e) {
+      // Beim Trainieren soll eine misslungene Suche nicht stören.
+      if (e instanceof BadAnswer) {
+        await enqueue(async () => settings.markUpdateSearch(await getDb(), localDate(new Date()))).catch(() => {});
+      }
+    } finally {
+      searching = false;
+    }
+  }
+
   async function reloadSets() {
     const { plan, today, dayIndex } = get();
     if (!plan) return;
@@ -213,6 +252,9 @@ export const useAppStore = create<AppState>((set, get) => {
     profile: profiles.EMPTY_PROFILE,
     bodyWeights: [],
     restSeconds: REST_SECONDS,
+    update: null,
+    updateCheck: true,
+    updateDismissed: null,
     suggestions: [],
 
     loadProgress: async () => {
@@ -251,6 +293,28 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ restSeconds: seconds });
     }),
 
+    setUpdateCheck: (check) => enqueue(async () => {
+      await settings.setUpdateCheck(await getDb(), check);
+      set({ updateCheck: check });
+    }),
+
+    checkForUpdate: async () => {
+      if (installedCode === null) return null;
+      const update = newerUpdate(await fetchLatest(), installedCode);
+      await enqueue(async () => {
+        await settings.saveUpdateSearch(await getDb(), localDate(new Date()), update && JSON.stringify(update));
+        set({ update });
+      });
+      return update;
+    },
+
+    dismissUpdate: () => enqueue(async () => {
+      const { update } = get();
+      if (!update) return;
+      await settings.dismissUpdate(await getDb(), update.versionCode);
+      set({ updateDismissed: update.versionCode });
+    }),
+
     changeWorkoutView: (key, patch) => set({ workoutView: { ...viewFor(get().workoutView, key), ...patch } }),
 
     startRest: (key, after) => get().changeWorkoutView(key, { rest: { endsAt: Date.now() + get().restSeconds * 1000, after } }),
@@ -264,14 +328,18 @@ export const useAppStore = create<AppState>((set, get) => {
         const today = localDate(new Date());
         const day = await loadToday(plan, today);
         const person = { profile: await profiles.getProfile(db), bodyWeights: await profiles.getBodyWeights(db), restSeconds: await settings.getRestSeconds(db) };
-        set({ ...day, ...person, exercises: await getExercises(db), status: 'ready' });
+        const update = await loadUpdate(db);
+        set({ ...day, ...person, ...update, exercises: await getExercises(db), status: 'ready' });
         void evaluate();
+        cleanUp(update.update);
+        void autoCheck();
       } catch (e) {
         set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
       }
     },
 
     refreshDate: async () => {
+      if (get().status === 'ready') void autoCheck();
       const { plan, today } = get();
       const now = localDate(new Date());
       if (!plan || now === today) return;

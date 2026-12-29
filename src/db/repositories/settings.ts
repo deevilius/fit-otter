@@ -9,3 +9,36 @@ export async function getRestSeconds(db: Db): Promise<number> {
 export async function setRestSeconds(db: Db, seconds: number): Promise<void> {
   await db.runAsync('UPDATE settings SET rest_seconds = ? WHERE id = 1', [seconds]);
 }
+
+export interface UpdateSettings {
+  /** Von selbst nach Updates suchen. */
+  check: boolean;
+  checkedOn: string | null;
+  /** Zuletzt gefundenes Update als JSON, damit der Hinweis einen Neustart übersteht. */
+  found: string | null;
+  /** versionCode, den die Person mit „Später“ ausgeblendet hat. */
+  dismissed: number | null;
+}
+
+export async function getUpdateSettings(db: Db): Promise<UpdateSettings> {
+  const row = await db.getFirstAsync<{ update_check: number; update_checked_on: string | null; update_found: string | null; update_dismissed: number | null }>(
+    'SELECT update_check, update_checked_on, update_found, update_dismissed FROM settings WHERE id = 1', []);
+  return { check: row?.update_check !== 0, checkedOn: row?.update_checked_on ?? null, found: row?.update_found ?? null, dismissed: row?.update_dismissed ?? null };
+}
+
+export async function setUpdateCheck(db: Db, check: boolean): Promise<void> {
+  await db.runAsync('UPDATE settings SET update_check = ? WHERE id = 1', [check ? 1 : 0]);
+}
+
+export async function saveUpdateSearch(db: Db, date: string, found: string | null): Promise<void> {
+  await db.runAsync('UPDATE settings SET update_checked_on = ?, update_found = ? WHERE id = 1', [date, found]);
+}
+
+/** Merkt sich eine Suche ohne brauchbares Ergebnis. Ein früher gefundenes Update bleibt stehen. */
+export async function markUpdateSearch(db: Db, date: string): Promise<void> {
+  await db.runAsync('UPDATE settings SET update_checked_on = ? WHERE id = 1', [date]);
+}
+
+export async function dismissUpdate(db: Db, versionCode: number): Promise<void> {
+  await db.runAsync('UPDATE settings SET update_dismissed = ? WHERE id = 1', [versionCode]);
+}

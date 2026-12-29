@@ -18,6 +18,9 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "allowBackup": true,
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ],
       "predictiveBackGestureEnabled": false,
       "package": "de.fitaroo.app",
       "versionCode": 7
