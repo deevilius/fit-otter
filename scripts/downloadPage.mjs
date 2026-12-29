@@ -64,7 +64,7 @@ export function downloadPage({ version, date, notes, size }) {
         <li>„Installieren“ antippen.</li>
       </ol>
       <p style="margin: 12px 0 0">Für ein Update installierst du die neue Version über die alte. Deinstalliere die App vorher nicht, sonst können Trainingsdaten verloren gehen. Die App braucht ein Handy mit 64-Bit-ARM-Prozessor.</p>
-      <p style="margin: 12px 0 0">Fitaroo hieß früher „Fit Otter“ und davor „Fitness“. Eine alte App bleibt daneben installiert, ihre Trainingsdaten übernimmt Fitaroo nicht.</p>
+      <p style="margin: 12px 0 0">Fitaroo hieß früher „Fitness“. Eine alte App bleibt daneben installiert, ihre Trainingsdaten übernimmt Fitaroo nicht.</p>
     </section>
     <section>
       <h2>Trainingsdaten sichern</h2>
