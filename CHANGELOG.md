@@ -10,6 +10,7 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 - Profil: Ziel, Erfahrung, Beschwerden und Körperdaten einmal angeben. Ein neuer Plan fragt dann nicht mehr nach Ziel und Erfahrung
 - Einstellungen: Pause von 60 bis 180 Sekunden wählen und die KI laden oder löschen
 - Eine laufende Pause und zusätzliche Sätze bleiben erhalten, wenn du das Training kurz verlässt
+- Trainingsdaten sichern: Android legt Plan, Trainings und Profil verschlüsselt in deinem Google-Konto ab und kann sie nach einer Neuinstallation oder auf einem neuen Handy zurückholen. Dafür müssen Google-Backup und Displaysperre eingeschaltet sein (ab Android 9). Die KI lädst du danach neu
 
 ## 1.3.0 (2026-12-28)
 
