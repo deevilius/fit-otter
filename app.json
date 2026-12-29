@@ -2,7 +2,7 @@
   "expo": {
     "name": "Fit Otter",
     "slug": "fit-otter",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -20,7 +20,7 @@
       "allowBackup": true,
       "predictiveBackGestureEnabled": false,
       "package": "de.fitotter.app",
-      "versionCode": 5
+      "versionCode": 6
     },
     "web": {
       "favicon": "./assets/favicon.png",
