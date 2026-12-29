@@ -40,7 +40,7 @@ export default function NutritionScreen() {
             )}
             <Section title="So entstehen die Werte">
               <Text style={s.text}>
-                Grundlage sind Größe, Gewicht, Alter, Geschlecht und Alltag aus deinem Profil. Dein Trainingsplan zählt im Wochenschnitt mit etwa {formatCount(needs.trainingKcal)} kcal pro Tag.
+                Grundlage sind Größe, Gewicht, Alter, Geschlecht und Alltag aus deinem Profil. Dein Krafttraining und deine eingetragene Bewegung der letzten vier Wochen zählen im Schnitt mit etwa {formatCount(needs.trainingKcal)} kcal pro Tag.
               </Text>
               <Text style={s.text}>
                 {needs.deficitKcal > 0 ? `Weil du abnehmen möchtest, sind rund ${formatCount(needs.deficitKcal)} kcal abgezogen.` : 'Mit dieser Menge bleibt dein Gewicht ungefähr gleich.'}

@@ -46,12 +46,17 @@ export function withLogged(day: PlanExercise[], sets: LoggedSet[], exercises: Ex
 export const setCount = (item: PlanExercise, sets: LoggedSet[], extra: number) =>
   Math.max(item.targetSets + extra, ...setsOf(sets, item.exercise.id).map((l) => l.setNumber));
 
+/** Geschätzte Dauer in Minuten. Im Katalog steht die Dauer für drei Sätze. */
+export const minutesFor = (exercise: Pick<Exercise, 'avgDurationMin'>, targetSets: number) => (exercise.avgDurationMin * targetSets) / 3;
+/** Geschätzte Dauer eines Trainings in ganzen Minuten. */
+export const dayMinutes = (items: PlanExercise[]) => Math.round(items.reduce((sum, i) => sum + (i.replaced ? 0 : minutesFor(i.exercise, i.targetSets)), 0));
+
 /** Erledigte und geplante Sätze eines Tages. Zusätzliche Sätze zählen nicht mit. */
 export function dayProgress(day: PlanExercise[], sets: LoggedSet[]) {
   return {
     done: day.reduce((sum, e) => sum + Math.min(e.targetSets, setsOf(sets, e.exercise.id).length), 0),
     total: day.reduce((sum, e) => sum + e.targetSets, 0),
-    minutes: day.reduce((sum, e) => sum + (e.replaced ? 0 : e.exercise.avgDurationMin), 0),
+    minutes: dayMinutes(day),
   };
 }
 
@@ -92,6 +97,8 @@ export type Effort = keyof typeof EFFORT;
 export function suggestSet(item: PlanExercise, setNumber: number, logged: LoggedSet[], previous: LoggedSet[]) {
   const before = logged.filter((l) => l.setNumber < setNumber).sort((a, b) => b.setNumber - a.setNumber)[0];
   if (before) return { weightKg: before.weightKg, reps: before.reps };
+
+  if (item.eased) return { weightKg: item.targetWeightKg, reps: item.targetRepsMin };
 
   const last = previous.find((p) => p.setNumber === setNumber) ?? previous.at(-1);
   if (!last) return { weightKg: item.targetWeightKg, reps: item.targetRepsMin };

@@ -8,11 +8,21 @@ export async function getDayChanges(db: Db, date: string, planId: string, dayInd
 }
 
 export async function addDayChanges(db: Db, date: string, planId: string, dayIndex: number, changes: DayChange[]): Promise<void> {
+  await db.withTransactionAsync(() => insertAll(db, date, planId, dayIndex, changes));
+}
+
+async function insertAll(db: Db, date: string, planId: string, dayIndex: number, changes: DayChange[]): Promise<void> {
+  for (const change of changes) {
+    await db.runAsync('INSERT INTO day_changes (date, plan_id, day_index, change_json) VALUES (?, ?, ?, ?)',
+      [date, planId, dayIndex, JSON.stringify(change)]);
+  }
+}
+
+/** Ersetzt alle Anpassungen des Tages. */
+export async function replaceDayChanges(db: Db, date: string, planId: string, dayIndex: number, changes: DayChange[]): Promise<void> {
   await db.withTransactionAsync(async () => {
-    for (const change of changes) {
-      await db.runAsync('INSERT INTO day_changes (date, plan_id, day_index, change_json) VALUES (?, ?, ?, ?)',
-        [date, planId, dayIndex, JSON.stringify(change)]);
-    }
+    await clearDayChanges(db, date, planId, dayIndex);
+    await insertAll(db, date, planId, dayIndex, changes);
   });
 }
 

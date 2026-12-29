@@ -1,7 +1,7 @@
 import { EMPTY_PROFILE } from '../src/db/repositories/profile';
 import { describe, expect, it } from 'vitest';
 import { nutritionStatus, profileStatus, progressStatus, trainingStatus } from '../src/lib/modules';
-import { EMPTY_WEEK, stepsFor, type Week } from '../src/lib/planRules';
+import { stepsFor } from '../src/lib/planRules';
 import { birthYears, HEIGHT_CM, readWithin, WEIGHT_KG } from '../src/lib/profile';
 
 describe('Kacheln der Startseite', () => {
@@ -10,7 +10,7 @@ describe('Kacheln der Startseite', () => {
     expect(trainingStatus(state)).toBe('Heute: Ganzkörper A');
     expect(trainingStatus({ ...state, begun: true })).toBe('Läuft gerade: Ganzkörper A');
     expect(trainingStatus({ ...state, begun: true, finished: true })).toBe('Geschafft: Ganzkörper A');
-    expect(trainingStatus({ ...state, resting: true })).toBe('Heute ist Ruhetag');
+    expect(trainingStatus({ ...state, resting: true })).toBe('Heute darf Pause sein');
   });
 
   it('nennen das letzte Training und die Richtwerte', () => {
@@ -35,17 +35,8 @@ describe('Zahlen im Profil', () => {
 });
 
 describe('Fragen für einen neuen Plan', () => {
-  const none = { goal: null, experience: null };
-  const strength: Week = [{ kind: 'strength', place: 'gym' }, ...EMPTY_WEEK.slice(1)];
-  const cardio: Week = [{ kind: 'cardio', place: 'outside', activity: 'running' }, ...EMPTY_WEEK.slice(1)];
-
   it('lassen weg, was im Profil steht, aber nie die Beschwerden', () => {
-    expect(stepsFor(strength, none)).toEqual(['week', 'goal', 'experience', 'minutes', 'joints', 'note']);
-    expect(stepsFor(strength, { goal: 'muscle', experience: null })).toEqual(['week', 'experience', 'minutes', 'joints', 'note']);
-    expect(stepsFor(strength, { goal: 'muscle', experience: 'advanced' })).toEqual(['week', 'minutes', 'joints', 'note']);
-  });
-
-  it('bleiben ohne Krafttag bei der Dauer', () => {
-    expect(stepsFor(cardio, none)).toEqual(['week', 'cardioMinutes']);
+    expect(stepsFor({ goal: null, experience: null })).toEqual(['goal', 'experience', 'place', 'days', 'minutes', 'joints', 'note']);
+    expect(stepsFor({ goal: 'muscle', experience: 'advanced' })).toEqual(['place', 'days', 'minutes', 'joints', 'note']);
   });
 });

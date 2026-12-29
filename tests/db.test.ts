@@ -3,6 +3,7 @@ import { finishCardio, getCardio, startCardio } from '../src/db/repositories/car
 import { addDayChanges, clearDayChanges, getDayChanges } from '../src/db/repositories/dayChanges';
 import { getExercises } from '../src/db/repositories/exercises';
 import { deleteSet, getAllLogs, getLastWeights, getLastStarted, getLastTrained, getLastWorkout, getPreviousSets, getSets, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
+import { getMovement } from '../src/db/repositories/movement';
 import { getLearned, markLearned } from '../src/db/repositories/learned';
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise, swapInPlan } from '../src/db/repositories/plans';
 import { deleteBodyWeight, EMPTY_PROFILE, getBodyWeights, getProfile, saveBodyWeight, updateProfile } from '../src/db/repositories/profile';
@@ -14,7 +15,7 @@ import type { DayChange, Db, NewSet, Plan } from '../src/db/types';
 import { dayProgress, nextOpenSet, setCount, suggestSet, withLogged } from '../src/lib/workout';
 import { suggestDay } from '../src/lib/week';
 import { formatKg, localDate, parseNumber, pastDay, weekOf } from '../src/lib/format';
-import { memoryDb } from './memoryDb';
+import { memoryDb, saveOldSet } from './memoryDb';
 
 const set = (over: Partial<NewSet> = {}): NewSet => ({
   date: '2026-12-28', planId: SEED_PLAN_ID, dayIndex: 0, exerciseId: 'bench_press', setNumber: 1,
@@ -60,7 +61,7 @@ describe('Update einer installierten App', () => {
     await old.execAsync(MIGRATIONS[0]);
     await old.execAsync('PRAGMA user_version = 1');
     await seed(old);
-    await saveSet(old, set());
+    await saveOldSet(old, set());
     await migrate(old);
     await seed(old);
     expect((await getActivePlan(old))!.days[0].exercises[0].weightSetOn).toBeNull();
@@ -74,8 +75,8 @@ describe('Kennengelernte Übungen', () => {
     for (const sql of MIGRATIONS.slice(0, 6)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 6');
     await seed(old);
-    await saveSet(old, set());
-    await saveSet(old, set({ setNumber: 2 }));
+    await saveOldSet(old, set());
+    await saveOldSet(old, set({ setNumber: 2 }));
     await finishCardio(old, '2026-12-27', SEED_PLAN_ID, 1, 'running', 1800, 5);
     await migrate(old);
     await seed(old);
@@ -100,13 +101,33 @@ describe('Kennengelernte Übungen', () => {
   });
 });
 
+describe('Freies Wochenziel', () => {
+  it('kommt in eine App mit Version 7: Tage, Reihenfolge, Sätze und Ausdauer bleiben', async () => {
+    const old = memoryDb();
+    for (const sql of MIGRATIONS.slice(0, 7)) await old.execAsync(sql);
+    await old.execAsync('PRAGMA user_version = 7');
+    await seed(old);
+    // Der dritte Tag liegt vor dem ersten.
+    for (const [day, weekday] of [[0, 3], [1, 5], [2, 1]]) await old.runAsync('UPDATE plan_days SET weekday = ? WHERE day_index = ?', [weekday, day]);
+    await saveOldSet(old, set());
+    await finishCardio(old, '2026-12-27', SEED_PLAN_ID, 1, 'running', 1800, 5);
+    await migrate(old);
+    const kept = (await getActivePlan(old))!;
+    expect(kept.days.map((d) => d.dayIndex)).toEqual([2, 0, 1]);
+    expect(kept.targetDaysPerWeek).toBe(3);
+    expect(suggestDay(kept, '2026-12-29', await getLastStarted(old, kept.id, '2026-12-29'))).toBe(1);
+    expect(await getAllLogs(old)).toHaveLength(1);
+    expect(await getMovement(old, '2026-12-01', '2026-12-31')).toEqual([{ id: null, date: '2026-12-27', activity: 'running', minutes: 30 }]);
+  });
+});
+
 describe('Suche nach Updates', () => {
   it('kommt in eine App mit Version 5, ohne Plan, Sätze, Profil und Pausenlänge zu verlieren', async () => {
     const old = memoryDb();
     for (const sql of MIGRATIONS.slice(0, 5)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 5');
     await seed(old);
-    await saveSet(old, set());
+    await saveOldSet(old, set());
     await updateProfile(old, { goal: 'strength' });
     await setRestSeconds(old, 150);
     await migrate(old);
@@ -137,7 +158,7 @@ describe('Profil, Körpergewicht und Einstellungen', () => {
     for (const sql of MIGRATIONS.slice(0, 4)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 4');
     await seed(old);
-    await saveSet(old, set());
+    await saveOldSet(old, set());
     await finishCardio(old, '2026-12-27', SEED_PLAN_ID, 1, 'running', 1800, 5);
     await migrate(old);
     await seed(old);
@@ -193,7 +214,7 @@ describe('Anpassungen für einen Tag', () => {
     for (const sql of MIGRATIONS.slice(0, 2)) await old.execAsync(sql);
     await old.execAsync('PRAGMA user_version = 2');
     await seed(old);
-    await saveSet(old, set());
+    await saveOldSet(old, set());
     await migrate(old);
     expect((await getActivePlan(old))!.days).toHaveLength(3);
     expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
@@ -341,7 +362,7 @@ describe('Protokoll', () => {
   });
 
   it('schlägt ohne Wochentage den nächsten Trainingstag vor', async () => {
-    const suggested = async (today: string) => suggestDay(plan, today, await getLastStarted(db, plan.id, today)).dayIndex;
+    const suggested = async (today: string) => suggestDay(plan, today, await getLastStarted(db, plan.id, today));
     expect(await suggested('2026-12-28')).toBe(0);
     await saveSet(db, set());
     expect(await suggested('2026-12-28')).toBe(0);
@@ -364,7 +385,7 @@ describe('Startseite', () => {
     await saveSet(db, set({ dayIndex: 1, exerciseId: 'lat_pulldown' }));
     await saveSet(db, set({ dayIndex: 1, exerciseId: 'lat_pulldown', setNumber: 2 }));
     await saveSet(db, set({ date: '2026-12-30', dayIndex: 2 }));
-    expect(await getLastWorkout(db, plan.id, '2026-12-30')).toEqual({ date: '2026-12-28', dayIndex: 1, setCount: 2 });
+    expect(await getLastWorkout(db, plan.id, '2026-12-30')).toEqual({ date: '2026-12-28', dayIndex: 1, setCount: 2, mini: false });
   });
 
   it('zählt zusätzliche Sätze nicht zum Tagesziel', async () => {

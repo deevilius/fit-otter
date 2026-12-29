@@ -61,6 +61,9 @@ export interface Targets {
   targetWeightKg: number;
 }
 
+/** Warum eine Übung heute leichter ist. Solche Sätze sagen nichts über die Leistung. */
+export type Eased = 'lighter' | 'mini';
+
 export interface PlanExercise extends Targets {
   id: number;
   dayIndex: number;
@@ -68,6 +71,8 @@ export interface PlanExercise extends Targets {
   weightSetOn: string | null;
   /** Heute schon trainiert, steht aber nach einem Tausch nicht mehr im Training. */
   replaced?: true;
+  /** Heute bewusst leichter. Es gelten die Zielwerte, nicht die Werte der letzten Einheit. */
+  eased?: Eased;
   exercise: Exercise;
 }
 
@@ -75,6 +80,7 @@ export interface LastWorkout {
   date: string;
   dayIndex: number;
   setCount: number;
+  mini: boolean;
 }
 
 export interface Cardio {
@@ -85,12 +91,18 @@ export interface Cardio {
 export interface PlanDay {
   dayIndex: number;
   name: string;
-  /** 0 = Montag. `null` in Plänen ohne feste Wochentage. */
-  weekday: number | null;
   place: Place | CardioPlace | null;
   /** Nur an Ausdauertagen. Sie haben keine Übungen. */
   cardio: Cardio | null;
   exercises: PlanExercise[];
+}
+
+/** Bewegung, die neben dem Plan eingetragen wurde, oder ein abgeschlossenes Ausdauertraining (`id` null). */
+export interface Movement {
+  id: number | null;
+  date: string;
+  activity: Activity;
+  minutes: number;
 }
 
 /** Ein Ausdauertraining. Die Uhr läuft, solange `runningSince` (Millisekunden) gesetzt ist. */
@@ -109,6 +121,7 @@ export interface CardioLog {
 export interface Plan {
   id: string;
   name: string;
+  /** Das Wochenziel: an so vielen Tagen möchte die Person trainieren. */
   targetDaysPerWeek: number;
   /** Unbekannt bei Plänen aus älteren Versionen. */
   createdOn: string | null;
@@ -125,7 +138,6 @@ export interface NewPlan {
   name: string;
   days: {
     name: string;
-    weekday?: number;
     place?: Place | CardioPlace;
     cardio?: Cardio;
     exercises: (Targets & { exerciseId: string; weightSetOn: string | null })[];
@@ -142,6 +154,7 @@ export interface NewSet {
   reps: number;
   rir: number | null;
   painFlag: Joint | null;
+  eased?: Eased;
 }
 
 export interface LoggedSet extends NewSet {
@@ -172,10 +185,27 @@ export interface Suggestion extends NewSuggestion {
 
 /** Geänderte Satzzahl. Sie gilt nur, solange an dieser Stelle eine Übung aus `exerciseIds` steht. */
 export interface DaySets { itemId: number; exerciseIds: string[]; targetSets: number }
-/** Eine Anpassung, die nur für einen Tag gilt. `itemId` ist die Zeile in `plan_exercises`, 0 Sätze heißt auslassen. */
+/** Was auf der Trainingsseite für heute eingestellt ist. */
+export interface DaySetup {
+  /** `null`: wie im Plan. */
+  place: Place | null;
+  /** Stellen, die heute zwicken. */
+  joints: Joint[];
+  shorter: boolean;
+  lighter: boolean;
+  /** Fünf Minuten statt des geplanten Trainings. */
+  mini: boolean;
+}
+/**
+ * Eine Anpassung, die nur für einen Tag gilt. `itemId` ist die Zeile in `plan_exercises`, 0 Sätze heißt auslassen.
+ * `spare` merkt sich nur, was heute wehtut. `setup` gibt es höchstens einmal, mit allem, was aus der Einstellung folgt.
+ */
 export type DayChange =
-  | { type: 'swap_exercise'; itemId: number; fromExerciseId: string; toExerciseId: string; targets: Targets }
-  | { type: 'shorten_workout'; sets: DaySets[] };
+  | { type: 'swap_exercise'; itemId: number; fromExerciseId: string; toExerciseId: string; targets: Targets; eased?: Eased }
+  | { type: 'shorten_workout'; sets: DaySets[] }
+  | { type: 'spare'; joints: Joint[] }
+  | { type: 'mini'; items: { exerciseId: string; targets: Targets }[] }
+  | { type: 'setup'; setup: DaySetup; changes: DayChange[] };
 
 /** Der Teil von expo-sqlite, den die Repositories brauchen. Tests nutzen node:sqlite dahinter. */
 export interface Db {

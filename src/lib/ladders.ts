@@ -1,4 +1,4 @@
-import type { DayChange, Exercise, Joint, Plan, PlanDay, PlanExercise, Targets } from '../db/types';
+import type { DayChange, Exercise, Joint, MuscleGroup, Plan, PlanDay, PlanExercise, Targets } from '../db/types';
 
 /**
  * Leitern: dieselbe Bewegung von leicht nach schwer. Alle Stufen belasten dieselben Gelenke, damit ein Aufstieg keine
@@ -34,6 +34,15 @@ export function oneStepEach(exercises: Exercise[], easy: boolean, wanted: string
     return !ladder || kept.get(ladder) === e.id;
   });
 }
+
+/** Grundbewegung je Muskelgruppe. Beim Ortswechsel bleibt sie erhalten. */
+const MOVEMENT: Record<MuscleGroup, 'push' | 'pull' | 'squat' | 'hip' | 'calves' | 'core'> = {
+  chest: 'push', shoulders: 'push', triceps: 'push', back: 'pull', biceps: 'pull', quads: 'squat', hamstrings: 'hip', glutes: 'hip', calves: 'calves', core: 'core',
+};
+export const movementOf = (e: Exercise) => MOVEMENT[e.muscleGroup];
+
+/** Die zuletzt trainierte Stufe jeder Leiter. `trained` ist nach Datum sortiert, das Neueste am Ende. */
+export const currentSteps = (trained: string[]) => LADDERS.flatMap(({ steps }) => trained.filter((id) => steps.includes(id)).at(-1) ?? []);
 
 const HOLDS = new Set(['knee_plank', 'plank']);
 /** Halteübungen laufen auf Zeit. Ihre Wiederholungen sind Sekunden. */
@@ -105,7 +114,7 @@ export function introEdits(plan: Plan, item: PlanExercise, after: AfterIntro): I
   const from = item.exercise.id;
   const planned = plan.days.flatMap((d) => d.exercises).find((e) => e.id === item.id && e.exercise.id === from);
   const { targetRepsMin, targetRepsMax } = item;
-  const swapToday = (toExerciseId: string, targets: Targets): DayChange => ({ type: 'swap_exercise', itemId: item.id, fromExerciseId: from, toExerciseId, targets });
+  const swapToday = (toExerciseId: string, targets: Targets): DayChange => ({ type: 'swap_exercise', itemId: item.id, fromExerciseId: from, toExerciseId, targets, eased: item.eased });
   if (after?.type === 'step') {
     const toId = after.to.id;
     if (!planned) return { step: null, targets: null, today: [swapToday(toId, stepTargets(item, after.to))] };
@@ -115,6 +124,12 @@ export function introEdits(plan: Plan, item: PlanExercise, after: AfterIntro): I
       today: item.targetSets < planned.targetSets
         ? [{ type: 'shorten_workout', sets: [{ itemId: item.id, exerciseIds: [toId], targetSets: item.targetSets }] }] : [],
     };
+  }
+  if (after?.type === 'weight' && planned && item.eased) {
+    // Heute ist es ohnehin leichter als im Plan. War selbst das zu schwer, sinkt auch der Plan.
+    const today = [swapToday(from, { targetSets: item.targetSets, targetRepsMin, targetRepsMax, targetWeightKg: after.kg })];
+    const { targetSets, targetRepsMin: min, targetRepsMax: max } = planned;
+    return { step: null, today, targets: after.kg < item.targetWeightKg ? { targetSets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: after.kg } : null };
   }
   if (after?.type === 'weight') {
     const targets = { targetSets: (planned ?? item).targetSets, targetRepsMin, targetRepsMax, targetWeightKg: after.kg };

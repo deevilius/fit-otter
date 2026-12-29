@@ -101,7 +101,7 @@ describe('Nach dem Kennenlernen', () => {
 });
 
 describe('Speichern nach dem Kennenlernen', () => {
-  const plan: Plan = { id: 'p', name: 'Test', targetDaysPerWeek: 1, createdOn: null, days: [{ dayIndex: 0, name: 'A', weekday: null, place: null, cardio: null, exercises: [row('goblet_squat', 12)] }] };
+  const plan: Plan = { id: 'p', name: 'Test', targetDaysPerWeek: 1, createdOn: null, days: [{ dayIndex: 0, name: 'A', place: null, cardio: null, exercises: [row('goblet_squat', 12)] }] };
   const wallPlan: Plan = { ...plan, days: [{ ...plan.days[0], exercises: [row('wall_push_up')] }] };
   const table = { type: 'step' as const, to: find('table_push_up') };
 

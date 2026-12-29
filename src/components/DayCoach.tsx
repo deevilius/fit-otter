@@ -35,6 +35,9 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
 
   const showCards = async (readings: DayReading[]) => {
     const known = await knownWeights();
+    // Auch ohne Vorschlag gemerkt: Ein späterer Ortswechsel soll keine Übung bringen, die dieselbe Stelle belastet.
+    const joints = [...new Set(readings.filter((r) => r.meaning === 'pain' && !r.sore).flatMap((r) => r.term.joints))];
+    if (joints.length > 0) await adjustDay([{ type: 'spare', joints }]).catch((e) => console.warn('Die Beschwerden konnten nicht gemerkt werden.', e));
     setSettled([]);
     setAccepted(0);
     setFailed(false);

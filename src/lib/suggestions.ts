@@ -1,4 +1,4 @@
-import type { Exercise, Joint, LoggedSet, NewSuggestion, Plan, PlanExercise, Suggestion, SuggestionChange, Targets } from '../db/types';
+import type { Exercise, Joint, LoggedSet, NewSuggestion, Place, Plan, PlanExercise, Suggestion, SuggestionChange, Targets } from '../db/types';
 import { formatKg } from './format';
 import { JOINT } from './labels';
 import { isHold, ladderOf, neighbour, sameCount, stepTargets, usualReps } from './ladders';
@@ -60,15 +60,20 @@ function onPlateau(sessions: Session[]): boolean {
   return recent.every((s) => heaviest(s) === heaviest(start) && performance(s) <= performance(start) + 1e-9);
 }
 
+/** Ort eines Krafttags. Kennt der Plan ihn nicht, zählen die Geräte im Plan. */
+export function placeOf(plan: Plan, dayIndex: number): Place {
+  const planned = plan.days.flatMap((d) => d.exercises.map((e) => e.exercise));
+  return strengthPlace(plan.days.find((d) => d.dayIndex === dayIndex)) ?? (planned.some((e) => ['barbell', 'machine', 'cable'].includes(e.equipment)) ? 'gym'
+    : planned.some((e) => e.equipment === 'dumbbell') ? 'dumbbells' : 'none');
+}
+
 /**
- * Ersatz für die gleiche Muskelgruppe, der `painful` nicht belastet und am Ort des Trainingstags möglich ist. Kennt der Plan
- * den Ort nicht, zählen die Geräte im Plan.
+ * Ersatz für die gleiche Muskelgruppe, der `painful` nicht belastet und am Ort des Trainingstags möglich ist.
  * Belastet der Plan ein Gelenk gar nicht, bleibt es dabei: Es kann im Interview ausgeschlossen worden sein.
  */
 export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, painful: Joint[], dayIndex: number): Exercise | null {
   const planned = plan.days.flatMap((d) => d.exercises.map((e) => e.exercise));
-  const place = strengthPlace(plan.days.find((d) => d.dayIndex === dayIndex)) ?? (planned.some((e) => ['barbell', 'machine', 'cable'].includes(e.equipment)) ? 'gym'
-    : planned.some((e) => e.equipment === 'dumbbell') ? 'dumbbells' : 'none');
+  const place = placeOf(plan, dayIndex);
   const loaded = new Set(planned.flatMap((e) => e.jointStress));
   const sameDay = new Set(plan.days.filter((d) => d.exercises.some((e) => e.exercise.id === old.id))
     .flatMap((d) => d.exercises.map((e) => e.exercise.id)));

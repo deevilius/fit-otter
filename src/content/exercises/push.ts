@@ -16,7 +16,7 @@ export const PUSH: Record<string, Guide> = {
       'Drück dich ruhig zurück, bis die Arme fast gestreckt sind.',
     ],
     cue: 'Mach dich steif wie ein Brett.',
-    mistake: 'Der Po bleibt hinten oder der Bauch hängt durch. Dann arbeitet nur der Hals nach vorn.',
+    mistake: 'Der Po bleibt hinten oder der Bauch hängt durch. Dann bewegt sich nur der Kopf zur Wand.',
     checks: [
       { question: 'Blieb dein Körper von Kopf bis Ferse gerade?', tip: 'Spann Bauch und Po an, bevor du dich zur Wand senkst.' },
       { question: 'Blieben die Schultern weg von den Ohren?', tip: 'Zieh die Schultern vor jeder Wiederholung bewusst nach unten.' },

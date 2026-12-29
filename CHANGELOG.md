@@ -4,11 +4,19 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Wochenziel statt fester Tage: Du legst fest, an wie vielen Tagen du dich bewegen möchtest, welche das sind, ist egal. Die Trainings im Plan wechseln sich ab, „verpasst“ gibt es nicht mehr. Nach einem Krafttag schlägt die App eine Pause vor
+- Ort heute: Ein Tipp tauscht jede Übung gegen eine passende fürs Studio oder für zu Hause
+- „Kürzer“, „Leichter“ und „Etwas zwickt“ passen das heutige Training sofort an und lassen sich einzeln zurücknehmen. Ein leichterer Tag ändert deine Gewichte fürs nächste Mal nicht
+- „Nur 5 Minuten“: drei leichte Übungen ohne Geräte für Tage, an denen sonst nichts geht. Zählt voll fürs Wochenziel, das geplante Training kommt danach noch dran
+- Spaziergang, Radfahren, Joggen und andere Bewegung ab 10 Minuten eintragen, auch das zählt
+- Neue Pläne fragen nach Ort, Wochenziel und Dauer (10 bis 45 Minuten) und bestehen aus Krafttraining. Ausdauer trägst du frei ein. Dein jetziger Plan bleibt mit allen Tagen, auch den Ausdauertagen
+- Trainingsdauer genauer geschätzt: Weniger Sätze zählen jetzt auch kürzer
+- Ernährung rechnet Ausdauer aus dem, was du in den letzten vier Wochen eingetragen hast, nicht mehr aus dem Plan
 - Übungen lernen: 30 Übungen für zu Hause, mit Kurzhanteln und an Studiogeräten werden von einer bewegten Figur vorgemacht. Vor dem ersten Satz lernst du sie in drei Schritten kennen und prüfst dich mit zwei Fragen selbst. „Wie geht das?“ zeigt die Anleitung jederzeit wieder
 - 14 neue Übungen ohne Geräte, vom Liegestütz an der Wand bis zum Unterarmstütz
 - Leitern: Ist eine Übung ohne Gewicht zu leicht oder zu schwer, wechselst du auf die passende Stufe. Nach zwei guten Trainings schlägt die App die nächste vor
 - Halteübungen laufen mit einer Uhr und zählen in Sekunden
-- Neue Pläne für Einsteiger beginnen zu Hause mit den leichtesten Stufen
+- Neue Pläne für Einsteiger beginnen zu Hause mit den leichtesten Stufen. Pike-Liegestütze kommen darin nur noch auf Wunsch vor
 - Die KI auf dem Gerät entfällt. Pläne und Anpassungen entstehen nach festen Regeln, ohne Download und Wartezeit. War die KI geladen, gibt die App nach dem Update 1,1 GB Speicher frei
 - Behoben: Ein doppelter Tipp auf „Training anpassen“ schließt den Warnhinweis bei Brustschmerzen oder Schwindel nicht mehr ungelesen
 

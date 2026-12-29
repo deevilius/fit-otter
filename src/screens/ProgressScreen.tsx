@@ -73,8 +73,8 @@ export default function ProgressScreen() {
         {data && data.workouts.length > 0 && (
           <Section title={data.workouts.length === 1 ? '1 Training' : `${data.workouts.length} Trainings`}>
             <View>
-              {(all.workouts ? data.workouts : data.workouts.slice(0, SHORT)).map((w) => (
-                <View key={`${w.date}-${w.planId}-${w.dayIndex}-${w.seconds === null}`} style={[s.item, s.row]} accessible>
+              {(all.workouts ? data.workouts : data.workouts.slice(0, SHORT)).map((w, i) => (
+                <View key={`${w.date}-${w.planId}-${w.dayIndex}-${i}`} style={[s.item, s.row]} accessible>
                   <View style={s.flex}>
                     <Text style={s.name}>{w.name}</Text>
                     <Text style={s.small}>{fullDate(w.date)}</Text>

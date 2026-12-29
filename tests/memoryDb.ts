@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { Db } from '../src/db/types';
+import type { Db, NewSet } from '../src/db/types';
 
 export function memoryDb(): Db {
   const raw = new DatabaseSync(':memory:');
@@ -14,3 +14,8 @@ export function memoryDb(): Db {
     },
   };
 }
+
+/** Satz, wie ihn frühere Versionen gespeichert haben. `saveSet` kennt nur das neueste Schema. */
+export const saveOldSet = (db: Db, s: NewSet) => db.runAsync(
+  'INSERT INTO workout_logs (date, plan_id, day_index, exercise_id, set_number, weight_kg, reps, rir, pain_flag) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  [s.date, s.planId, s.dayIndex, s.exerciseId, s.setNumber, s.weightKg, s.reps, s.rir, s.painFlag]);

@@ -1,33 +1,26 @@
-import type { CardioLog, Plan, PlanDay } from '../db/types';
-import { weekOf } from './format';
+import type { CardioLog, Plan } from '../db/types';
+import { dayBefore } from './format';
 
-export const weekdayOf = (iso: string) => weekOf(iso).indexOf(iso);
-
-export interface Suggested {
-  dayIndex: number;
-  /** Heute ist nichts geplant. `dayIndex` ist dann das nächste Training. */
-  resting: boolean;
-}
-
-/** Heute begonnenes Training oder eine noch offene Uhr, sonst das für heute geplante, sonst das nächste. `last` ist das zuletzt begonnene. */
-export function suggestDay(plan: Plan, today: string, last: { date: string; dayIndex: number; open?: boolean } | null): Suggested {
-  const { days } = plan;
+/** Heute begonnenes Training oder eine noch offene Uhr, sonst das nächste in der Reihe. `last` ist das zuletzt begonnene. */
+export function suggestDay({ days }: Plan, today: string, last: { date: string; dayIndex: number; open?: boolean } | null): number {
   const position = days.findIndex((d) => d.dayIndex === last?.dayIndex);
-  if (last && (last.open || last.date === today) && position >= 0) return { dayIndex: last.dayIndex, resting: false };
-  const fixed = days.filter((d) => d.weekday !== null);
-  if (fixed.length === 0) return { dayIndex: days[(position + 1) % days.length].dayIndex, resting: false };
-  const weekday = weekdayOf(today);
-  const ahead = (d: PlanDay) => (d.weekday! - weekday + 7) % 7;
-  const next = fixed.reduce((a, b) => (ahead(b) < ahead(a) ? b : a));
-  return { dayIndex: next.dayIndex, resting: ahead(next) > 0 };
+  if (last && (last.open || last.date === today) && position >= 0) return last.dayIndex;
+  return days[(position + 1) % days.length].dayIndex;
 }
 
-/** Jüngstes Training dieser Woche, das vor heute geplant war und nicht gemacht wurde. `done` sind die trainierten Tage der Woche. */
-export function missedDay(plan: Plan, today: string, done: number[]): PlanDay | null {
-  const week = weekOf(today);
-  return plan.days.filter((d) => d.weekday !== null && week[d.weekday] < today && week[d.weekday] >= (plan.createdOn ?? '') && !done.includes(d.dayIndex))
-    .sort((a, b) => b.weekday! - a.weekday!)[0] ?? null;
-}
+/** Nach einem Krafttag gestern tut heute eine Pause gut. Das ist nur ein Hinweis. */
+export const restSuggested = (today: string, lastStrength: string | null, trainedDates: string[]) =>
+  lastStrength === dayBefore(today) && !trainedDates.includes(today);
+
+export const WEEK_GOALS = [1, 2, 3, 4, 5];
+/** Stand des Wochenziels. Jeder Tag mit Training oder Bewegung zählt einmal. */
+export const weekGoal = (plan: Pick<Plan, 'targetDaysPerWeek'>, trainedDates: string[]) =>
+  ({ done: trainedDates.length, goal: plan.targetDaysPerWeek, reached: trainedDates.length >= plan.targetDaysPerWeek });
+
+/** Ab so vielen Minuten zählt Bewegung neben dem Plan als Training. */
+export const MIN_ACTIVITY_MINUTES = 10;
+export const validActivityMinutes = (minutes: number | null): minutes is number =>
+  minutes !== null && Number.isInteger(minutes) && minutes >= MIN_ACTIVITY_MINUTES && minutes <= 600;
 
 /** Minuten zum Anzeigen, mindestens eine. */
 export const minutesOf = (seconds: number) => Math.max(1, Math.round(seconds / 60));

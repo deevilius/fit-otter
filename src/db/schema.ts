@@ -132,6 +132,18 @@ export const MIGRATIONS: string[] = [
   );
   INSERT INTO learned_exercises (exercise_id, learned_on) SELECT exercise_id, MIN(date) FROM workout_logs GROUP BY exercise_id;
   `,
+  // Bewegung neben dem Plan, zum Beispiel ein Spaziergang.
+  `
+  CREATE TABLE activities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    activity TEXT NOT NULL,
+    minutes INTEGER NOT NULL
+  );
+  CREATE INDEX idx_activities_date ON activities (date);
+  `,
+  // Sätze an einem bewusst leichteren Tag ('lighter') oder aus dem 5-Minuten-Mini ('mini').
+  `ALTER TABLE workout_logs ADD COLUMN eased TEXT;`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

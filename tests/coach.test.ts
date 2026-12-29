@@ -6,7 +6,7 @@ import type { LoggedSet, Plan, PlanDay } from '../src/db/types';
 import {
   applyDayChanges, describeRequest, findMinutes, proposeDay, readClearly, readDayNote, soundsIll, soundsSerious, soundsTired, unknownPain, type DayReading, type DayRequest,
 } from '../src/lib/dayRules';
-import { nextOpenSet } from '../src/lib/workout';
+import { dayMinutes, nextOpenSet } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
 
 let plan: Plan;
@@ -104,7 +104,7 @@ describe('Vorschläge für heute', () => {
     const items = after('Schulter zwickt, habe nur 35 Minuten');
     expect(ids(items)).toEqual(['leg_press', 'chest_press_machine', 'seated_row', 'face_pull', 'crunch_machine'].slice(0, items.length));
     expect(items.some((i) => i.exercise.jointStress.includes('shoulder'))).toBe(false);
-    expect(items.reduce((sum, i) => sum + i.exercise.avgDurationMin, 0)).toBeLessThanOrEqual(38);
+    expect(dayMinutes(items)).toBeLessThanOrEqual(37);
     // Grundübungen verlieren erst Sätze, wenn die Zusatzübungen nichts mehr hergeben.
     expect(items.filter((i) => ['leg_press', 'chest_press_machine', 'seated_row'].includes(i.exercise.id)).every((i) => i.targetSets === 3)).toBe(true);
   });

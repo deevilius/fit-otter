@@ -22,6 +22,15 @@ Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Übungen, Sätze
 
 Bis 0.4.0 half dabei ein Sprachmodell auf dem Gerät. Die Datei mit 1,1 GB löscht `src/update/updater.ts` beim ersten Start nach dem Update.
 
+## Woche und Tag
+
+- Pläne haben keine Wochentage mehr. `suggestDay` in `src/lib/week.ts` nimmt das nächste Training in der Reihe. Die alte Spalte `weekday` bestimmt nur noch die Reihenfolge in Plänen aus früheren Versionen.
+- Das Wochenziel steht in `workout_plans.target_days_per_week`. Jeder Tag mit einem Satz, einem Ausdauertraining oder eingetragener Bewegung (Tabelle `activities`) zählt einmal.
+- Ort, „Kürzer“, „Leichter“, „Etwas zwickt“ und das Mini sind Schalter (`DaySetup`). `arrangeDay` in `src/lib/daySetup.ts` rechnet bei jedem Tipp alles neu ab dem Plan und speichert Schalter und Folgen als einen Eintrag `setup` in `day_changes`. Begonnene Übungen und Änderungen aus Coach oder Kennenlernen bleiben erhalten.
+- Beim Ortswechsel bleibt die Bewegung (`movementOf`), bei Leitern gilt die zuletzt trainierte Stufe.
+- Sätze von einem leichteren Tag oder einem Mini zählen für Verlauf und Wochenziel, aber nicht für Vorschläge und Gewichte (Spalte `eased` in `workout_logs`). Ein Mini rückt die Reihe nicht weiter, das volle Training kommt danach noch dran.
+- `avgDurationMin` im Katalog gilt für drei Sätze, `minutesFor` rechnet um.
+
 ## Übungen erklären
 
 - `src/content/exercises` enthält je Übung Posen, drei Schritte, Merksatz, häufigsten Fehler, zwei Fragen zum Selbst-Check und die Quelle. `related` steht an Quellen, die nur eine ähnliche Variante beschreiben. Übungen ohne Eintrag laufen wie bisher ohne Anleitung.
@@ -44,7 +53,7 @@ Profil, Körpergewicht und Einstellungen liegen in der SQLite-Datenbank. Eine Ä
 
 - Grundumsatz nach [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/), ohne Angabe zum Geschlecht der Mittelwert beider Formeln
 - Alltag als PAL 1,4, 1,6 oder 1,8 nach der [DGE](https://www.dge.de/wissenschaft/referenzwerte/energie/)
-- Training aus dem Plan mit MET-Werten aus dem [Compendium of Physical Activities 2024](https://pacompendium.com/), abzüglich des Verbrauchs in Ruhe
+- Ausdauer aus der eingetragenen Bewegung der letzten vier Wochen, Kraft aus den trainierten Tagen oder dem Rest des Wochenziels, mindestens aber das geplante Krafttraining. Die MET-Werte stammen aus dem [Compendium of Physical Activities 2024](https://pacompendium.com/), abgezogen ist der Verbrauch in Ruhe
 - Beim Ziel „Fit werden und abnehmen“ 15 % weniger, höchstens 500 kcal und nicht unter 1500 kcal. Die [Adipositas-Leitlinie](https://register.awmf.org/de/leitlinien/detail/050-001) nennt etwa 500 bis 600 kcal, die App bleibt darunter. Unter BMI 20 und ab 65 Jahren wird nichts abgezogen. Diese Grenzen sind eigene, vorsichtige Festlegungen. Bei Untergewicht (BMI unter 18,5) verweist die App an die Arztpraxis
 - Eiweiß 1,6 g je kg mit Krafttraining ([Morton 2018](https://pubmed.ncbi.nlm.nih.gov/28698222/)), sonst 0,8 g, ab 65 Jahren 1 g. Es zählt höchstens das Gewicht bei BMI 30, ebenfalls eine eigene Festlegung
 
@@ -73,7 +82,7 @@ Offene Vorschläge werden jedes Mal neu berechnet. Eine Entscheidung gilt für d
 
 ## Coach
 
-„Heute anpassen“ unter Training und während des Trainings unter „Problem?“ liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
+„Etwas anderes beschreiben“ unter „Etwas zwickt“ und während des Trainings „Heute anpassen“ unter „Problem?“ liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
 
 1. `src/lib/dayRules.ts` erkennt Zeitangaben, Müdigkeit und eindeutige Sätze wie „Beinpresse ist besetzt“ selbst.
 2. Unklare Begriffe bekommen eine Vorauswahl (`readDayNote`), die Person prüft sie.
