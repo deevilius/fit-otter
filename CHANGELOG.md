@@ -4,6 +4,8 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+## 0.4.0 (2026-12-29)
+
 - Updates direkt in der App: Fitaroo sucht einmal am Tag nach einer neuen Version und zeigt sie auf der Startseite an. Unter „Einstellungen“ lädst und installierst du sie, ohne den Browser zu öffnen. Deine Trainingsdaten bleiben erhalten
 - Die automatische Suche lässt sich in den Einstellungen ausschalten
 
