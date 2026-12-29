@@ -4,6 +4,9 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Updates direkt in der App: Fitaroo sucht einmal am Tag nach einer neuen Version und zeigt sie auf der Startseite an. Unter „Einstellungen“ lädst und installierst du sie, ohne den Browser zu öffnen. Deine Trainingsdaten bleiben erhalten
+- Die automatische Suche lässt sich in den Einstellungen ausschalten
+
 ## 0.3.0 (2026-12-29)
 
 - Die App heißt jetzt Fitaroo und hat ein neues Symbol. Android behandelt sie als neue App: Sie installiert sich neben der alten App „Fitness“ und übernimmt deren Trainingsdaten nicht

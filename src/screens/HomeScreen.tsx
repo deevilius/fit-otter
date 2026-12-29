@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Taro } from '../components/Taro';
 import { ModuleTile } from '../components/ui';
+import { UpdateCard } from '../components/UpdateCard';
 import { longDate } from '../lib/format';
 import { moodFor } from '../lib/taro';
 import { nutritionStatus, profileStatus, progressStatus, trainingStatus } from '../lib/modules';
@@ -27,6 +28,7 @@ export default function HomeScreen() {
         </View>
         {!Object.values(pain).some(Boolean) && <Taro mood={moodFor(resting ? 'restDay' : finished ? 'finished' : 'start')} height={104} />}
       </View>
+      <UpdateCard />
       <ModuleTile large label="Training" icon="barbell" status={trainingStatus(state)} onPress={() => router.navigate('/training')} />
       <View style={s.tiles}>
         <ModuleTile label="Fortschritt" icon="trending-up" status={progressStatus(lastTrained, today)} onPress={() => router.navigate('/progress')} />

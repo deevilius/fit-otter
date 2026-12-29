@@ -89,6 +89,21 @@ Lösche die App erst, wenn dort `Package de.fitaroo.app with result: Success` st
 
 Android behält nur die neueste Sicherung. Erscheint nach der Neuinstallation nur der Beispielplan, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren, dabei zählt der `versionCode`) und installiere erneut.
 
+## Update aus der App
+
+Beim Release entsteht neben der Webseite `update.json` mit Version, `versionCode`, Größe, Prüfsumme und Neuerungen. Die App fragt die Datei höchstens einmal am Tag von selbst ab (`src/update/updater.ts`) und vergleicht den `versionCode` mit ihrem eigenen. Ohne Netz bleibt sie still und versucht es beim nächsten Öffnen wieder.
+
+Die APK kommt aus dem GitHub-Release der gefundenen Version. Stimmen Größe und SHA-256, öffnet die App den Installationsdialog von Android. Dafür braucht sie die Berechtigung `REQUEST_INSTALL_PACKAGES`, die man beim ersten Mal erteilt. Ohne Nachfrage kann sich die App nicht aktualisieren. Web, iOS und Expo Go zeigen nur die Version.
+
+Zum Testen auf dem Handy den Workflow „Release“ von Hand starten, solange der `versionCode` noch dem letzten Release entspricht. Die Test-APK lässt sich darüber installieren und findet danach das nächste Release.
+
+Kommt die App in den Play Store:
+
+- Google verbietet dort eigene Updates. Die Play-Version braucht einen Build ohne `REQUEST_INSTALL_PACKAGES` und mit `installedCode = null`, dann verschwinden Suche und Hinweis.
+- Lade bei Play App Signing den vorhandenen Signaturschlüssel hoch. Mit einem neuen Schlüssel müsste man die App deinstallieren und verlöre die Trainingsdaten.
+
+Google weitet die Entwicklerprüfung für Apps von außerhalb des Play Stores [ab 2027 weltweit aus](https://developer.android.com/developer-verification). Einen Termin für Deutschland gab es im Dezember 2026 noch nicht. Für kleine Projekte gibt es kostenlose Konten für bis zu 50 Geräte.
+
 ## Versionen
 
 Bis die App ausgereift ist, zählen die Versionen ab 0.1.0:

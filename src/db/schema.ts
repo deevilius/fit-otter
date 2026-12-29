@@ -117,6 +117,13 @@ export const MIGRATIONS: string[] = [
   );
   INSERT INTO settings (id) VALUES (1);
   `,
+  // Suche nach Updates der App: eingeschaltet, zuletzt gesucht am, gefundenes Update als JSON, mit „Später“ ausgeblendeter versionCode.
+  `
+  ALTER TABLE settings ADD COLUMN update_check INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE settings ADD COLUMN update_checked_on TEXT;
+  ALTER TABLE settings ADD COLUMN update_found TEXT;
+  ALTER TABLE settings ADD COLUMN update_dismissed INTEGER;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

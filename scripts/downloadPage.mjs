@@ -118,7 +118,8 @@ export function downloadPage({ version, date, notes, size }) {
         <li>Fragt Android nach, erlaube dem Browser, Apps zu installieren.</li>
         <li>„Installieren“ antippen.</li>
       </ol>
-      <p style="margin: 12px 0 0">Für ein Update installierst du die neue Version über die alte. Deinstalliere die App vorher nicht, sonst können Trainingsdaten verloren gehen.</p>
+      <p style="margin: 12px 0 0">Gibt es eine neue Version, zeigt Fitaroo sie auf der Startseite an, und du installierst sie direkt aus der App. Kennt deine Version das noch nicht, lade die neue hier und installiere sie über die alte. Deinstalliere die App vorher nicht, sonst können Trainingsdaten verloren gehen.</p>
+      <p style="margin: 12px 0 0">Für die Suche nach Updates fragt die App höchstens einmal am Tag von selbst bei GitHub nach. Trainingsdaten sendet sie dabei nicht, und du kannst die Suche in den Einstellungen ausschalten.</p>
       <p style="margin: 12px 0 0">Fitaroo hieß früher „Fitness“. Eine alte App bleibt daneben installiert, ihre Trainingsdaten übernimmt Fitaroo nicht.</p>
     </section>
     <section>
