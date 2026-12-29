@@ -4,6 +4,8 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+## 0.1.0 (2026-12-29)
+
 - Die Versionsnummern beginnen neu bei 0.1.0, weil die App noch am Anfang steht. Du installierst das Update wie gewohnt über 1.3.0, deine Daten bleiben erhalten
 - Neue Startseite mit Modulen: Training, Fortschritt, Ernährung, Profil und Einstellungen. Woche, heutiges Training und Plan liegen jetzt unter „Training“. Die Leiste am unteren Rand entfällt, zurück geht es oben links
 - Fortschritt: vergangene Trainings, Verlauf je Übung und Körpergewicht, ohne dass du etwas zusätzlich eintragen musst
