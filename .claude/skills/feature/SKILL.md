@@ -1,6 +1,6 @@
 ---
 name: feature
-description: Ablauf für eine neue Funktion oder Fehlerbehebung in der App Fit Otter, vom Branch bis zum Pull Request. Verwenden, wenn App-Verhalten geändert werden soll.
+description: Ablauf für eine neue Funktion oder Fehlerbehebung in der App Fitaroo, vom Branch bis zum Pull Request. Verwenden, wenn App-Verhalten geändert werden soll.
 argument-hint: "[Was sich ändern soll]"
 ---
 

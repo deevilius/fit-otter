@@ -1,6 +1,6 @@
 ---
 name: app-tester
-description: Bedient die Web-Version der App Fit Otter im Browser und prüft einen beschriebenen Ablauf in Handygröße. Nach Änderungen an Oberfläche, Store oder Datenbank einsetzen.
+description: Bedient die Web-Version der App Fitaroo im Browser und prüft einen beschriebenen Ablauf in Handygröße. Nach Änderungen an Oberfläche, Store oder Datenbank einsetzen.
 disallowedTools: Edit, Write, NotebookEdit
 ---
 

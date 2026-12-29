@@ -1,8 +1,8 @@
-# Fit Otter
+# Fitaroo
 
 Offline-Trainings-App für Android (später iOS): Expo, TypeScript, SQLite, Zustand.
 
-Die App zum Herunterladen gibt es ab dem ersten Release auf https://deevilius.github.io/fit-otter/.
+Die App zum Herunterladen gibt es ab dem ersten Release auf https://deevilius.github.io/fitaroo/.
 
 ## Lokal starten
 

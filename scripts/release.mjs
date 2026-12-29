@@ -44,7 +44,7 @@ if (command === 'pre') {
   const page = downloadPage({ version, date, notes: currentNotes(), size: statSync(argument).size });
   mkdirSync(target, { recursive: true });
   writeFileSync(join(target, 'index.html'), page);
-  copyFileSync(argument, join(target, 'fit-otter.apk'));
+  copyFileSync(argument, join(target, 'fitaroo.apk'));
   copyFileSync('assets/icon.png', join(target, 'icon.png'));
 } else {
   fail('Aufruf: node scripts/release.mjs pre | version | tag <tag> | notes | page <apk> <zielordner>');
