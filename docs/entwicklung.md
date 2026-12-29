@@ -51,6 +51,22 @@ Offene Vorschläge werden jedes Mal neu berechnet. Eine Entscheidung gilt für d
 
 Nach jeder Entscheidung wird neu gerechnet.
 
+## Sicherung
+
+`plugins/withDataBackup.js` legt beim Prebuild fest, was Android sichert: nur den Ordner `SQLite/` mit der Datenbank. Das KI-Modell bleibt draußen, denn über 25 MB sichert Android gar nichts. In die Cloud gehen die Daten nur Ende-zu-Ende verschlüsselt, also ab Android 9 mit Displaysperre und eingeschaltetem Google-Backup. Dieselbe Auswahl gilt für die direkte Übertragung auf ein neues Handy.
+
+Android sichert etwa einmal am Tag, wenn das Handy ruht und im WLAN ist. Zurückgespielt wird bei der Installation, vor dem ersten Start. Danach laufen die Migrationen wie bei einem Update. Dass es auch bei einer APK aus dem Browser klappt, sichert die Android-Doku nicht zu, das zeigt nur ein Test auf dem Handy.
+
+Zum Testen die Sicherung sofort auslösen:
+
+```powershell
+adb shell bmgr backupnow de.offlinefitness.app
+```
+
+Lösche die App erst, wenn dort `Package de.offlinefitness.app with result: Success` steht (die Schlusszeile allein genügt nicht), und am besten auf einem Handy ohne echte Trainingsdaten. Danach die APK neu installieren: Plan und Sätze sind wieder da, das KI-Modell fehlt.
+
+Android behält nur die neueste Sicherung. Erscheint nach der Neuinstallation nur der Beispielplan, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren) und installiere erneut.
+
 ## Release
 
 1. Einträge sammeln sich in `CHANGELOG.md` unter „Unveröffentlicht“.
@@ -73,7 +89,7 @@ Die APK ist für 64-Bit-ARM gebaut, also für praktisch alle Android-Handys der 
 
 ## Signaturschlüssel einmalig anlegen
 
-Android installiert ein Update nur, wenn es mit demselben Schlüssel signiert ist wie die installierte App. Geht der Schlüssel verloren, muss man die App deinstallieren und verliert dabei die Trainingsdaten. Bewahre Datei und Passwort deshalb zusätzlich im Passwortmanager auf.
+Android installiert ein Update nur, wenn es mit demselben Schlüssel signiert ist wie die installierte App. Geht der Schlüssel verloren, muss man die App deinstallieren und verliert dabei die Trainingsdaten. Auch das Android-Backup lässt sich nur mit demselben Schlüssel zurückspielen. Bewahre Datei und Passwort deshalb zusätzlich im Passwortmanager auf.
 
 `keytool` gehört zum JDK. Die Befehle laufen in PowerShell im Projektordner, das Passwort wird abgefragt:
 

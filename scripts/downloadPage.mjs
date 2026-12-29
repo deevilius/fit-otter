@@ -50,7 +50,7 @@ export function downloadPage({ version, date, notes, size }) {
     <header>
       <img src="icon.png" alt="">
       <h1>Fitness</h1>
-      <p>Trainieren ohne Netz und ohne Konto. Deine Trainingsdaten bleiben auf dem Handy.</p>
+      <p>Trainieren ohne Netz und ohne Konto. Deine Trainingsdaten bleiben auf dem Handy und in deinem verschlüsselten Google-Backup.</p>
     </header>
     <a class="button" href="fitness.apk" download="fitness-${escape(version)}.apk">APK herunterladen</a>
     <p class="meta">Version ${escape(version)} vom ${escape(day)}, ${megabytes} MB</p>
@@ -61,7 +61,13 @@ export function downloadPage({ version, date, notes, size }) {
         <li>Fragt Android nach, erlaube dem Browser, Apps zu installieren.</li>
         <li>„Installieren“ antippen.</li>
       </ol>
-      <p style="margin: 12px 0 0">Für ein Update installierst du die neue Version über die alte. Deinstalliere die App vorher nicht, sonst gehen deine Trainingsdaten verloren. Die App braucht ein Handy mit 64-Bit-ARM-Prozessor.</p>
+      <p style="margin: 12px 0 0">Für ein Update installierst du die neue Version über die alte. Deinstalliere die App vorher nicht, sonst können Trainingsdaten verloren gehen. Die App braucht ein Handy mit 64-Bit-ARM-Prozessor.</p>
+    </section>
+    <section>
+      <h2>Trainingsdaten sichern</h2>
+      <p>Schalte in den Android-Einstellungen das Google-Backup und eine Displaysperre ein. Ab Android 9 sichert das Handy deine Trainingsdaten dann etwa einmal am Tag, wenn es im WLAN ist und gerade nicht benutzt wird.</p>
+      <p>Nach versehentlichem Löschen installierst du die App neu, Android kann die Daten dabei zurückholen. Auf einem neuen Handy stellst du beim Einrichten zuerst dein Google-Backup wieder her und installierst dann die App. Die letzten Trainings vor dem Löschen können fehlen, die KI lädst du neu.</p>
+      <p style="margin: 0">Siehst du nach dem Installieren nur den Beispielplan? Dann lösche die App gleich wieder, sonst kann die nächste Sicherung deine alten Daten ersetzen. Prüfe, ob das richtige Google-Konto angemeldet ist, und installiere die neueste Version noch einmal.</p>
     </section>
     <section>
       <h2>Neu in dieser Version</h2>
