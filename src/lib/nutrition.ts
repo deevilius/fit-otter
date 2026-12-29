@@ -12,6 +12,11 @@ const MET: Record<Activity, number> = {
 
 /** Unter diesem BMI rechnet die App kein Minus, damit niemand ins Untergewicht rutscht. */
 const MIN_BMI_FOR_DEFICIT = 20;
+/** So weit zieht die App höchstens ab. Wer ohnehin weniger braucht, bekommt kein Minus. */
+const MIN_KCAL_WITH_DEFICIT = 1500;
+/** Ab diesem Alter gehört Abnehmen in ärztliche Begleitung, weil dabei leicht Muskeln verloren gehen. */
+const SENIOR_AGE = 65;
+const UNDERWEIGHT_BMI = 18.5;
 /** Beim Eiweiß zählt höchstens das Gewicht bei diesem BMI, weil Körperfett kaum Eiweiß braucht. */
 const MAX_BMI_FOR_PROTEIN = 30;
 
@@ -19,7 +24,7 @@ export type MissingField = 'heightCm' | 'weight' | 'birthYear' | 'sex' | 'everyd
 export type Needs =
   | { status: 'missing'; fields: MissingField[] }
   | { status: 'minor' }
-  | { status: 'ok'; kcal: number; proteinG: number; /** Training im Schnitt pro Tag. */ trainingKcal: number; deficitKcal: number; strength: boolean };
+  | { status: 'ok'; kcal: number; proteinG: number; /** Training im Schnitt pro Tag. */ trainingKcal: number; deficitKcal: number; strength: boolean; underweight: boolean };
 
 /** Verbrauch durch das Training pro Woche, ohne den Teil, den der Körper auch in Ruhe braucht. */
 function weeklyTrainingKcal(plan: Plan, kg: number): number {
@@ -49,11 +54,12 @@ export function dailyNeeds(profile: Profile, kg: number | null, plan: Plan, toda
   const need = resting * PAL[everyday] + trainingKcal;
   const squared = (heightCm / 100) ** 2;
   // Höchstens 15 %, damit bleibt der Wert immer über dem Grundumsatz.
-  const deficit = goal === 'fitness' && kg / squared >= MIN_BMI_FOR_DEFICIT ? Math.min(500, need * 0.15) : 0;
+  const deficit = goal === 'fitness' && kg / squared >= MIN_BMI_FOR_DEFICIT && age < SENIOR_AGE
+    ? Math.max(0, Math.min(500, need * 0.15, need - MIN_KCAL_WITH_DEFICIT)) : 0;
   const strength = plan.days.some((d) => !d.cardio);
-  const perKg = strength ? 1.6 : age >= 65 ? 1 : 0.8;
+  const perKg = strength ? 1.6 : age >= SENIOR_AGE ? 1 : 0.8;
   return {
-    status: 'ok', strength,
+    status: 'ok', strength, underweight: kg / squared < UNDERWEIGHT_BMI,
     kcal: roundTo(need - deficit, 50),
     proteinG: roundTo(Math.min(kg, MAX_BMI_FOR_PROTEIN * squared) * perKg, 5),
     trainingKcal: roundTo(trainingKcal, 10),

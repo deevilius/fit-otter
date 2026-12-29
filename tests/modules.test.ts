@@ -15,7 +15,7 @@ describe('Kacheln der Startseite', () => {
 
   it('nennen das letzte Training und die Richtwerte', () => {
     expect([null, '2026-12-29', '2026-12-28'].map((d) => progressStatus(d, '2026-12-29'))).toEqual(['Noch kein Training', 'Zuletzt heute', 'Zuletzt gestern']);
-    expect(nutritionStatus({ status: 'ok', kcal: 2400, proteinG: 130, trainingKcal: 0, deficitKcal: 0, strength: true })).toBe('2.400 kcal, 130 g Eiweiß');
+    expect(nutritionStatus({ status: 'ok', kcal: 2400, proteinG: 130, trainingKcal: 0, deficitKcal: 0, strength: true, underweight: false })).toBe('2.400 kcal, 130 g Eiweiß');
     expect(nutritionStatus({ status: 'missing', fields: ['sex'] })).toBe('Angaben fehlen');
   });
 

@@ -36,6 +36,10 @@ export async function getBodyWeights(db: Db): Promise<BodyWeight[]> {
   return db.getAllAsync<BodyWeight>('SELECT date, weight_kg AS kg FROM body_weights ORDER BY date', []);
 }
 
+export async function deleteBodyWeight(db: Db, date: string): Promise<void> {
+  await db.runAsync('DELETE FROM body_weights WHERE date = ?', [date]);
+}
+
 /** Je Tag gilt der zuletzt eingetragene Wert. */
 export async function saveBodyWeight(db: Db, date: string, kg: number): Promise<void> {
   await db.runAsync('INSERT INTO body_weights (date, weight_kg) VALUES (?, ?) ON CONFLICT (date) DO UPDATE SET weight_kg = excluded.weight_kg', [date, kg]);

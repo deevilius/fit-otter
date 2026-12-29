@@ -65,6 +65,8 @@ interface AppState {
   /** Alle Trainings und Sätze für den Fortschritt. */
   loadProgress: () => Promise<{ workouts: PastWorkout[]; logs: LoggedSet[] }>;
   saveProfile: (patch: Partial<Profile>) => Promise<void>;
+  toggleJoint: (joint: Joint) => Promise<void>;
+  deleteBodyWeight: (date: string) => Promise<void>;
   /** Trägt das Gewicht für heute ein. */
   saveBodyWeight: (kg: number) => Promise<void>;
   setRestSeconds: (seconds: number) => Promise<void>;
@@ -222,6 +224,20 @@ export const useAppStore = create<AppState>((set, get) => {
       const db = await getDb();
       await profiles.updateProfile(db, patch);
       set({ profile: await profiles.getProfile(db) });
+    }),
+
+    // Rechnet mit dem gespeicherten Stand, sonst verliert schnelles Tippen eine Angabe.
+    toggleJoint: (joint) => enqueue(async () => {
+      const db = await getDb();
+      const joints = (await profiles.getProfile(db)).joints ?? [];
+      await profiles.updateProfile(db, { joints: joints.includes(joint) ? joints.filter((j) => j !== joint) : [...joints, joint] });
+      set({ profile: await profiles.getProfile(db) });
+    }),
+
+    deleteBodyWeight: (date) => enqueue(async () => {
+      const db = await getDb();
+      await profiles.deleteBodyWeight(db, date);
+      set({ bodyWeights: await profiles.getBodyWeights(db) });
     }),
 
     saveBodyWeight: (kg) => enqueue(async () => {

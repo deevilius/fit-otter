@@ -40,7 +40,7 @@ export default function TodayScreen() {
 
 /** Tage ohne Sätze: Ruhetag und Ausdauer. */
 function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
-  const { resting, cardio, selectDay } = useAppStore();
+  const { today, resting, cardio, selectDay } = useAppStore();
   const insets = useSafeAreaInsets();
   const klotz = finishedKlotz(useUsableHeight());
   const [overview, setOverview] = useState(false);
@@ -48,7 +48,7 @@ function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom, backgroundColor: groundFor(moment) }]}>
       <View style={s.header}><BackKey /></View>
-      {!resting && day.cardio ? <CardioView day={day} target={day.cardio} log={cardio} /> : (
+      {!resting && day.cardio ? <CardioView viewKey={`ausdauer-${plan.id}-${cardio?.date ?? today}-${day.dayIndex}`} day={day} target={day.cardio} log={cardio} /> : (
         <>
           <View style={s.finished}>
             {klotz > 0 && <Klotz mood={moodFor('rest')} height={klotz} />}
@@ -74,7 +74,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
   const klotz = finishedKlotz(useUsableHeight());
   const anyPain = Object.values(pain).some(Boolean);
   // Liegt im Store: Ein Blick auf die Startseite darf Pause, Rückfrage und zusätzliche Sätze nicht vergessen.
-  const { chosen, current, extra, asking, rest } = viewFor(useAppStore((st) => st.workoutView), viewKey);
+  const { chosen, current, extra, asking, rest, draft } = viewFor(useAppStore((st) => st.workoutView), viewKey);
   const change = useCallback((patch: Partial<Omit<WorkoutView, 'key'>>) => changeWorkoutView(viewKey, patch), [changeWorkoutView, viewKey]);
   const [sheet, setSheet] = useState<'overview' | 'problem' | null>(null);
   const [failed, setFailed] = useState(false);
@@ -89,7 +89,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
   const subjectPain = subject ? pain[subject.exercise.id] ?? null : null;
 
   const show = (ref: WorkoutView['chosen'], exerciseId: string) => {
-    change({ chosen: ref, current: exerciseId, asking: null, rest: null });
+    change({ chosen: ref, current: exerciseId, asking: null, rest: null, draft: null });
     setFailed(false);
     setSheet(null);
   };
@@ -147,9 +147,11 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     const id = open.exerciseId;
     const logged = setsOf(sets, id);
     const done = logged.find((l) => l.setNumber === open.setNumber);
+    const setKey = `${id}-${open.setNumber}`;
     view = <SetView key={`${id}-${open.setNumber}-${openItem.targetWeightKg}-${openItem.targetRepsMin}`} item={openItem} setNumber={open.setNumber}
       count={setCount(openItem, sets, extra[id] ?? 0)} logged={logged} last={finishesExercise(openItem, sets, open.setNumber, extra[id])}
       start={done ?? open.start ?? suggestSet(openItem, open.setNumber, logged, previous[id] ?? [])}
+      draft={draft?.set === setKey ? draft : null} onDraft={(weight, reps) => change({ draft: { set: setKey, weight, reps } })}
       pain={!!subjectPain} failed={failed} onSelect={(setNumber) => show({ exerciseId: id, setNumber }, id)}
       onSave={(weightKg, reps) => save(openItem, open, weightKg, reps)}
       onDrop={(extra[id] ?? 0) > 0 && open.setNumber > openItem.targetSets

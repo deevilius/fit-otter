@@ -47,6 +47,15 @@ describe('Richtwerte', () => {
     }
   });
 
+  it('ziehen bei wenig Bedarf und ab 65 Jahren nichts oder nur bis 1500 kcal ab und erkennen Untergewicht', () => {
+    const small: Profile = { ...person, goal: 'fitness', sex: 'female', heightCm: 150, birthYear: 1966 };
+    expect(ok(dailyNeeds(small, 47, none, TODAY)).deficitKcal).toBe(0);
+    expect(ok(dailyNeeds({ ...small, birthYear: 1990 }, 60, none, TODAY)).kcal).toBe(1500);
+    expect(ok(dailyNeeds({ ...person, goal: 'fitness', birthYear: 1960 }, 90, none, TODAY)).deficitKcal).toBe(0);
+    expect(ok(dailyNeeds(person, 50, none, TODAY)).underweight).toBe(true);
+    expect(ok(dailyNeeds(person, 80, none, TODAY)).underweight).toBe(false);
+  });
+
   it('deckeln das Eiweiß bei hohem Gewicht und empfehlen ohne Krafttraining weniger', () => {
     expect(ok(dailyNeeds(person, 150, none, TODAY)).proteinG).toBe(155); // 97,2 kg · 1,6
     expect(ok(dailyNeeds(person, 80, run, TODAY)).proteinG).toBe(65);

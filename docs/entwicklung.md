@@ -37,7 +37,7 @@ Profil, Körpergewicht und Einstellungen liegen in der SQLite-Datenbank. Eine Ä
 - Grundumsatz nach [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/), ohne Angabe zum Geschlecht der Mittelwert beider Formeln
 - Alltag als PAL 1,4, 1,6 oder 1,8 nach der [DGE](https://www.dge.de/wissenschaft/referenzwerte/energie/)
 - Training aus dem Plan mit MET-Werten aus dem [Compendium of Physical Activities 2024](https://pacompendium.com/), abzüglich des Verbrauchs in Ruhe
-- Beim Ziel „Fit werden und abnehmen“ 15 % weniger, höchstens 500 kcal. Die [Adipositas-Leitlinie](https://register.awmf.org/de/leitlinien/detail/050-001) nennt etwa 500 bis 600 kcal, die App bleibt darunter. Unter BMI 20 wird nichts abgezogen, diese Grenze ist eine eigene Festlegung
+- Beim Ziel „Fit werden und abnehmen“ 15 % weniger, höchstens 500 kcal und nicht unter 1500 kcal. Die [Adipositas-Leitlinie](https://register.awmf.org/de/leitlinien/detail/050-001) nennt etwa 500 bis 600 kcal, die App bleibt darunter. Unter BMI 20 und ab 65 Jahren wird nichts abgezogen. Diese Grenzen sind eigene, vorsichtige Festlegungen. Bei Untergewicht (BMI unter 18,5) verweist die App an die Arztpraxis
 - Eiweiß 1,6 g je kg mit Krafttraining ([Morton 2018](https://pubmed.ncbi.nlm.nih.gov/28698222/)), sonst 0,8 g, ab 65 Jahren 1 g. Es zählt höchstens das Gewicht bei BMI 30, ebenfalls eine eigene Festlegung
 
 Unter 18 Jahren gibt es keine Richtwerte. Bekannt ist nur das Geburtsjahr, deshalb zählt das ganze Jahr des 18. Geburtstags noch dazu.

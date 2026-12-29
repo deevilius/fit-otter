@@ -18,10 +18,14 @@ export interface WorkoutView {
   asking: string | null;
   /** Laufende Pause nach dem Satz `after`. */
   rest: { endsAt: number; after: SetRef } | null;
+  /** Eingetippte, noch nicht gespeicherte Werte zum Satz `set`. */
+  draft: { set: string; weight: string; reps: string } | null;
+  /** Offenes Formular nach dem Ausdauertraining. */
+  cardioForm: { minutes: string; km: string } | null;
 }
 /** Der Stand zu `key`, sonst ein frischer. */
 export const viewFor = (view: WorkoutView | null, key: string): WorkoutView =>
-  (view?.key === key ? view : { key, chosen: null, extra: {}, asking: null, rest: null });
+  (view?.key === key ? view : { key, chosen: null, extra: {}, asking: null, rest: null, draft: null, cardioForm: null });
 
 export const setsOf = (sets: LoggedSet[], exerciseId: string) => sets.filter((l) => l.exerciseId === exerciseId);
 

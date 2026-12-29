@@ -35,6 +35,9 @@ export default function NutritionScreen() {
               <Value value={formatCount(needs.kcal)} unit="kcal" label="Energie pro Tag" />
               <Value value={formatCount(needs.proteinG)} unit="g" label="Eiweiß pro Tag" />
             </View>
+            {needs.underweight && (
+              <Section title="Dein Gewicht ist niedrig" support="Für deine Größe liegt es unter dem üblichen Bereich. Lass dich in deiner Arztpraxis beraten, bevor du dich nach diesen Werten richtest." />
+            )}
             <Section title="So entstehen die Werte">
               <Text style={s.text}>
                 Grundlage sind Größe, Gewicht, Alter, Geschlecht und Alltag aus deinem Profil. Dein Trainingsplan zählt im Wochenschnitt mit etwa {formatCount(needs.trainingKcal)} kcal pro Tag.

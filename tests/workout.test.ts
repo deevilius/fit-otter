@@ -81,9 +81,9 @@ describe('Anstrengung', () => {
 
 describe('Ansicht des laufenden Trainings', () => {
   it('bleibt beim Verlassen erhalten und beginnt bei einem anderen Tag oder einer Anpassung von vorn', () => {
-    const view = { key: 'a', chosen: null, current: 'squat', extra: { squat: 1 }, asking: 'squat', rest: { endsAt: 5, after: { exerciseId: 'squat', setNumber: 1 } } };
+    const view = { key: 'a', chosen: null, current: 'squat', extra: { squat: 1 }, asking: 'squat', rest: { endsAt: 5, after: { exerciseId: 'squat', setNumber: 1 } }, draft: null, cardioForm: null };
     expect(viewFor(view, 'a')).toBe(view);
-    expect(viewFor(view, 'b')).toEqual({ key: 'b', chosen: null, extra: {}, asking: null, rest: null });
+    expect(viewFor(view, 'b')).toEqual({ key: 'b', chosen: null, extra: {}, asking: null, rest: null, draft: null, cardioForm: null });
     expect(viewFor(null, 'b').rest).toBeNull();
   });
 });
