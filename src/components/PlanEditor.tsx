@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Exercise, PlanDay, PlanExercise } from '../db/types';
 import { formatKg, parseNumber } from '../lib/format';
 import { EQUIPMENT, MUSCLE } from '../lib/labels';
+import { isHold, sameCount, usualReps } from '../lib/ladders';
 import { fitsPlace, strengthPlace } from '../lib/planRules';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
@@ -24,10 +25,12 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
   const [weight, setWeight] = useState(formatKg(item?.targetWeightKg ?? 0));
 
   const [nSets, nMin, nMax, kg] = [sets, min, max, weight].map(parseNumber);
+  const hold = !!exercise && isHold(exercise.id);
+  const unit = hold ? 'Sek.' : 'Wdh.';
   const setsOk = whole(nSets) && nSets <= 10;
   const repsOk = whole(nMin) && whole(nMax) && nMin <= nMax;
   const problem = !setsOk ? 'Bitte 1 bis 10 Sätze eingeben.'
-    : !repsOk ? '„Wdh. von“ darf nicht größer als „Wdh. bis“ sein.'
+    : !repsOk ? `„${unit} von“ darf nicht größer als „${unit} bis“ sein.`
       : kg === null ? 'Bitte ein Gewicht eingeben.' : null;
 
   const save = async () => {
@@ -49,6 +52,12 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
       onPress={() => {
         // Das alte Gewicht passt nicht zur neuen Übung.
         if (e.id !== exercise?.id) setWeight('0');
+        // Sekunden und Wiederholungen lassen sich nicht übertragen.
+        if (exercise ? !sameCount(exercise, e) : isHold(e.id)) {
+          const [from, to] = usualReps(e);
+          setMin(String(from));
+          setMax(String(to));
+        }
         setExercise(e);
         setPicking(false);
       }}>
@@ -98,8 +107,8 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
                   <NumberWell label="Sätze" value={sets} onChange={setSets} step={1} min={1} valid={setsOk} />
                 </View>
                 <View style={s.pair}>
-                  <NumberWell label="Wdh. von" value={min} onChange={setMin} step={1} min={1} valid={repsOk} />
-                  <NumberWell label="Wdh. bis" value={max} onChange={setMax} step={1} min={1} valid={repsOk} />
+                  <NumberWell label={`${unit} von`} value={min} onChange={setMin} step={hold ? 5 : 1} min={1} valid={repsOk} />
+                  <NumberWell label={`${unit} bis`} value={max} onChange={setMax} step={hold ? 5 : 1} min={1} valid={repsOk} />
                 </View>
               </View>
             </>

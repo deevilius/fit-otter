@@ -4,15 +4,17 @@ import { getDb } from '../db/client';
 import * as cardioLogs from '../db/repositories/cardio';
 import * as dayChanges from '../db/repositories/dayChanges';
 import { getExercises } from '../db/repositories/exercises';
+import * as learned from '../db/repositories/learned';
 import * as logs from '../db/repositories/logs';
 import * as plans from '../db/repositories/plans';
 import * as profiles from '../db/repositories/profile';
 import { getWorkouts } from '../db/repositories/progress';
 import * as settings from '../db/repositories/settings';
 import * as suggestions from '../db/repositories/suggestions';
-import type { BodyWeight, Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, PastWorkout, Plan, PlanDay, Profile, Suggestion, Targets } from '../db/types';
+import type { BodyWeight, Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, PastWorkout, Plan, PlanDay, PlanExercise, Profile, Suggestion, Targets } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
 import { localDate, weekOf } from '../lib/format';
+import { introEdits, type AfterIntro } from '../lib/ladders';
 import type { TodayState } from '../lib/modules';
 import { dailyNeeds } from '../lib/nutrition';
 import { planSuggestions } from '../lib/suggestions';
@@ -56,6 +58,8 @@ interface AppState {
   changes: DayChange[];
   /** Ansicht des laufenden Trainings, nur im Speicher. */
   workoutView: WorkoutView | null;
+  /** Übungen, die schon kennengelernt sind. */
+  learned: string[];
   /** Offene Vorschläge für den Plan. */
   suggestions: Suggestion[];
 
@@ -97,6 +101,8 @@ interface AppState {
   /** Anstrengung für alle heutigen Sätze einer Übung. */
   setEffort: (exerciseId: string, effort: Effort) => Promise<void>;
   savePlanExercise: (id: number, exerciseId: string, targets: Targets) => Promise<void>;
+  /** Schließt das Kennenlernen ab und stellt Stufe oder Gewicht gleich passend ein. */
+  finishIntro: (item: PlanExercise, after: AfterIntro) => Promise<void>;
   addPlanExercise: (dayIndex: number, exerciseId: string, targets: Targets) => Promise<void>;
   removePlanExercise: (id: number) => Promise<void>;
   /** Bekannte Gewichte für einen neuen Plan: im jetzigen Plan später gesetzt, sonst zuletzt trainiert. */
@@ -256,6 +262,7 @@ export const useAppStore = create<AppState>((set, get) => {
     updateCheck: true,
     updateDismissed: null,
     suggestions: [],
+    learned: [],
 
     loadProgress: async () => {
       const db = await getDb();
@@ -329,7 +336,7 @@ export const useAppStore = create<AppState>((set, get) => {
         const day = await loadToday(plan, today);
         const person = { profile: await profiles.getProfile(db), bodyWeights: await profiles.getBodyWeights(db), restSeconds: await settings.getRestSeconds(db) };
         const update = await loadUpdate(db);
-        set({ ...day, ...person, ...update, exercises: await getExercises(db), status: 'ready' });
+        set({ ...day, ...person, ...update, exercises: await getExercises(db), learned: await learned.getLearned(db), status: 'ready' });
         void evaluate();
         cleanUp(update.update);
         void autoCheck();
@@ -389,6 +396,24 @@ export const useAppStore = create<AppState>((set, get) => {
     savePlanExercise: async (id, exerciseId, targets) => {
       await plans.savePlanExercise(await getDb(), id, exerciseId, targets, localDate(new Date()));
       await reloadPlan();
+    },
+
+    finishIntro: async (item, after) => {
+      const { plan, today, dayIndex } = get();
+      if (!plan) return;
+      const from = item.exercise.id;
+      const edits = introEdits(plan, item, after);
+      await enqueue(async () => {
+        const db = await getDb();
+        if (edits.step) await plans.swapInPlan(db, plan.id, from, edits.step.toId, edits.step.targets, today);
+        if (edits.targets) await plans.savePlanExercise(db, item.id, from, edits.targets, today);
+        if (edits.today.length > 0) await dayChanges.addDayChanges(db, today, plan.id, dayIndex, edits.today);
+        await learned.markLearned(db, from, today);
+      });
+      // Erst den neuen Plan laden: Sonst blitzt der erste Satz der alten Stufe auf.
+      if (after?.type === 'step' || after?.type === 'weight') await reloadDay();
+      set({ learned: [...get().learned, from] });
+      void evaluate();
     },
 
     addPlanExercise: async (dayIndex, exerciseId, targets) => {

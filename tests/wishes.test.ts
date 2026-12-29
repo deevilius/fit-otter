@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES } from '../src/db/seed';
-import { readNote, wishesFrom } from '../src/lib/noteTerms';
+import { findTerms, readNote, wishesFrom } from '../src/lib/noteTerms';
 
 const read = (note: string) => Object.fromEntries(readNote(note, EXERCISES).map((r) => [r.term.word, r.meaning]));
 
@@ -62,4 +62,11 @@ describe('Wünsche aus dem Freitext', () => {
     expect(wishes.avoid).toEqual(['lateral_raise']);
     expect(wishes.focus).toEqual(['back']);
   });
+});
+
+it('versteht die Hüftbeuge als Übung, Hüfte und Hüftbeuger als Körperstelle', () => {
+  const ids = (note: string) => findTerms(note, EXERCISES).map((t) => [t.exerciseIds, t.joints]);
+  expect(ids('keine Hüftbeuge')).toEqual([[['hip_hinge'], []]]);
+  expect(read('keine Hüftbeuge')).toEqual({ Hüftbeuge: 'avoid' });
+  expect(ids('Hüftbeuger zwickt')).toEqual([[[], ['hip']]]);
 });

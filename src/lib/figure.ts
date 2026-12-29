@@ -12,14 +12,29 @@ export interface Pose {
   hand: Point;
   /** Sprunggelenk. */
   foot: Point;
+  /** Neigung des Fußes in Grad: 0 ist flach am Boden, 90 zeigt die Zehen nach oben, -90 nach unten. */
+  toe: number;
+  /** Die abgewandte Seite. */
+  farHand: Point;
+  farFoot: Point;
+  farToe: number;
 }
 
+/** Beide Seiten bewegen sich gleich, wenn die abgewandte nicht genannt ist. */
+export type PoseInput = Pick<Pose, 'hip' | 'torso' | 'hand' | 'foot'> & Partial<Pose>;
+export const pose = (p: PoseInput): Pose => {
+  const toe = p.toe ?? 0;
+  return { neck: 0, farHand: p.hand, farFoot: p.foot, farToe: toe, ...p, toe };
+};
+
 export interface Joints {
-  head: Point; shoulder: Point; elbow: Point; hand: Point; hip: Point; knee: Point; foot: Point; toe: Point;
+  head: Point; shoulder: Point; hip: Point;
+  elbow: Point; hand: Point; knee: Point; foot: Point; toe: Point;
+  farElbow: Point; farHand: Point; farKnee: Point; farFoot: Point; farToe: Point;
 }
 
 /** Der Teil der Figur, auf den es bei der Übung ankommt. */
-export type FocusJoint = 'knee' | 'elbow' | 'hip';
+export type FocusJoint = 'knee' | 'elbow' | 'hip' | 'shoulder' | 'hand';
 
 /** Was um die Figur herum steht: eine Wand, ein Polster oder ein Metallteil. */
 export interface Block { look: 'wall' | 'pad' | 'metal'; x: number; y: number; width: number; height: number }
@@ -34,11 +49,13 @@ export type Grip = { kind: 'open' } | { kind: 'fist' } | {
 export interface FigureMove {
   /** Von der Ausgangsstellung zur Endstellung, zurück geht es denselben Weg. */
   poses: Pose[];
-  /** Neigung des Fußes in Grad, 0 ist flach am Boden, 90 zeigt die Zehen nach oben. */
-  toe: number;
   focus: FocusJoint;
   blocks: Block[];
   grip: Grip;
+  /** Abweichende Haltung der abgewandten Hand. */
+  farGrip?: Grip;
+  /** Kurzhantel in der zugewandten Hand: Winkel des Griffs in Grad, 0 ist senkrecht, oder `end`, wenn man auf die Scheibe sieht. */
+  dumbbell?: number | 'end';
   /** Rolle, von der ein Seil zur Hand läuft. Rechts daneben hebt sich der Gewichtsblock. */
   cable?: Point;
   /** Hin, halten, zurück und wieder halten in Millisekunden. */
@@ -86,21 +103,24 @@ export function poseAt(poses: Pose[], progress: number): Pose {
   const i = Math.min(Math.floor(place), poses.length - 2);
   const [a, b, t] = [poses[i], poses[i + 1], place - i];
   return {
-    hip: mixPoint(a.hip, b.hip, t), hand: mixPoint(a.hand, b.hand, t), foot: mixPoint(a.foot, b.foot, t),
-    torso: mix(a.torso, b.torso, t), neck: mix(a.neck, b.neck, t),
+    hip: mixPoint(a.hip, b.hip, t), torso: mix(a.torso, b.torso, t), neck: mix(a.neck, b.neck, t),
+    hand: mixPoint(a.hand, b.hand, t), foot: mixPoint(a.foot, b.foot, t), toe: mix(a.toe, b.toe, t),
+    farHand: mixPoint(a.farHand, b.farHand, t), farFoot: mixPoint(a.farFoot, b.farFoot, t), farToe: mix(a.farToe, b.farToe, t),
   };
 }
 
-export function jointsOf(pose: Pose, toe: number): Joints {
+export function jointsOf({ hip, torso, neck, hand, foot, toe, farHand, farFoot, farToe }: Pose): Joints {
   'worklet';
-  const { hip, hand, foot, torso, neck } = pose;
   const shoulder = along(hip, torso, BONE.torso);
   return {
-    hip, hand, foot, shoulder,
+    hip, hand, foot, shoulder, farHand, farFoot,
     head: along(shoulder, torso + neck, BONE.head),
     elbow: bend(shoulder, hand, BONE.upperArm, BONE.forearm, -1),
     knee: bend(hip, foot, BONE.thigh, BONE.shank, 1),
     toe: along(foot, 90 - toe, BONE.foot),
+    farElbow: bend(shoulder, farHand, BONE.upperArm, BONE.forearm, -1),
+    farKnee: bend(hip, farFoot, BONE.thigh, BONE.shank, 1),
+    farToe: along(farFoot, 90 - farToe, BONE.foot),
   };
 }
 
@@ -133,53 +153,3 @@ export function direction(from: Point, to: Point, turn: number): Point {
   const [sin, cos] = [Math.sin(turn * RAD), Math.cos(turn * RAD)];
   return { x: x * cos - y * sin, y: x * sin + y * cos };
 }
-
-/** Gestreckter Körper, der auf den Füßen steht und sich um `degrees` nach vorn lehnt. */
-function leaning(foot: Point, hand: Point, degrees: number): Pose {
-  return { foot, hand, hip: along(foot, degrees, BONE.thigh + BONE.shank - 0.01), torso: degrees, neck: 0 };
-}
-
-const STAND = { x: 110, y: ANKLE };
-const AT_WALL = { x: 100, y: ANKLE };
-const ON_WALL = { x: 187, y: 74 };
-const PLATE = { x: 150, y: 166 };
-
-/** Probe mit je einer Übung an der Wand, frei im Raum und am Gerät. */
-export const MOVES: Record<'wall_push_up' | 'bw_squat' | 'seated_row', FigureMove> = {
-  wall_push_up: {
-    // Kleine Schritte, sonst knicken die Knie zwischen zwei Posen sichtbar ein.
-    poses: [16, 18, 20, 22, 24, 26].map((degrees) => leaning(AT_WALL, ON_WALL, degrees)),
-    toe: 0,
-    focus: 'elbow',
-    grip: { kind: 'flat', fingers: 0 },
-    blocks: [{ look: 'wall', x: 192, y: 16, width: 30, height: FLOOR - 16 }],
-    tempo: [1500, 300, 1200, 500],
-  },
-  bw_squat: {
-    poses: [
-      { foot: STAND, hip: { x: 108, y: 110 }, torso: 3, neck: 0, hand: { x: 119, y: 110 } },
-      { foot: STAND, hip: { x: 97, y: 130 }, torso: 20, neck: -8, hand: { x: 152, y: 115 } },
-      { foot: STAND, hip: { x: 84, y: 152 }, torso: 36, neck: -18, hand: { x: 166, y: 106 } },
-    ],
-    toe: 0,
-    focus: 'knee',
-    grip: { kind: 'open' },
-    blocks: [],
-    tempo: [1700, 400, 1200, 500],
-  },
-  seated_row: {
-    poses: [
-      { foot: PLATE, hip: { x: 80, y: 152 }, torso: 10, neck: -6, hand: { x: 141, y: 112 } },
-      { foot: PLATE, hip: { x: 80, y: 152 }, torso: -4, neck: 4, hand: { x: 95, y: 124 } },
-    ],
-    toe: 75,
-    focus: 'elbow',
-    grip: { kind: 'fist' },
-    blocks: [
-      { look: 'metal', x: 74, y: 172, width: 9, height: 28 }, { look: 'metal', x: 74, y: 188, width: 130, height: 6 },
-      { look: 'pad', x: 48, y: 164, width: 64, height: 10 }, { look: 'metal', x: 158, y: 142, width: 6, height: 50 },
-    ],
-    cable: { x: 200, y: 118 },
-    tempo: [1200, 500, 1700, 300],
-  },
-};

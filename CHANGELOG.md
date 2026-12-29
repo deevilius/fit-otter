@@ -4,6 +4,11 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Übungen lernen: 23 Übungen für zu Hause, mit Kurzhanteln und am Kabelzug werden von einer bewegten Figur vorgemacht. Vor dem ersten Satz lernst du sie in drei Schritten kennen und prüfst dich mit zwei Fragen selbst. „Wie geht das?“ zeigt die Anleitung jederzeit wieder
+- 14 neue Übungen ohne Geräte, vom Liegestütz an der Wand bis zum Unterarmstütz
+- Leitern: Ist eine Übung ohne Gewicht zu leicht oder zu schwer, wechselst du auf die passende Stufe. Nach zwei guten Trainings schlägt die App die nächste vor
+- Halteübungen laufen mit einer Uhr und zählen in Sekunden
+- Neue Pläne für Einsteiger beginnen zu Hause mit den leichtesten Stufen
 - Die KI auf dem Gerät entfällt. Pläne und Anpassungen entstehen nach festen Regeln, ohne Download und Wartezeit. War die KI geladen, gibt die App nach dem Update 1,1 GB Speicher frei
 - Behoben: Ein doppelter Tipp auf „Training anpassen“ schließt den Warnhinweis bei Brustschmerzen oder Schwindel nicht mehr ungelesen
 

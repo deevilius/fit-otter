@@ -124,6 +124,14 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE settings ADD COLUMN update_found TEXT;
   ALTER TABLE settings ADD COLUMN update_dismissed INTEGER;
   `,
+  // Übungen, die jemand kennengelernt hat. Was schon trainiert wurde, gilt als bekannt.
+  `
+  CREATE TABLE learned_exercises (
+    exercise_id TEXT PRIMARY KEY NOT NULL REFERENCES exercises(id),
+    learned_on TEXT NOT NULL
+  );
+  INSERT INTO learned_exercises (exercise_id, learned_on) SELECT exercise_id, MIN(date) FROM workout_logs GROUP BY exercise_id;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

@@ -30,7 +30,7 @@ const BODY: { pattern: RegExp; muscles?: MuscleGroup[]; joints?: Joint[] }[] = [
   { pattern: /(?<!\p{L})(bauch\p{L}*|core(?!\p{L})|sixpack|rumpf\p{L}*)/u, muscles: ['core'] },
   { pattern: /(?<!\p{L})ell(en)?bogen\p{L}*/u, joints: ['elbow'] },
   { pattern: /(?<!\p{L})handgelenk\p{L}*/u, joints: ['wrist'] },
-  { pattern: /(?<!\p{L})(hüft\p{L}*|leisten?(?!\p{L}))/u, joints: ['hip'] },
+  { pattern: /(?<!\p{L})(hüft(?!beugen?(?!\p{L}))\p{L}*|leisten?(?!\p{L}))/u, joints: ['hip'] },
   { pattern: /(?<!\p{L})knien?(?!\p{L})|(?<!\p{L})(knie(kehle|schmerz|problem|verletz|beschwer|op|gelenk|scheibe)|meniskus|kreuzband)\p{L}*/u, joints: ['knee'] },
   { pattern: /(?<!\p{L})(sprunggelenk|knöchel|achillessehne)\p{L}*/u, joints: ['ankle'] },
 ];
@@ -41,6 +41,7 @@ const MOVES: { pattern: RegExp; name: RegExp }[] = [
   { pattern: /bankdrücken/u, name: /bankdrücken/i },
   { pattern: /klimmz[uü]ge?n?/u, name: /klimmz/i },
   { pattern: /liegestützen?/u, name: /liegestütz/i },
+  { pattern: /hüftbeugen?(?!\p{L})/u, name: /hüftbeuge/i },
   { pattern: /ausfallschritten?/u, name: /ausfallschritt/i },
   { pattern: /schulterdrücken/u, name: /schulterdrücken|schulterpresse/i },
   { pattern: /(?<!\p{L})rudern/u, name: /ruder/i },

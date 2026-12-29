@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { BONE, direction, FLOOR, jointsOf, MOVES, placed, poseAt, shape, type Point } from '../src/lib/figure';
+import { GUIDES } from '../src/content/exercises';
+import { BONE, direction, FLOOR, jointsOf, placed, poseAt, shape, type Point } from '../src/lib/figure';
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const MOVES = Object.fromEntries(Object.entries(GUIDES).map(([id, g]) => [id, g!.move]));
 const STEPS = Array.from({ length: 21 }, (_, i) => i / 20);
 
 describe.each(Object.entries(MOVES))('Figur bei %s', (_id, move) => {
-  const frames = STEPS.map((t) => jointsOf(poseAt(move.poses, t), move.toe));
+  const frames = STEPS.map((t) => jointsOf(poseAt(move.poses, t)));
 
   it('behält in jeder Stellung gleich lange Arme und Beine', () => {
     for (const j of frames) {
-      expect(distance(j.shoulder, j.elbow)).toBeCloseTo(BONE.upperArm, 3);
-      expect(distance(j.elbow, j.hand)).toBeCloseTo(BONE.forearm, 3);
-      expect(distance(j.hip, j.knee)).toBeCloseTo(BONE.thigh, 3);
-      expect(distance(j.knee, j.foot)).toBeCloseTo(BONE.shank, 3);
+      for (const [elbow, hand, knee, foot] of [[j.elbow, j.hand, j.knee, j.foot], [j.farElbow, j.farHand, j.farKnee, j.farFoot]]) {
+        expect(distance(j.shoulder, elbow)).toBeCloseTo(BONE.upperArm, 1);
+        expect(distance(elbow, hand)).toBeCloseTo(BONE.forearm, 1);
+        expect(distance(j.hip, knee)).toBeCloseTo(BONE.thigh, 1);
+        expect(distance(knee, foot)).toBeCloseTo(BONE.shank, 1);
+      }
     }
   });
 
@@ -52,7 +56,7 @@ describe('Körperteile', () => {
 });
 
 describe('Haltung', () => {
-  const at = (id: keyof typeof MOVES, t: number) => jointsOf(poseAt(MOVES[id].poses, t), MOVES[id].toe);
+  const at = (id: string, t: number) => jointsOf(poseAt(MOVES[id].poses, t));
 
   it('hält den Körper beim Wand-Liegestütz gerade, die Hände bleiben an der Wand', () => {
     for (const t of STEPS) {

@@ -1,5 +1,7 @@
 import type { Activity, CardioPlace, Equipment, Exercise, Experience, Goal, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
+import { GUIDES } from '../content/exercises';
 import { ACTIVITY } from './labels';
+import { oneStepEach, usualReps } from './ladders';
 
 export type StrengthDays = 1 | 2 | 3 | 4 | 5 | 6;
 export type Minutes = 30 | 45 | 60 | 75;
@@ -100,7 +102,11 @@ const DEMANDING = new Set(['deadlift', 'squat', 'barbell_row', 'overhead_press',
 // Notlösungen ohne Geräte. Im Studio kommen sie nur, wenn sonst nichts passt.
 const MAKESHIFT = new Set([
   'push_up', 'narrow_push_up', 'pike_push_up', 'bw_squat', 'leg_curl_slide', 'glute_bridge', 'superman', 'calf_raise_bw', 'crunch',
+  'wall_push_up', 'table_push_up', 'knee_push_up', 'sit_to_stand_arms', 'sit_to_stand', 'reverse_lunge', 'hip_hinge', 'single_leg_bridge',
+  'prone_arm_raise', 'bird_dog', 'dead_bug_easy', 'dead_bug', 'knee_plank', 'plank',
 ]);
+// Üben nur die Bewegung, ohne nennenswerte Last. Wer Erfahrung hat, bekommt sie nur, wenn sonst nichts passt.
+const BASICS = new Set(['hip_hinge', 'prone_arm_raise', 'bird_dog']);
 // Brauchen mehr als ein Paar Kurzhanteln.
 const NOT_AT_HOME = new Set(['pull_up', 'incline_db_press']);
 
@@ -121,15 +127,21 @@ export const strengthPlace = (day?: { place: Place | CardioPlace | null }): Plac
 export const fitsPlace = (e: Exercise, place: Place) => place === 'gym'
   || (!NOT_AT_HOME.has(e.id) && (e.equipment === 'bodyweight' || (place === 'dumbbells' && e.equipment === 'dumbbell')));
 
-/** Übungen, die zu Ort, Beschwerden, Wünschen und Erfahrung passen, Grundübungen zuerst. */
+/**
+ * Übungen, die zu Ort, Beschwerden, Wünschen und Erfahrung passen, Grundübungen zuerst. Mit `easyStart` beginnen Leitern
+ * unten, und ohne Studio kommen erklärte Übungen vor unerklärten.
+ */
 export function exercisePool(
   exercises: Exercise[], interview: Pick<Interview, 'joints' | 'experience'> & { place: Place }, wishes: Wishes,
+  easyStart = interview.experience === 'beginner',
 ): Exercise[] {
   const joints = new Set([...interview.joints, ...wishes.joints]);
-  const fits = exercises.filter((e) => !e.jointStress.some((j) => joints.has(j)) && !wishes.avoid.includes(e.id) && fitsPlace(e, interview.place));
+  const possible = exercises.filter((e) => !e.jointStress.some((j) => joints.has(j)) && !wishes.avoid.includes(e.id) && fitsPlace(e, interview.place));
+  const fits = oneStepEach(possible, easyStart, wishes.exercises);
   const lastResort = (e: Exercise) =>
     !wishes.exercises.includes(e.id)
-    && ((interview.experience === 'beginner' && DEMANDING.has(e.id)) || (interview.place === 'gym' && MAKESHIFT.has(e.id)));
+    && ((interview.experience === 'beginner' && DEMANDING.has(e.id)) || (interview.place === 'gym' && MAKESHIFT.has(e.id))
+      || (!easyStart && BASICS.has(e.id)) || (easyStart && interview.place !== 'gym' && !GUIDES[e.id]));
   return fits.filter((e) => !lastResort(e) || !fits.some((o) => o.muscleGroup === e.muscleGroup && !lastResort(o)))
     .sort((a, b) => rank(a) - rank(b));
 }
@@ -214,8 +226,7 @@ export const START_KG: Record<string, number> = {
 export function targetsFor(e: Exercise, interview: Interview, main: boolean, focus: boolean, knownKg: number | undefined): Targets {
   const beginner = interview.experience === 'beginner';
   let [sets, min, max] = [3, 8, 12];
-  if (e.id === 'pull_up') [min, max] = [4, 8];
-  else if (e.equipment === 'bodyweight') [min, max] = [8, 15];
+  if (e.equipment === 'bodyweight') [min, max] = usualReps(e);
   else if (!COMPOUND.has(e.id)) [min, max] = [10, 15];
   else if (interview.goal === 'fitness') [min, max] = [10, 15];
   else if (interview.goal === 'strength') [sets, min, max] = main ? (beginner ? [3, 6, 8] : [4, 4, 6]) : [3, 6, 10];

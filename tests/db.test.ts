@@ -3,7 +3,8 @@ import { finishCardio, getCardio, startCardio } from '../src/db/repositories/car
 import { addDayChanges, clearDayChanges, getDayChanges } from '../src/db/repositories/dayChanges';
 import { getExercises } from '../src/db/repositories/exercises';
 import { deleteSet, getAllLogs, getLastWeights, getLastStarted, getLastTrained, getLastWorkout, getPreviousSets, getSets, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
-import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise } from '../src/db/repositories/plans';
+import { getLearned, markLearned } from '../src/db/repositories/learned';
+import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise, swapInPlan } from '../src/db/repositories/plans';
 import { deleteBodyWeight, EMPTY_PROFILE, getBodyWeights, getProfile, saveBodyWeight, updateProfile } from '../src/db/repositories/profile';
 import { getWorkouts } from '../src/db/repositories/progress';
 import { dismissUpdate, getRestSeconds, getUpdateSettings, markUpdateSearch, saveUpdateSearch, setRestSeconds, setUpdateCheck } from '../src/db/repositories/settings';
@@ -64,6 +65,38 @@ describe('Update einer installierten App', () => {
     await seed(old);
     expect((await getActivePlan(old))!.days[0].exercises[0].weightSetOn).toBeNull();
     expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+  });
+});
+
+describe('Kennengelernte Übungen', () => {
+  it('kommen in eine App mit Version 6: Trainiertes gilt als bekannt, Plan und Sätze bleiben', async () => {
+    const old = memoryDb();
+    for (const sql of MIGRATIONS.slice(0, 6)) await old.execAsync(sql);
+    await old.execAsync('PRAGMA user_version = 6');
+    await seed(old);
+    await saveSet(old, set());
+    await saveSet(old, set({ setNumber: 2 }));
+    await finishCardio(old, '2026-12-27', SEED_PLAN_ID, 1, 'running', 1800, 5);
+    await migrate(old);
+    await seed(old);
+    expect((await getActivePlan(old))!.days).toHaveLength(3);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(2);
+    expect(await getCardio(old, '2026-12-27', SEED_PLAN_ID, 1)).toMatchObject({ seconds: 1800 });
+    expect(await getLearned(old)).toEqual(['bench_press']);
+  });
+
+  it('merkt sich jede nur einmal', async () => {
+    await markLearned(db, 'push_up', '2026-12-28');
+    await markLearned(db, 'push_up', '2026-12-29');
+    expect(await getLearned(db)).toEqual(['push_up']);
+  });
+
+  it('tauscht eine Stufe an allen Tagen, außer wo die neue schon steht', async () => {
+    const t = { targetSets: 2, targetRepsMin: 8, targetRepsMax: 15, targetWeightKg: 0 };
+    for (const [day, id] of [[0, 'wall_push_up'], [1, 'wall_push_up'], [1, 'table_push_up'], [2, 'wall_push_up']] as const) await addPlanExercise(db, plan.id, day, id, t, '2026-12-28');
+    await swapInPlan(db, plan.id, 'wall_push_up', 'table_push_up', { ...t, targetSets: 9 }, '2026-12-28');
+    const ids = (await getActivePlan(db))!.days.map((d) => d.exercises.filter((e) => e.exercise.id.endsWith('push_up')).map((e) => [e.exercise.id, e.targetSets]));
+    expect(ids).toEqual([[['table_push_up', 2]], [['wall_push_up', 2], ['table_push_up', 2]], [['table_push_up', 2]]]);
   });
 });
 

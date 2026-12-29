@@ -89,30 +89,34 @@ function Ring({ at }: { at: SharedValue<Point> }) {
   return <AnimatedCircle animatedProps={animatedProps} r={11} fill="none" stroke={C.tongue} strokeWidth={2.5} />;
 }
 
-const Leg = ({ joints, look, shift = 0 }: { joints: J; look: Look; shift?: number }) => (
+/** Welche Gelenke zur zugewandten und zur abgewandten Seite gehören. */
+const LEG = { near: { knee: 'knee', foot: 'foot', toe: 'toe' }, far: { knee: 'farKnee', foot: 'farFoot', toe: 'farToe' } } as const;
+const ARM = { near: { elbow: 'elbow', hand: 'hand' }, far: { elbow: 'farElbow', hand: 'farHand' } } as const;
+
+const Leg = ({ joints, side, look, shift = 0 }: { joints: J; side: 'near' | 'far'; look: Look; shift?: number }) => (
   <>
-    <Piece joints={joints} form={ANKLE} from="knee" to="foot" shift={shift} color={look.skin} />
-    <Piece joints={joints} form={SOLE} from="foot" to="toe" turn={90} shift={shift} color={C.belly} line={EDGE} />
-    <Piece joints={joints} form={SHOE} from="foot" to="toe" turn={90} shift={shift} color={look.shoe} />
-    <Piece joints={joints} form={LACES} from="foot" to="toe" turn={90} shift={shift} line={C.belly} width={1.3} />
-    <Piece joints={joints} form={SHANK} from="knee" to="foot" shift={shift} color={look.trousers} />
-    <Piece joints={joints} form={THIGH} from="hip" to="knee" shift={shift} color={look.trousers} />
-    <Piece joints={joints} form={SHANK_SEAM} from="knee" to="foot" shift={shift} line={look.stripe} width={1.8} />
-    <Piece joints={joints} form={THIGH_SEAM} from="hip" to="knee" shift={shift} line={look.stripe} width={1.8} />
+    <Piece joints={joints} form={ANKLE} from={LEG[side].knee} to={LEG[side].foot} shift={shift} color={look.skin} />
+    <Piece joints={joints} form={SOLE} from={LEG[side].foot} to={LEG[side].toe} turn={90} shift={shift} color={C.belly} line={EDGE} />
+    <Piece joints={joints} form={SHOE} from={LEG[side].foot} to={LEG[side].toe} turn={90} shift={shift} color={look.shoe} />
+    <Piece joints={joints} form={LACES} from={LEG[side].foot} to={LEG[side].toe} turn={90} shift={shift} line={C.belly} width={1.3} />
+    <Piece joints={joints} form={SHANK} from={LEG[side].knee} to={LEG[side].foot} shift={shift} color={look.trousers} />
+    <Piece joints={joints} form={THIGH} from="hip" to={LEG[side].knee} shift={shift} color={look.trousers} />
+    <Piece joints={joints} form={SHANK_SEAM} from={LEG[side].knee} to={LEG[side].foot} shift={shift} line={look.stripe} width={1.8} />
+    <Piece joints={joints} form={THIGH_SEAM} from="hip" to={LEG[side].knee} shift={shift} line={look.stripe} width={1.8} />
   </>
 );
 
-function Arm({ joints, look, grip, shift = 0 }: { joints: J; look: Look; grip: Grip; shift?: number }) {
+function Arm({ joints, side, look, grip, shift = 0 }: { joints: J; side: 'near' | 'far'; look: Look; grip: Grip; shift?: number }) {
   const { hand, lines } = HANDS[grip.kind];
   const fixed = grip.kind === 'flat' ? grip.fingers : undefined;
   return (
     <>
-      <Piece joints={joints} form={hand} from="elbow" to="hand" end fixed={fixed} shift={shift} color={look.skin} />
-      <Piece joints={joints} form={lines} from="elbow" to="hand" end fixed={fixed} shift={shift} line={C.furDark} width={0.8} />
-      <Piece joints={joints} form={UPPER_ARM} from="shoulder" to="elbow" shift={shift} color={look.skin} />
-      <Piece joints={joints} form={FOREARM} from="elbow" to="hand" shift={shift} color={look.skin} />
-      <Piece joints={joints} form={SLEEVE} from="shoulder" to="elbow" shift={shift} color={look.shirt} line={EDGE} />
-      <Piece joints={joints} form={SLEEVE_HEM} from="shoulder" to="elbow" shift={shift} line={C.surface} width={1.4} />
+      <Piece joints={joints} form={hand} from={ARM[side].elbow} to={ARM[side].hand} end fixed={fixed} shift={shift} color={look.skin} />
+      <Piece joints={joints} form={lines} from={ARM[side].elbow} to={ARM[side].hand} end fixed={fixed} shift={shift} line={C.furDark} width={0.8} />
+      <Piece joints={joints} form={UPPER_ARM} from="shoulder" to={ARM[side].elbow} shift={shift} color={look.skin} />
+      <Piece joints={joints} form={FOREARM} from={ARM[side].elbow} to={ARM[side].hand} shift={shift} color={look.skin} />
+      <Piece joints={joints} form={SLEEVE} from="shoulder" to={ARM[side].elbow} shift={shift} color={look.shirt} line={EDGE} />
+      <Piece joints={joints} form={SLEEVE_HEM} from="shoulder" to={ARM[side].elbow} shift={shift} line={C.surface} width={1.4} />
     </>
   );
 }
@@ -194,6 +198,36 @@ function Cable({ joints, from, start }: { joints: J; from: Point; start: Point }
   );
 }
 
+const BELL = shape('M-6 -15L6 -15L6 -7L-6 -7ZM-6 7L6 7L6 15L-6 15Z');
+const BELL_GRIP = shape('M0 -8L0 8');
+
+/** Kurzhantel in der Hand. Die Mitte des Griffs liegt etwas vor dem Handgelenk. */
+function Dumbbell({ joints, angle }: { joints: J; angle: number | 'end' }) {
+  const down = along({ x: 0, y: 0 }, angle === 'end' ? 0 : angle, 1);
+  const center = useDerivedValue(() => {
+    const { elbow, hand } = joints.get();
+    const forward = direction(elbow, hand, 0);
+    return { x: hand.x + forward.x * 5, y: hand.y + forward.y * 5 };
+  });
+  const plates = useAnimatedProps(() => ({ d: placed(BELL, center.get(), down) }));
+  const handle = useAnimatedProps(() => ({ d: placed(BELL_GRIP, center.get(), down) }));
+  const disc = useAnimatedProps(() => ({ cx: center.get().x, cy: center.get().y }));
+  if (angle === 'end') {
+    return (
+      <>
+        <AnimatedCircle animatedProps={disc} r={9} fill={C.ink} />
+        <AnimatedCircle animatedProps={disc} r={3} fill={C.outline} />
+      </>
+    );
+  }
+  return (
+    <>
+      <AnimatedPath animatedProps={handle} stroke={C.outline} strokeWidth={4} />
+      <AnimatedPath animatedProps={plates} fill={C.ink} stroke={C.ink} strokeWidth={2} strokeLinejoin="round" />
+    </>
+  );
+}
+
 /** Griff quer in der Faust, von der Seite ein kurzes Stück Stange. */
 const HANDLE = shape('M0 -1L0 10');
 
@@ -202,7 +236,7 @@ export function Figure({ move, label, height }: { move: FigureMove; label: strin
   const reduced = useReducedMotion();
   const focused = useIsFocused();
   const progress = useSharedValue(reduced ? 1 : 0);
-  const { poses, toe, tempo, grip } = move;
+  const { poses, tempo, grip, farGrip = grip } = move;
 
   useEffect(() => {
     if (reduced || !focused) return;
@@ -217,7 +251,7 @@ export function Figure({ move, label, height }: { move: FigureMove; label: strin
     };
   }, [reduced, focused, tempo, progress]);
 
-  const joints = useDerivedValue(() => jointsOf(poseAt(poses, progress.get()), toe));
+  const joints = useDerivedValue(() => jointsOf(poseAt(poses, progress.get())));
   const focus = useDerivedValue(() => joints.get()[move.focus]);
 
   return (
@@ -226,14 +260,15 @@ export function Figure({ move, label, height }: { move: FigureMove; label: strin
         <Path d={`M10 ${FLOOR + 3}H230`} stroke={C.track} strokeWidth={6} strokeLinecap="round" />
         {move.blocks.map((b) => <Prop key={`${b.x}-${b.y}`} {...b} />)}
         {move.cable && <Cable joints={joints} from={move.cable} start={poses[0].hand} />}
-        <Arm joints={joints} look={FAR} grip={grip} shift={4} />
-        <Leg joints={joints} look={FAR} shift={5} />
+        <Arm joints={joints} side="far" look={FAR} grip={farGrip} shift={4} />
+        <Leg joints={joints} side="far" look={FAR} shift={5} />
         <Piece joints={joints} form={NECK} from="head" to="shoulder" color={FAR.skin} />
         <Torso joints={joints} />
         <Head joints={joints} />
-        <Leg joints={joints} look={NEAR} />
-        {grip.kind === 'fist' && <Piece joints={joints} form={HANDLE} from="elbow" to="hand" end turn={90} line={C.ink} width={4} />}
-        <Arm joints={joints} look={NEAR} grip={grip} />
+        <Leg joints={joints} side="near" look={NEAR} />
+        {move.dumbbell !== undefined && <Dumbbell joints={joints} angle={move.dumbbell} />}
+        {move.cable && <Piece joints={joints} form={HANDLE} from="elbow" to="hand" end turn={90} line={C.ink} width={4} />}
+        <Arm joints={joints} side="near" look={NEAR} grip={grip} />
         <Ring at={focus} />
       </Svg>
     </View>

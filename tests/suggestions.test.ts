@@ -5,7 +5,7 @@ import { decide, getDecided, replacePending } from '../src/db/repositories/sugge
 import { migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
 import type { Db, Exercise, Joint, LoggedSet, Plan, PlanExercise, Suggestion } from '../src/db/types';
-import { planSuggestions, substitute } from '../src/lib/suggestions';
+import { planSuggestions, substitute, swapTargets } from '../src/lib/suggestions';
 import { EFFORT } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
 
@@ -77,6 +77,50 @@ describe('Steigerung', () => {
     expect(suggest(bench, session('bench_press', TODAY, 40, [12, 12, 12]))).toHaveLength(1);
     const changed = planOf(row('bench_press', { targetWeightKg: 45, weightSetOn: '2026-12-22' }));
     expect(suggest(changed, session('bench_press', '2026-12-21', 40, [12, 12, 12]))).toEqual([]);
+  });
+});
+
+describe('Stufen', () => {
+  const wall = planOf(row('wall_push_up', { targetWeightKg: 0 }));
+  const good = (date: string, over = {}) => session('wall_push_up', date, 0, [12, 12, 12], over);
+
+  it('gehen erst nach zwei guten Einheiten hoch, nicht nach einer und nicht, wenn es schwer war', () => {
+    expect(suggest(wall, good('2026-12-21'))).toEqual([]);
+    expect(suggest(wall, [...good('2026-12-19'), ...good('2026-12-21', { rir: EFFORT.hard })])).toEqual([]);
+    expect(suggest(wall, [...good('2026-12-19'), ...good('2026-12-21', { rir: EFFORT.right })])).toMatchObject([
+      { rule: 'progress', change: { type: 'swap_exercise', toExerciseId: 'table_push_up', targets: { targetSets: 3, targetRepsMin: 8, targetRepsMax: 15, targetWeightKg: 0 } } }]);
+  });
+
+  it('kommen an jedem Tag, an dem die Übung steht', () => {
+    const twoDays: Plan = { ...wall, days: [wall.days[0], { ...wall.days[0], dayIndex: 1, name: 'B', exercises: [row('wall_push_up', { id: 2, dayIndex: 1, targetWeightKg: 0 })] }] };
+    const logs = [...good('2026-12-15'), ...good('2026-12-17', { dayIndex: 1 }), ...good('2026-12-19'), ...good('2026-12-21', { dayIndex: 1 })];
+    expect(suggest(twoDays, logs).map((s) => [s.dayIndex, s.change.type === 'swap_exercise' && s.change.toExerciseId])).toEqual([[0, 'table_push_up'], [1, 'table_push_up']]);
+  });
+
+  it('öffnen ein heute fertiges Training nicht wieder', () => {
+    expect(suggest(wall, [...good('2026-12-21'), ...good(TODAY)])).toEqual([]);
+  });
+
+  it('werden nach einem Nein nicht wieder angeboten, dann kommt ein Satz mehr', () => {
+    const logs = [...good('2026-12-19'), ...good('2026-12-21')];
+    const decided: Suggestion[] = [{ ...suggest(wall, logs)[0], id: 1, status: 'rejected' }];
+    expect(suggest(wall, [...logs, ...good('2026-12-23')], decided)).toMatchObject([{ change: { type: 'adjust_volume', targetSets: 4 } }]);
+  });
+
+  it('gehen nach zwei schwachen Einheiten eine zurück', () => {
+    const table = planOf(row('table_push_up', { targetWeightKg: 0 }));
+    const weak = [...session('table_push_up', '2026-12-19', 0, [6, 5, 5]), ...session('table_push_up', '2026-12-21', 0, [6, 5, 4])];
+    expect(suggest(table, weak)).toMatchObject([{ rule: 'too_heavy', change: { type: 'swap_exercise', toExerciseId: 'wall_push_up' } }]);
+  });
+
+  it('steigern Halteübungen oben in Sekunden, höchstens bis eine Minute', () => {
+    const at = (max: number) => suggest(planOf(row('plank', { targetSets: 4, targetRepsMin: 20, targetRepsMax: max, targetWeightKg: 0 })), session('plank', '2026-12-21', 0, Array(4).fill(max)));
+    expect(at(40)).toMatchObject([{ change: { targetRepsMin: 30, targetRepsMax: 50 }, reason: expect.stringContaining('Sekunden') }]);
+    expect(at(60)).toEqual([]);
+  });
+
+  it('übertragen beim Tausch keine Wiederholungen auf Sekunden', () => {
+    expect(swapTargets(row('crunch', { targetWeightKg: 0 }), find('plank'), {})).toMatchObject({ targetRepsMin: 20, targetRepsMax: 40 });
   });
 });
 

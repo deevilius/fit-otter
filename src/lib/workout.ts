@@ -76,6 +76,14 @@ export const REST_CHOICES = [60, 90, 120, 180];
 /** Restliche Pause in ganzen Sekunden. Beide Zeiten sind Millisekunden. */
 export const restLeft = (endsAt: number, now: number) => Math.max(0, Math.ceil((endsAt - now) / 1000));
 
+/** So lange hat man Zeit, in Position zu gehen, in Sekunden. */
+export const READY_SECONDS = 5;
+/** Stand der Uhr einer Halteübung: erst zählt `ready` herunter, dann `seconds` hoch. Beide Zeiten sind Millisekunden. */
+export function holdAt(startedAt: number, now: number) {
+  const passed = Math.max(0, (now - startedAt) / 1000);
+  return { ready: Math.max(0, Math.ceil(READY_SECONDS - passed)), seconds: Math.max(0, Math.floor(passed - READY_SECONDS)) };
+}
+
 /** Antwort auf „Wie war’s?“, gespeichert als Wiederholungen in Reserve (RIR). Ab 4 gilt das Gewicht als zu leicht. */
 export const EFFORT = { easy: 4, right: 2, hard: 0 } as const;
 export type Effort = keyof typeof EFFORT;

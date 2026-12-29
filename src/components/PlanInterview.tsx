@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Joint } from '../db/types';
 import { formatKg } from '../lib/format';
 import { EXPERIENCE, GOAL, JOINT, MUSCLE, PLACE, WEEKDAY } from '../lib/labels';
+import { targetText } from '../lib/ladders';
 import { meaningsFor, readNote, wishesFrom, type Meaning, type Reading } from '../lib/noteTerms';
 import { countDays, EMPTY_WEEK, MAX_STRENGTH_DAYS, proposePlan, stepsFor, type DayChoice, type Interview, type Proposal, type Week } from '../lib/planRules';
 import { C, F, R } from '../lib/theme';
@@ -206,7 +207,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
                 <Text style={s.exercise}>{exercises.find((x) => x.id === e.exerciseId)?.name}</Text>
                 <View style={s.target}>
                   {e.targetWeightKg > 0 && <Text style={s.weight}>{formatKg(e.targetWeightKg)} kg</Text>}
-                  <Text style={s.small}>{e.targetSets} × {e.targetRepsMin}–{e.targetRepsMax}</Text>
+                  <Text style={s.small}>{targetText(e.exerciseId, e)}</Text>
                 </View>
               </View>
             ))}

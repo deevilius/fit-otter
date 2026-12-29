@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CardioView } from '../components/CardioView';
 import { DayCoach } from '../components/DayCoach';
 import { EffortView } from '../components/EffortView';
+import { GuideSheet } from '../components/GuideContent';
+import { IntroView } from '../components/IntroView';
 import { Taro } from '../components/Taro';
 import { OverviewSheet } from '../components/OverviewSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
@@ -12,8 +14,12 @@ import { RestView } from '../components/RestView';
 import { SetView } from '../components/SetView';
 import { KeepAwake } from '../components/Sheet';
 import { BackKey, BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
-import type { Plan, PlanDay, PlanExercise } from '../db/types';
+import { GUIDES } from '../content/exercises';
+import type { Joint, Plan, PlanDay, PlanExercise } from '../db/types';
+import { formatKg } from '../lib/format';
 import { dayLabel, JOINT } from '../lib/labels';
+import { afterIntro, type AfterIntro } from '../lib/ladders';
+import { lighter, weightStep } from '../lib/suggestions';
 import { finishedTaro, groundFor, moodFor, type Moment } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
 import {
@@ -28,7 +34,7 @@ export default function TodayScreen() {
   const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
   if (!plan || !day || !planned) return null;
   if (resting || planned.cardio) return <QuietDay key={`${plan.id}-${cardio?.date ?? today}-${dayIndex}-${resting}`} plan={plan} day={planned} />;
-  const key = `${plan.id}-${today}-${dayIndex}-${changes.length}`;
+  const key = workoutKey(plan.id, today, dayIndex, changes.length);
   return (
     <>
       {/* Beim Wechsel von Plan, Datum oder Trainingstag und nach einer Anpassung beginnt die Auswahl von vorn. */}
@@ -37,6 +43,8 @@ export default function TodayScreen() {
     </>
   );
 }
+
+const workoutKey = (planId: string, today: string, dayIndex: number, changes: number) => `${planId}-${today}-${dayIndex}-${changes}`;
 
 /** Tage ohne Sätze: Ruhetag und Ausdauer. */
 function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
@@ -69,14 +77,14 @@ function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
 
 /** Zeigt immer nur eines: einen Satz, „Wie war’s?“, die Pause oder den Abschluss. */
 function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
-  const { sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest } = useAppStore();
+  const { sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest, exercises, learned, profile, finishIntro } = useAppStore();
   const insets = useSafeAreaInsets();
   const taro = finishedTaro(useUsableHeight());
   const anyPain = Object.values(pain).some(Boolean);
   // Liegt im Store: Ein Blick auf die Startseite darf Pause, Rückfrage und zusätzliche Sätze nicht vergessen.
   const { chosen, current, extra, asking, rest, draft } = viewFor(useAppStore((st) => st.workoutView), viewKey);
   const change = useCallback((patch: Partial<Omit<WorkoutView, 'key'>>) => changeWorkoutView(viewKey, patch), [changeWorkoutView, viewKey]);
-  const [sheet, setSheet] = useState<'overview' | 'problem' | null>(null);
+  const [sheet, setSheet] = useState<'overview' | 'problem' | 'guide' | null>(null);
   const [failed, setFailed] = useState(false);
 
   const find = (id?: string | null) => day.exercises.find((e) => e.exercise.id === id);
@@ -87,6 +95,10 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
   const subject = find(asking ?? rest?.after.exerciseId ?? open?.exerciseId ?? current);
   const { position, total } = exercisePosition(day.exercises, subject?.exercise.id ?? '');
   const subjectPain = subject ? pain[subject.exercise.id] ?? null : null;
+
+  const guide = subject && GUIDES[subject.exercise.id];
+  // Kennenlernen nur vor dem ersten Satz, und nicht, wenn die Übung heute schon wehtut.
+  const introducing = !!open && !!openItem && !openItem.replaced && !!guide && !subjectPain && !learned.includes(open.exerciseId) && setsOf(sets, open.exerciseId).length === 0;
 
   const show = (ref: WorkoutView['chosen'], exerciseId: string) => {
     change({ chosen: ref, current: exerciseId, asking: null, rest: null, draft: null });
@@ -130,6 +142,15 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     if (await attempt(() => setEffort(id, effort))) change({ asking: null });
   };
 
+  const learn = async (item: PlanExercise, after: AfterIntro) => {
+    if (!await attempt(() => finishIntro(item, after))) return;
+    // Kam eine Anpassung für heute dazu, gilt schon ein neuer Schlüssel. Die Übung bleibt trotzdem offen.
+    const now = useAppStore.getState();
+    const id = after?.type === 'step' ? after.to.id : item.exercise.id;
+    changeWorkoutView(workoutKey(plan.id, now.today, now.dayIndex, now.changes.length), { chosen: null, current: id, extra, asking: null, rest: null, draft: null });
+    setSheet(null);
+  };
+
   const endRest = useCallback(() => change({ rest: null }), [change]);
 
   const askingItem = find(asking);
@@ -143,6 +164,12 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     moment = 'rest';
     view = <RestView key="pause" endsAt={rest.endsAt} next={`${openItem.exercise.name}, Satz\u00a0${open.setNumber}`} pain={!!subjectPain} failed={failed}
       onExtend={() => change({ rest: { ...rest, endsAt: rest.endsAt + 30_000 } })} onDone={endRest} onUndo={undo} />;
+  } else if (introducing && open && openItem && guide) {
+    const { exercise, targetWeightKg: kg } = openItem;
+    const painful = [...profile.joints ?? [], ...Object.values(pain).filter((j): j is Joint => !!j)];
+    view = <IntroView key={`neu-${exercise.id}`} exercise={exercise} weightKg={kg} guide={guide} formatKg={formatKg} failed={failed} onDone={(after) => learn(openItem, after)}
+      decide={(level) => afterIntro(level, openItem, planned.exercises.some((e) => e.id === openItem.id) ? { exercises: [...planned.exercises, ...day.exercises] } : day, exercises, painful,
+        { more: kg + weightStep(exercise, kg), less: lighter(exercise, kg) })} />;
   } else if (open && openItem) {
     const id = open.exerciseId;
     const logged = setsOf(sets, id);
@@ -195,6 +222,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
       {!askingItem && (
         <View style={s.bar}>
           <BarKey label="Übersicht" onPress={() => setSheet('overview')} />
+          {guide && (!introducing || rest) && <BarKey label="Wie geht das?" onPress={() => setSheet('guide')} />}
           {(subject || planned.exercises.length > 0) && <BarKey label={subjectPain ? `Schmerz: ${JOINT[subjectPain]}` : 'Problem?'} onPress={() => setSheet('problem')} />}
         </View>
       )}
@@ -212,6 +240,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
           }}
           onDay={(dayIndex) => { setSheet(null); void selectDay(dayIndex); }} />
       )}
+      {sheet === 'guide' && guide && <GuideSheet name={subject.exercise.name} guide={guide} onClose={() => setSheet(null)} />}
       {sheet === 'problem' && (
         <ProblemSheet exerciseName={subject?.exercise.name} pain={subjectPain} adjusted={changes.length > 0} onClose={() => setSheet(null)}
           onPain={(joint) => { setSheet(null); if (subject) void setPain(subject.exercise.id, joint); }}

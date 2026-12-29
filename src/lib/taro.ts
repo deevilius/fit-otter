@@ -31,3 +31,8 @@ export function setLayout(usable: number) {
   const compact = usable < 880;
   return { compact, tight: usable < 700, taro: room(usable, compact ? 690 : 780, 140) };
 }
+
+/** Platz für die Übungsfigur mit Merksatz über einem Satz. Ohne Gewichtsfeld wird sie größer. */
+export const setFigure = (usable: number, weighted: boolean) => room(usable, (usable < 880 ? 690 : 780) + (weighted ? 28 : -36), 230);
+/** Platz für die Figur beim Kennenlernen. */
+export const introFigure = (usable: number) => Math.max(140, Math.min(250, usable - 560));

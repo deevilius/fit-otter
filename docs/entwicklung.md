@@ -22,6 +22,14 @@ Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Übungen, Sätze
 
 Bis 0.4.0 half dabei ein Sprachmodell auf dem Gerät. Die Datei mit 1,1 GB löscht `src/update/updater.ts` beim ersten Start nach dem Update.
 
+## Übungen erklären
+
+- `src/content/exercises` enthält je Übung Posen, drei Schritte, Merksatz, häufigsten Fehler, zwei Fragen zum Selbst-Check und die Quelle. `related` steht an Quellen, die nur eine ähnliche Variante beschreiben. Übungen ohne Eintrag laufen wie bisher ohne Anleitung.
+- Eine Pose nennt Hüfte, Rumpf, Hand und Fuß, `src/lib/figure.ts` berechnet Ellenbogen und Knie. Ohne `farHand` und `farFoot` bewegen sich beide Seiten gleich. `tests/figure.test.ts` prüft jede Übung auf gleich lange Gliedmaßen und Sprünge, das Aussehen prüfst du im Browser.
+- `src/lib/ladders.ts` ordnet Übungen von leicht nach schwer. Alle Stufen einer Leiter belasten dieselben Gelenke.
+- Halteübungen speichern Sekunden im Feld für Wiederholungen. Welche das sind, sagt `isHold`.
+- Neue Übungen kommen in `EXERCISES` in `src/db/seed.ts`, der Katalog wird bei jedem Start aktualisiert.
+
 ## Module
 
 Die Startseite (`src/screens/HomeScreen.tsx`) zeigt je Modul eine Kachel mit einer Statuszeile aus `src/lib/modules.ts`. Ein neues Modul braucht eine Route, einen Bildschirm mit `ScreenHeader` und eine Kachel. Es erscheinen nur Module, die funktionieren.

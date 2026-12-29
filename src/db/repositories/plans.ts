@@ -84,6 +84,15 @@ export async function savePlanExercise(db: Db, id: number, exerciseId: string, t
     [t.targetWeightKg, exerciseId, today, exerciseId, t.targetSets, t.targetRepsMin, t.targetRepsMax, t.targetWeightKg, id]);
 }
 
+/** Tauscht eine Übung an allen Tagen des Plans, außer wo die neue schon steht. Die Zahl der Sätze bleibt je Tag gleich. */
+export async function swapInPlan(db: Db, planId: string, fromId: string, toId: string, t: Targets, today: string): Promise<void> {
+  await db.runAsync(
+    `UPDATE plan_exercises SET exercise_id = ?, target_reps_min = ?, target_reps_max = ?, target_weight_kg = ?, weight_set_on = ?
+     WHERE plan_id = ? AND exercise_id = ? AND NOT EXISTS (
+       SELECT 1 FROM plan_exercises other WHERE other.plan_id = plan_exercises.plan_id AND other.day_index = plan_exercises.day_index AND other.exercise_id = ?)`,
+    [toId, t.targetRepsMin, t.targetRepsMax, t.targetWeightKg, today, planId, fromId, toId]);
+}
+
 export async function addPlanExercise(db: Db, planId: string, dayIndex: number, exerciseId: string, t: Targets, today: string): Promise<void> {
   await db.runAsync(
     `INSERT INTO plan_exercises (plan_id, day_index, order_index, exercise_id, target_sets, target_reps_min, target_reps_max, target_weight_kg, weight_set_on)
