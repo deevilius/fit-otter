@@ -6,7 +6,7 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 - Die App heißt jetzt Fitaroo und hat ein neues Symbol. Android behandelt sie als neue App: Sie installiert sich neben „Fit Otter“ und „Fitness“ und übernimmt deren Trainingsdaten nicht
 - Taro, das Känguru, löst Otter Olli ab. Er hüpft an Ausdauertagen, atmet am Ruhetag durch und lässt in der Pause die Ohren hängen. Klotz, die Kugelhantel, reist in seinem Beutel mit
-- Neue, ruhigere Farben nach einem japanischen Farbkatalog aus den 1930er-Jahren
+- Neue Farben: Gelb beim Training, Türkis in der Pause, Grün, wenn du fertig bist. Sie orientieren sich an einem japanischen Farbkatalog aus den 1930er-Jahren
 
 ## 0.2.0 (2026-12-29)
 

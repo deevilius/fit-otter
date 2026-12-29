@@ -12,7 +12,7 @@ const MOOD: Record<Moment, Mood> = {
 };
 export const moodFor = (moment: Moment): Mood => MOOD[moment];
 
-/** Grundfarbe des Bildschirms: Lila in der Pause und am Ruhetag, Mint nach einer geschafften Übung, sonst Gelb. */
+/** Grundfarbe des Bildschirms: Türkis in der Pause und am Ruhetag, Grün nach einer geschafften Übung, sonst Gelb. */
 export const groundFor = (moment: Moment): string =>
   (moment === 'rest' || moment === 'restDay' ? C.rest : moment === 'effort' || moment === 'finished' ? C.cheer : C.ground);
 
