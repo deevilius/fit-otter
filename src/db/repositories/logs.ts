@@ -63,6 +63,11 @@ export async function getPlanLogs(db: Db, planId: string): Promise<LoggedSet[]> 
   return (await db.getAllAsync<LogRow>('SELECT * FROM workout_logs WHERE plan_id = ? ORDER BY date, set_number', [planId])).map(toSet);
 }
 
+/** Alle Sätze über alle Pläne, nach Datum. */
+export async function getAllLogs(db: Db): Promise<LoggedSet[]> {
+  return (await db.getAllAsync<LogRow>('SELECT * FROM workout_logs ORDER BY date, id', [])).map(toSet);
+}
+
 /** Gewicht und Tag des letzten Satzes je Übung, über alle Pläne. */
 export async function getLastWeights(db: Db): Promise<Record<string, { kg: number; date: string }>> {
   const rows = await db.getAllAsync<{ exercise_id: string; weight_kg: number; date: string }>(
@@ -71,7 +76,7 @@ export async function getLastWeights(db: Db): Promise<Record<string, { kg: numbe
 }
 
 // Sätze und abgeschlossene Ausdauertrainings, je Datum und Trainingstag eine Zeile.
-const WORKOUTS = `
+export const WORKOUTS = `
   SELECT date, plan_id, day_index, COUNT(*) AS set_count, MAX(id) AS last_id, 1 AS strength FROM workout_logs GROUP BY date, plan_id, day_index
   UNION ALL
   SELECT date, plan_id, day_index, 0, id, 0 FROM cardio_logs WHERE finished = 1`;

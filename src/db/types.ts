@@ -8,6 +8,41 @@ export type Place = 'gym' | 'dumbbells' | 'none';
 export type CardioPlace = 'gym' | 'home' | 'outside';
 export type Activity = 'treadmill' | 'rower' | 'elliptical' | 'gym_bike' | 'home_bike' | 'running' | 'cycling' | 'walking';
 
+export type Goal = 'muscle' | 'strength' | 'fitness';
+export type Experience = 'beginner' | 'returning' | 'advanced';
+/** `unspecified` heißt: gefragt, aber keine Angabe. */
+export type Sex = 'female' | 'male' | 'unspecified';
+/** Bewegung im Alltag, ohne Training. */
+export type Everyday = 'sitting' | 'mixed' | 'standing';
+
+/** Angaben zur Person. `null` heißt: noch nicht angegeben. */
+export interface Profile {
+  goal: Goal | null;
+  experience: Experience | null;
+  /** Eine leere Liste heißt: keine Beschwerden. */
+  joints: Joint[] | null;
+  heightCm: number | null;
+  birthYear: number | null;
+  sex: Sex | null;
+  everyday: Everyday | null;
+}
+
+export interface BodyWeight {
+  date: string;
+  kg: number;
+}
+
+/** Eine vergangene Einheit. An Ausdauertagen steht die Dauer in `seconds`, sonst ist sie `null`. */
+export interface PastWorkout {
+  date: string;
+  planId: string;
+  dayIndex: number;
+  name: string;
+  setCount: number;
+  seconds: number | null;
+  distanceKm: number | null;
+}
+
 export interface Exercise {
   id: string;
   name: string;
