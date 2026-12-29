@@ -97,7 +97,7 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
         footer={<Button label="Training anpassen" disabled={!note.trim()} onPress={() => read(true)} />}>
         <Text style={s.support}>Schreib, was wehtut, wie viel Zeit du noch hast oder welches Gerät fehlt. Dein Plan bleibt, wie er ist.</Text>
         <TextInput style={s.input} value={note} onChangeText={setNote} multiline maxLength={300} accessibilityLabel="Was ist heute anders?"
-          placeholder="Schulter zwickt, habe nur 35 Minuten" placeholderTextColor={C.muted} />
+          placeholder="Schulter zwickt, habe nur 35 Minuten" placeholderTextColor={C.outline} />
       </Sheet>
     );
   }
@@ -108,7 +108,7 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
         footer={<Button kind="text" label="Ohne KI weiter" onPress={() => read(false)} />}>
         <View style={s.working} accessibilityLiveRegion="polite">
           <KeepAwake />
-          {/* Kein Olli: Hier geht es oft um Schmerzen. */}
+          {/* Kein Taro: Hier geht es oft um Schmerzen. */}
           <ActivityIndicator color={C.accent} size="large" />
         </View>
       </Sheet>

@@ -1,6 +1,6 @@
 import { C, R } from '../src/lib/theme.ts';
 
-const REPO = 'https://github.com/deevilius/fit-otter';
+const REPO = 'https://github.com/deevilius/fitaroo';
 
 const escape = (text) =>
   text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -24,7 +24,7 @@ export function downloadPage({ version, date, notes, size }) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="${C.ground}">
   <meta name="description" content="Offline-Trainings-App für Android zum Herunterladen">
-  <title>Fit Otter für Android</title>
+  <title>Fitaroo für Android</title>
   <link rel="icon" href="icon.png">
   <style>
     * { box-sizing: border-box; }
@@ -50,11 +50,11 @@ export function downloadPage({ version, date, notes, size }) {
   <main>
     <header>
       <img src="icon.png" alt="">
-      <h1>Fit Otter</h1>
-      <p class="claim">Fit werden. Locker bleiben.</p>
+      <h1>Fitaroo</h1>
+      <p class="claim">Training, das Sprünge macht.</p>
       <p>Trainieren ohne Netz und ohne Konto. Deine Trainingsdaten bleiben auf dem Handy und in deinem verschlüsselten Google-Backup.</p>
     </header>
-    <a class="button" href="fit-otter.apk" download="fit-otter-${escape(version)}.apk">APK herunterladen</a>
+    <a class="button" href="fitaroo.apk" download="fitaroo-${escape(version)}.apk">APK herunterladen</a>
     <p class="meta">Version ${escape(version)} vom ${escape(day)}, ${megabytes} MB</p>
     <section>
       <h2>Installieren</h2>
@@ -64,13 +64,13 @@ export function downloadPage({ version, date, notes, size }) {
         <li>„Installieren“ antippen.</li>
       </ol>
       <p style="margin: 12px 0 0">Für ein Update installierst du die neue Version über die alte. Deinstalliere die App vorher nicht, sonst können Trainingsdaten verloren gehen. Die App braucht ein Handy mit 64-Bit-ARM-Prozessor.</p>
-      <p style="margin: 12px 0 0">Fit Otter hieß früher „Fitness“. Die alte App bleibt daneben installiert, ihre Trainingsdaten übernimmt Fit Otter nicht.</p>
+      <p style="margin: 12px 0 0">Fitaroo hieß früher „Fit Otter“ und davor „Fitness“. Eine alte App bleibt daneben installiert, ihre Trainingsdaten übernimmt Fitaroo nicht.</p>
     </section>
     <section>
       <h2>Trainingsdaten sichern</h2>
       <p>Schalte in den Android-Einstellungen das Google-Backup und eine Displaysperre ein. Ab Android 9 sichert das Handy deine Trainingsdaten dann etwa einmal am Tag, wenn es im WLAN ist und gerade nicht benutzt wird.</p>
       <p>Nach versehentlichem Löschen installierst du die App neu, Android kann die Daten dabei zurückholen. Auf einem neuen Handy stellst du beim Einrichten zuerst dein Google-Backup wieder her und installierst dann die App. Die letzten Trainings vor dem Löschen können fehlen, die KI lädst du neu.</p>
-      <p style="margin: 0">Hattest du Fit Otter schon einmal und siehst nach dem Installieren nur den Beispielplan? Dann lösche die App gleich wieder, sonst kann die nächste Sicherung deine alten Daten ersetzen. Prüfe, ob das richtige Google-Konto angemeldet ist, und installiere die neueste Version noch einmal.</p>
+      <p style="margin: 0">Hattest du Fitaroo schon einmal und siehst nach dem Installieren nur den Beispielplan? Dann lösche die App gleich wieder, sonst kann die nächste Sicherung deine alten Daten ersetzen. Prüfe, ob das richtige Google-Konto angemeldet ist, und installiere die neueste Version noch einmal.</p>
     </section>
     <section>
       <h2>Neu in dieser Version</h2>

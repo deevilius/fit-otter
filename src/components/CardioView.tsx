@@ -3,20 +3,20 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Cardio, CardioLog, PlanDay } from '../db/types';
 import { formatKg, parseNumber } from '../lib/format';
-import { finishedOlli, moodFor } from '../lib/olli';
+import { finishedTaro, moodFor } from '../lib/taro';
 import { PLACE } from '../lib/labels';
 import { C, F } from '../lib/theme';
 import { elapsedSeconds, minutesOf } from '../lib/week';
 import { viewFor, type WorkoutView } from '../lib/workout';
 import { useAppStore } from '../store/useAppStore';
 import { Clock } from './Clock';
-import { Olli } from './Olli';
+import { Taro } from './Taro';
 import { BigButton, BigStepper, useUsableHeight } from './ui';
 
 /** Ausdauertraining: Start, Uhr, Eintragen, Abschluss. Der Stand der Uhr liegt in der Datenbank. */
 export function CardioView({ viewKey, day, target, log }: { viewKey: string; day: PlanDay; target: Cardio; log: CardioLog | null }) {
   const { startCardio, pauseCardio, finishCardio, discardCardio, changeWorkoutView } = useAppStore();
-  const olli = finishedOlli(useUsableHeight());
+  const taro = finishedTaro(useUsableHeight());
   // Liegt im Store, damit Eingetipptes beim Verlassen des Bildschirms stehen bleibt.
   const form = viewFor(useAppStore((st) => st.workoutView), viewKey).cardioForm;
   const setForm = (cardioForm: WorkoutView['cardioForm']) => changeWorkoutView(viewKey, { cardioForm });
@@ -79,7 +79,7 @@ export function CardioView({ viewKey, day, target, log }: { viewKey: string; day
     return (
       <>
         <View style={[s.content, s.flex]}>
-          {olli > 0 && <Olli mood={moodFor('finished')} height={olli} />}
+          {taro > 0 && <Taro mood={moodFor('finished')} height={taro} />}
           <Text style={s.title} accessibilityRole="header">Geschafft für heute!</Text>
           <Text style={s.value}>{minutesOf(log.seconds)} Minuten{log.distanceKm ? `, ${formatKg(log.distanceKm)} km` : ''}</Text>
           {error}
@@ -99,7 +99,7 @@ export function CardioView({ viewKey, day, target, log }: { viewKey: string; day
     return (
       <>
         <View style={[s.content, s.flex]}>
-          {olli > 0 && !failed && <Olli mood={moodFor('cardio')} height={olli} />}
+          {taro > 0 && !failed && <Taro mood={moodFor('cardio')} height={taro} />}
           <Text style={s.title} accessibilityRole="header">{day.name}</Text>
           <Text style={s.value}>{target.minutes} Minuten</Text>
           {day.place && <Text style={s.support}>{PLACE[day.place]}</Text>}

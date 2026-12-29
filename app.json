@@ -1,33 +1,33 @@
 {
   "expo": {
-    "name": "Fit Otter",
-    "slug": "fit-otter",
+    "name": "Fitaroo",
+    "slug": "fitaroo",
     "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "de.fitotter.app"
+      "bundleIdentifier": "de.fitaroo.app"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFC83D",
+        "backgroundColor": "#FBE6A0",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "allowBackup": true,
       "predictiveBackGestureEnabled": false,
-      "package": "de.fitotter.app",
+      "package": "de.fitaroo.app",
       "versionCode": 6
     },
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single"
     },
-    "scheme": "fitotter",
-    "backgroundColor": "#FFC83D",
+    "scheme": "fitaroo",
+    "backgroundColor": "#FBE6A0",
     "plugins": [
       "expo-router",
       "expo-sqlite",
@@ -37,7 +37,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFC83D",
+          "backgroundColor": "#FBE6A0",
           "image": "./assets/splash-icon.png",
           "imageWidth": 200
         }

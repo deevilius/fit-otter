@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Olli } from '../components/Olli';
+import { Taro } from '../components/Taro';
 import { ModuleTile } from '../components/ui';
 import { longDate } from '../lib/format';
-import { moodFor } from '../lib/olli';
+import { moodFor } from '../lib/taro';
 import { nutritionStatus, profileStatus, progressStatus, trainingStatus } from '../lib/modules';
 import { C, F } from '../lib/theme';
 import { useAppStore, useNeeds, useTodayState } from '../store/useAppStore';
@@ -25,7 +25,7 @@ export default function HomeScreen() {
           <Text style={s.small}>{longDate(today)}</Text>
           <Text style={s.title} accessibilityRole="header">{firstTime ? 'Willkommen!' : 'Hallo!'}</Text>
         </View>
-        {!Object.values(pain).some(Boolean) && <Olli mood={moodFor(resting ? 'restDay' : finished ? 'finished' : 'start')} height={104} />}
+        {!Object.values(pain).some(Boolean) && <Taro mood={moodFor(resting ? 'restDay' : finished ? 'finished' : 'start')} height={104} />}
       </View>
       <ModuleTile large label="Training" icon="barbell" status={trainingStatus(state)} onPress={() => router.navigate('/training')} />
       <View style={s.tiles}>

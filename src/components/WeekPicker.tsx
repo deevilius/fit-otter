@@ -51,7 +51,7 @@ const s = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   list: { gap: 8 },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderRadius: R.control, backgroundColor: C.surface },
-  free: { backgroundColor: C.well },
+  free: { borderWidth: 2, borderColor: C.outline, paddingHorizontal: 14, paddingVertical: 6, backgroundColor: 'transparent' },
   weekday: { width: 104, color: C.ink, fontFamily: F.semi, fontSize: 16, lineHeight: 22 },
   name: { color: C.ink, fontFamily: F.semi, fontSize: 16, lineHeight: 22 },
   small: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },

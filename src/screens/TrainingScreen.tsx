@@ -4,14 +4,14 @@ import { useState, type ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
-import { DayOtter, Olli } from '../components/Olli';
+import { DayTaro, Taro } from '../components/Taro';
 import { PlanInterview } from '../components/PlanInterview';
 import { BackKey, BigButton, Check, IconAction } from '../components/ui';
 import type { Activity, PlanDay } from '../db/types';
 import { SEED_PLAN_ID } from '../db/seed';
 import { dayLabel, PLACE, WEEKDAY } from '../lib/labels';
 import { longDate, pastDay, weekOf } from '../lib/format';
-import { moodFor } from '../lib/olli';
+import { moodFor } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
 import { minutesOf, missedDay, suggestDay } from '../lib/week';
 import { dayProgress, exerciseDone } from '../lib/workout';
@@ -62,7 +62,7 @@ export default function TrainingScreen() {
             <Text style={s.small}>{longDate(today)}</Text>
             <Text style={s.title} accessibilityRole="header">{title}</Text>
           </View>
-          {!Object.values(pain).some(Boolean) && <Olli mood={moodFor(resting ? 'restDay' : finished ? 'finished' : 'start')} height={104} />}
+          {!Object.values(pain).some(Boolean) && <Taro mood={moodFor(resting ? 'restDay' : finished ? 'finished' : 'start')} height={104} />}
         </View>
 
         <View style={s.week}>
@@ -75,7 +75,7 @@ export default function TrainingScreen() {
               return (
                 <View key={date} style={s.date} accessible
                   accessibilityLabel={`${longDate(date)}${isToday ? ', heute' : ''}${plannedHere ? `, ${plannedHere.name}` : fixed ? ', Ruhetag' : ''}${trained ? ', trainiert' : ''}`}>
-                  <DayOtter size={44} trained={trained} />
+                  <DayTaro size={44} trained={trained} />
                   <View style={[s.weekday, isToday && s.weekdayToday]}>
                     <Text style={[s.weekdayText, isToday && { color: C.onAccent }]}>{WEEKDAYS[i]}</Text>
                   </View>

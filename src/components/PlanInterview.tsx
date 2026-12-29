@@ -9,10 +9,10 @@ import { formatKg } from '../lib/format';
 import { EXPERIENCE, GOAL, JOINT, MUSCLE, PLACE, WEEKDAY } from '../lib/labels';
 import { meaningsFor, wishesFrom, type Meaning, type Reading } from '../lib/noteTerms';
 import { countDays, EMPTY_WEEK, MAX_STRENGTH_DAYS, stepsFor, type DayChoice, type Interview, type Week } from '../lib/planRules';
-import { moodFor } from '../lib/olli';
+import { moodFor } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
-import { Olli } from './Olli';
+import { Taro } from './Taro';
 import { KeepAwake, Sheet } from './Sheet';
 import { Button, Chip } from './ui';
 import { DayOptions, WeekRows } from './WeekPicker';
@@ -220,7 +220,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
       <>
         <Text style={s.support}>Zum Beispiel Schwerpunkte, Lieblingsübungen oder was du gar nicht magst.</Text>
         <TextInput style={s.input} value={note} onChangeText={setNote} multiline maxLength={300} accessibilityLabel="Was ist dir noch wichtig?"
-          placeholder="Mehr Rücken, lieber Kurzhanteln, kein Kreuzheben" placeholderTextColor={C.muted} />
+          placeholder="Mehr Rücken, lieber Kurzhanteln, kein Kreuzheben" placeholderTextColor={C.outline} />
       </>
     );
     footer = <Button label="Plan erstellen" onPress={() => finishQuestions()} />;
@@ -244,7 +244,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
     body = (
       <View style={s.working} accessibilityLiveRegion="polite">
         <KeepAwake />
-        {percent === null ? (joints.length > 0 ? <ActivityIndicator color={C.accent} size="large" /> : <Olli mood={moodFor('working')} height={140} />) : (
+        {percent === null ? (joints.length > 0 ? <ActivityIndicator color={C.accent} size="large" /> : <Taro mood={moodFor('working')} height={140} />) : (
           <>
             <Text style={s.percent}>{percent} %</Text>
             <View style={s.track}><View style={[s.bar, { width: `${percent}%` }]} /></View>

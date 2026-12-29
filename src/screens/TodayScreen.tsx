@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CardioView } from '../components/CardioView';
 import { DayCoach } from '../components/DayCoach';
 import { EffortView } from '../components/EffortView';
-import { Olli } from '../components/Olli';
+import { Taro } from '../components/Taro';
 import { OverviewSheet } from '../components/OverviewSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
 import { RestView } from '../components/RestView';
@@ -14,7 +14,7 @@ import { KeepAwake } from '../components/Sheet';
 import { BackKey, BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
 import type { Plan, PlanDay, PlanExercise } from '../db/types';
 import { dayLabel, JOINT } from '../lib/labels';
-import { finishedOlli, groundFor, moodFor, type Moment } from '../lib/olli';
+import { finishedTaro, groundFor, moodFor, type Moment } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
 import {
   exerciseDone, exercisePosition, finishesExercise, nextOpenSet, setCount, setsOf, suggestSet, viewFor, type Effort, type SetRef, type WorkoutView,
@@ -42,7 +42,7 @@ export default function TodayScreen() {
 function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
   const { today, resting, cardio, selectDay } = useAppStore();
   const insets = useSafeAreaInsets();
-  const olli = finishedOlli(useUsableHeight());
+  const taro = finishedTaro(useUsableHeight());
   const [overview, setOverview] = useState(false);
   const moment: Moment = resting ? 'restDay' : cardio?.finished ? 'finished' : 'set';
   return (
@@ -51,7 +51,7 @@ function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
       {!resting && day.cardio ? <CardioView viewKey={`ausdauer-${plan.id}-${cardio?.date ?? today}-${day.dayIndex}`} day={day} target={day.cardio} log={cardio} /> : (
         <>
           <View style={s.finished}>
-            {olli > 0 && <Olli mood={moodFor('restDay')} height={olli} />}
+            {taro > 0 && <Taro mood={moodFor('restDay')} height={taro} />}
             <Text style={s.finishedTitle} accessibilityRole="header">Heute ist Ruhetag</Text>
             <Text style={s.support}>Als Nächstes {dayLabel(day)}</Text>
           </View>
@@ -71,7 +71,7 @@ function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
 function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
   const { sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest } = useAppStore();
   const insets = useSafeAreaInsets();
-  const olli = finishedOlli(useUsableHeight());
+  const taro = finishedTaro(useUsableHeight());
   const anyPain = Object.values(pain).some(Boolean);
   // Liegt im Store: Ein Blick auf die Startseite darf Pause, Rückfrage und zusätzliche Sätze nicht vergessen.
   const { chosen, current, extra, asking, rest, draft } = viewFor(useAppStore((st) => st.workoutView), viewKey);
@@ -164,7 +164,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     view = (
       <>
         <View style={s.finished}>
-          {olli > 0 && !anyPain && <Olli mood={moodFor(moment)} height={olli} />}
+          {taro > 0 && !anyPain && <Taro mood={moodFor(moment)} height={taro} />}
           {text ? <Text style={s.support}>{text}</Text> : <Text style={s.finishedTitle} accessibilityRole="header">Geschafft für heute!</Text>}
         </View>
         <View style={s.main}>
@@ -236,8 +236,8 @@ const s = StyleSheet.create({
   support: { color: C.muted, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   track: { flexDirection: 'row', gap: 6 },
   segment: { flex: 1, height: 8, borderRadius: 4, backgroundColor: C.track },
-  segmentNow: { backgroundColor: C.surface },
-  segmentDone: { backgroundColor: C.accent },
+  segmentNow: { borderWidth: 2, borderColor: C.accent, backgroundColor: C.surface },
+  segmentDone: { borderWidth: 0, backgroundColor: C.accent },
   finished: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 24 },
   finishedTitle: { color: C.ink, fontFamily: F.semi, fontSize: 32, lineHeight: 40, textAlign: 'center' },
   main: { paddingHorizontal: 16 },
