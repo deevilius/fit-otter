@@ -1,6 +1,5 @@
 // Android sichert die Trainingsdaten im Google-Konto des Handys und spielt sie bei einer Neuinstallation zurück.
-// Gesichert wird nur der Ordner der Datenbank. Mit dem KI-Modell wäre die Grenze von 25 MB überschritten,
-// und Android würde gar nichts sichern.
+// Gesichert wird nur der Ordner der Datenbank. Bei mehr als 25 MB würde Android gar nichts sichern.
 const { mkdir, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const { AndroidConfig, withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
@@ -9,7 +8,7 @@ const HEADER = '<?xml version="1.0" encoding="utf-8"?>\n';
 
 /** Dateien unter `res`. In die Cloud geht nur, was Android Ende-zu-Ende verschlüsseln kann. */
 const RULES = {
-  // Ab Android 12. Ohne `device-transfer` würde beim Handywechsel auch das KI-Modell übertragen.
+  // Ab Android 12. Ohne `device-transfer` würden beim Handywechsel auch andere Dateien übertragen.
   'xml/data_extraction_rules.xml': `${HEADER}<data-extraction-rules>
   <cloud-backup disableIfNoEncryptionCapabilities="true">
     <include domain="file" path="SQLite/" />

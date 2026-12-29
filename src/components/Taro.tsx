@@ -1,10 +1,16 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
+import type { OutfitId } from '../content/journey';
 import type { Mood } from '../lib/taro';
 import { C } from '../lib/theme';
+import { useAppStore } from '../store/useAppStore';
+import { Outfit } from './Outfit';
+
+/** Was Taro gerade trägt. So muss nicht jede Haltung das Outfit weiterreichen. */
+const Wearing = createContext<OutfitId | null>(null);
 
 const WHITE = '#FFFFFF';
 const HEAD = 'M72 86C72 60 92 46 120 46S168 60 168 86C168 103 158 110 152 122C147 140 136 149 120 149S93 140 88 122C82 110 72 103 72 86Z';
@@ -95,6 +101,11 @@ function Mouth({ mood }: { mood: Mood }) {
   return <Line d={mood === 'ask' ? 'M112 132q9 4 17 -3' : 'M120 120v6M107 127q6.5 8 13 0q6.5 8 13 0'} width={4} />;
 }
 
+const Dressed = () => {
+  const outfit = useContext(Wearing);
+  return outfit && <Outfit id={outfit} />;
+};
+
 const Head = ({ mood, closed = false }: { mood: Mood; closed?: boolean }) => (
   <G>
     <Ears tilt={EARS[mood]} fill={C.fur} inside={C.pouch} />
@@ -104,6 +115,7 @@ const Head = ({ mood, closed = false }: { mood: Mood; closed?: boolean }) => (
     <Eyes mood={mood} closed={closed} />
     <Mouth mood={mood} />
     <Path d="M103 109Q103 101 120 101T137 109Q137 115 129 119.5Q120 124 111 119.5Q103 115 103 109Z" fill={C.ink} />
+    <Dressed />
   </G>
 );
 
@@ -223,6 +235,7 @@ function Figure({ mood, closed }: { mood: Mood; closed: boolean }) {
 
 /** Taro, das Känguru. Reine Zierde, deshalb für Screenreader unsichtbar. */
 export function Taro({ mood, height }: { mood: Mood; height: number }) {
+  const outfit = useAppStore((st) => st.journey.outfit);
   const reduced = useReducedMotion();
   // Besuchte Tabs bleiben im Hintergrund bestehen. Dort soll sich nichts bewegen.
   const calm = !useIsFocused() || reduced;
@@ -263,16 +276,16 @@ export function Taro({ mood, height }: { mood: Mood; height: number }) {
   return (
     <View aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none">
       <Animated.View style={[{ width: (height * 240) / 288, height, transformOrigin: 'bottom' }, style]}>
-        <Svg width="100%" height="100%" viewBox="0 -24 240 288"><Figure mood={mood} closed={closed && !calm} /></Svg>
+        <Svg width="100%" height="100%" viewBox="0 -24 240 288"><Wearing.Provider value={outfit}><Figure mood={mood} closed={closed && !calm} /></Wearing.Provider></Svg>
       </Animated.View>
     </View>
   );
 }
 
-/** Nur Taros Kopf, ohne Bewegung. Für kleine Flächen wie Antworttasten. */
-export const TaroHead = ({ mood, height }: { mood: Mood; height: number }) => (
+/** Nur Taros Kopf, ohne Bewegung. Für kleine Flächen wie Antworttasten. `outfit` zeigt ihn zum Anprobieren. */
+export const TaroHead = ({ mood, height, outfit }: { mood: Mood; height: number; outfit?: OutfitId | null }) => (
   <View aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none">
-    <Svg width={(height * 176) / 164} height={height} viewBox="32 -12 176 164"><Head mood={mood} /></Svg>
+    <Svg width={(height * 176) / 164} height={height} viewBox={outfit !== undefined ? '10 -22 220 224' : '32 -12 176 164'}><Wearing.Provider value={outfit ?? null}><Head mood={mood} /></Wearing.Provider></Svg>
   </View>
 );
 

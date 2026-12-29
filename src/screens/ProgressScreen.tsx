@@ -7,6 +7,7 @@ import { LineChart } from '../components/LineChart';
 import { Button, ScreenHeader } from '../components/ui';
 import type { PastWorkout } from '../db/types';
 import { formatKg, fullDate } from '../lib/format';
+import { isHold } from '../lib/ladders';
 import { exerciseProgress, weightPoints, type ExerciseProgress } from '../lib/progress';
 import { C, F } from '../lib/theme';
 import { minutesOf } from '../lib/week';
@@ -14,7 +15,7 @@ import { useAppStore } from '../store/useAppStore';
 
 /** So viele Zeilen stehen da, bevor man alle öffnet. */
 const SHORT = 6;
-const unitOf = (e: ExerciseProgress) => (e.unit === 'kg' ? 'kg' : 'Wiederholungen');
+const unitOf = (e: ExerciseProgress) => (e.unit === 'kg' ? 'kg' : isHold(e.id) ? 'Sekunden' : 'Wiederholungen');
 const doneIn = (w: PastWorkout) => (w.seconds === null ? `${w.setCount} ${w.setCount === 1 ? 'Satz' : 'Sätze'}`
   : `${minutesOf(w.seconds)} Min.${w.distanceKm ? `, ${formatKg(w.distanceKm)} km` : ''}`);
 
@@ -57,7 +58,7 @@ export default function ProgressScreen() {
                     <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setOpen(expanded ? null : e.id)}
                       style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}>
                       <Text style={[s.name, s.flex]}>{e.name}</Text>
-                      {!expanded && <Text style={s.support}>{formatKg(e.points.at(-1)!.value)} {e.unit === 'kg' ? 'kg' : 'Wdh.'}</Text>}
+                      {!expanded && <Text style={s.support}>{formatKg(e.points.at(-1)!.value)} {e.unit === 'kg' ? 'kg' : isHold(e.id) ? 'Sek.' : 'Wdh.'}</Text>}
                       <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={C.muted} />
                     </Pressable>
                     {expanded && <View style={s.chart}><LineChart points={e.points} unit={unitOf(e)} /></View>}
@@ -72,8 +73,8 @@ export default function ProgressScreen() {
         {data && data.workouts.length > 0 && (
           <Section title={data.workouts.length === 1 ? '1 Training' : `${data.workouts.length} Trainings`}>
             <View>
-              {(all.workouts ? data.workouts : data.workouts.slice(0, SHORT)).map((w) => (
-                <View key={`${w.date}-${w.planId}-${w.dayIndex}-${w.seconds === null}`} style={[s.item, s.row]} accessible>
+              {(all.workouts ? data.workouts : data.workouts.slice(0, SHORT)).map((w, i) => (
+                <View key={`${w.date}-${w.planId}-${w.dayIndex}-${i}`} style={[s.item, s.row]} accessible>
                   <View style={s.flex}>
                     <Text style={s.name}>{w.name}</Text>
                     <Text style={s.small}>{fullDate(w.date)}</Text>

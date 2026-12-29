@@ -16,11 +16,32 @@ Zwei Agenten prüfen dabei mit: `code-reviewer` liest die Änderungen, `app-test
 
 Regeln für Claude stehen in `CLAUDE.md` und `.claude/`. `AGENTS.md` stammt von Expo und wird von dessen Werkzeug teilweise neu geschrieben, eigene Regeln gehören deshalb nicht hinein.
 
-## KI
+## Onboarding und Plan
 
-Das Interview unter „Plan“ benutzt Qwen3 1.7B, das die App beim ersten Mal von Hugging Face lädt (1,1 GB). Im Browser läuft es über `@wllama/wllama`, auf dem Handy über `llama.rn`. `llama.rn` ist ein nativer Baustein: In Expo Go fehlt er, dort entsteht der Plan ohne KI. Mit KI startet die App auf dem Handy über `npm run android`.
+`src/screens/OnboardingScreen.tsx` stellt beim ersten Start die Fragen und dient später auch „Neuen Plan erstellen“. Die Regeln dazu stehen in `src/lib/onboarding.ts`: Aus dem Warum folgen Ziel und Schwerpunkt, aus Ort und Kurzhanteln der Ort des Plans. Nach der Erfahrung fragt die App nicht, ohne Angabe im Profil gilt „Einsteiger“.
 
-Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Sätze und Gewichte fest. Die KI deutet den Freitext und wählt die Übungen aus den erlaubten aus (`src/ai/planCoach.ts`). Ohne KI wählt `clearWishes` in `src/lib/noteTerms.ts` eindeutige Wünsche wie „kein Seitheben“ vor, alles andere steht auf „Egal“, bis die Person es ändert.
+Ob das Onboarding erledigt ist, steht in `settings.onboarded`. Solange es fehlt, leitet die Startseite dorthin um. Wer schon einen Plan hat, kann es schließen und wird beim nächsten Start wieder gefragt. Ohne Plan leiten auch die Bildschirme um, die einen brauchen.
+
+Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Übungen, Sätze und Gewichte fest. Bekannte Gewichte und erreichte Stufen der Leitern übernehmen sie.
+
+Bis 0.4.0 half dabei ein Sprachmodell auf dem Gerät. Die Datei mit 1,1 GB löscht `src/update/updater.ts` beim ersten Start nach dem Update.
+
+## Woche und Tag
+
+- Pläne haben keine Wochentage mehr. `suggestDay` in `src/lib/week.ts` nimmt das nächste Training in der Reihe. Die alte Spalte `weekday` bestimmt nur noch die Reihenfolge in Plänen aus früheren Versionen.
+- Das Wochenziel steht in `workout_plans.target_days_per_week`. Jeder Tag mit einem Satz, einem Ausdauertraining oder eingetragener Bewegung (Tabelle `activities`) zählt einmal.
+- Ort, „Kürzer“, „Leichter“, „Etwas zwickt“ und das Mini sind Schalter (`DaySetup`). `arrangeDay` in `src/lib/daySetup.ts` rechnet bei jedem Tipp alles neu ab dem Plan und speichert Schalter und Folgen als einen Eintrag `setup` in `day_changes`. Begonnene Übungen und Änderungen aus Coach oder Kennenlernen bleiben erhalten.
+- Beim Ortswechsel bleibt die Bewegung (`movementOf`), bei Leitern gilt die zuletzt trainierte Stufe.
+- Sätze von einem leichteren Tag oder einem Mini zählen für Verlauf und Wochenziel, aber nicht für Vorschläge und Gewichte (Spalte `eased` in `workout_logs`). Ein Mini rückt die Reihe nicht weiter, das volle Training kommt danach noch dran.
+- `avgDurationMin` im Katalog gilt für drei Sätze, `minutesFor` rechnet um.
+
+## Übungen erklären
+
+- `src/content/exercises` enthält je Übung Posen, drei Schritte, Merksatz, häufigsten Fehler, zwei Fragen zum Selbst-Check und die Quelle. `related` steht an Quellen, die nur eine ähnliche Variante beschreiben. Übungen ohne Eintrag laufen wie bisher ohne Anleitung.
+- Eine Pose nennt Hüfte, Rumpf, Hand und Fuß, `src/lib/figure.ts` berechnet Ellenbogen und Knie. Ohne `farHand` und `farFoot` bewegen sich beide Seiten gleich. `tests/figure.test.ts` prüft jede Übung auf gleich lange Gliedmaßen und Sprünge, das Aussehen prüfst du im Browser.
+- `src/lib/ladders.ts` ordnet Übungen von leicht nach schwer. Alle Stufen einer Leiter belasten dieselben Gelenke.
+- Halteübungen speichern Sekunden im Feld für Wiederholungen. Welche das sind, sagt `isHold`.
+- Neue Übungen kommen in `EXERCISES` in `src/db/seed.ts`, der Katalog wird bei jedem Start aktualisiert.
 
 ## Module
 
@@ -28,7 +49,7 @@ Die Startseite (`src/screens/HomeScreen.tsx`) zeigt je Modul eine Kachel mit ein
 
 Navigiert wird in einem `Stack`. Zurück zum Start führt `router.dismissTo('/')`, sonst bliebe das fertige Training im Verlauf.
 
-Profil, Körpergewicht und Einstellungen liegen in der SQLite-Datenbank. Eine Änderung im Profil ändert den laufenden Plan nicht. „Plan übernehmen“ schreibt Ziel, Erfahrung und Beschwerden ins Profil zurück.
+Profil, Körpergewicht und Einstellungen liegen in der SQLite-Datenbank. Eine Änderung im Profil ändert den laufenden Plan nicht. Ein neuer Plan schreibt die Antworten aus dem Onboarding ins Profil zurück.
 
 ## Ernährung
 
@@ -36,8 +57,8 @@ Profil, Körpergewicht und Einstellungen liegen in der SQLite-Datenbank. Eine Ä
 
 - Grundumsatz nach [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/), ohne Angabe zum Geschlecht der Mittelwert beider Formeln
 - Alltag als PAL 1,4, 1,6 oder 1,8 nach der [DGE](https://www.dge.de/wissenschaft/referenzwerte/energie/)
-- Training aus dem Plan mit MET-Werten aus dem [Compendium of Physical Activities 2024](https://pacompendium.com/), abzüglich des Verbrauchs in Ruhe
-- Beim Ziel „Fit werden und abnehmen“ 15 % weniger, höchstens 500 kcal und nicht unter 1500 kcal. Die [Adipositas-Leitlinie](https://register.awmf.org/de/leitlinien/detail/050-001) nennt etwa 500 bis 600 kcal, die App bleibt darunter. Unter BMI 20 und ab 65 Jahren wird nichts abgezogen. Diese Grenzen sind eigene, vorsichtige Festlegungen. Bei Untergewicht (BMI unter 18,5) verweist die App an die Arztpraxis
+- Ausdauer aus der eingetragenen Bewegung der letzten vier Wochen, Kraft aus den trainierten Tagen oder dem Rest des Wochenziels, mindestens aber das geplante Krafttraining. Die MET-Werte stammen aus dem [Compendium of Physical Activities 2024](https://pacompendium.com/), abgezogen ist der Verbrauch in Ruhe
+- Beim Wunsch „Abnehmen“ 15 % weniger, höchstens 500 kcal und nicht unter 1500 kcal. Die [Adipositas-Leitlinie](https://register.awmf.org/de/leitlinien/detail/050-001) nennt etwa 500 bis 600 kcal, die App bleibt darunter. Unter BMI 20 und ab 65 Jahren wird nichts abgezogen. Diese Grenzen sind eigene, vorsichtige Festlegungen. Bei Untergewicht (BMI unter 18,5) verweist die App an die Arztpraxis
 - Eiweiß 1,6 g je kg mit Krafttraining ([Morton 2018](https://pubmed.ncbi.nlm.nih.gov/28698222/)), sonst 0,8 g, ab 65 Jahren 1 g. Es zählt höchstens das Gewicht bei BMI 30, ebenfalls eine eigene Festlegung
 
 Unter 18 Jahren gibt es keine Richtwerte. Bekannt ist nur das Geburtsjahr, deshalb zählt das ganze Jahr des 18. Geburtstags noch dazu.
@@ -52,6 +73,12 @@ Taro, das Känguru, steht in `src/components/Taro.tsx`. Klotz, die Kugelhantel, 
 
 Die Farben in `src/lib/theme.ts` stammen aus Sanzo Wadas Farbkatalog „Haishoku Sōkan“ (1933–34), heute als „A Dictionary of Color Combinations“ erhältlich. Neue Farben kommen möglichst auch von dort. `tests/theme.test.ts` prüft, dass jede Schriftfarbe lesbar bleibt.
 
+## Taros Weltreise
+
+Orte, Texte und Outfits stehen in `src/content/journey.ts`, die Zeichnungen in `src/components/Postcard.tsx` und `Outfit.tsx`. Den Ort speichert die App nicht: `journeyOf` in `src/lib/journey.ts` berechnet ihn aus der Zahl aller Tage mit Training oder Bewegung. Deshalb neue Orte und Outfits nur hinten anhängen. Wer schon weiter ist, bekommt sie dann sofort.
+
+Ein geschafftes Wochenziel steht dagegen in `reached_weeks`, damit ein später erhöhtes Ziel kein Outfit wegnimmt. Outfits hängen am Kopf und liegen in dessen Koordinaten, so passen sie in jeder Haltung.
+
 ## Vorschläge
 
 `src/lib/suggestions.ts` bewertet nach jedem Satz und bei jedem Start die Einheiten des aktiven Plans. Je Übung und Trainingstag gibt es höchstens einen Vorschlag, der erste zutreffende gilt. Außer bei Schmerz zählen nur Einheiten mit allen geplanten Sätzen:
@@ -65,17 +92,17 @@ Offene Vorschläge werden jedes Mal neu berechnet. Eine Entscheidung gilt für d
 
 ## Coach
 
-„Heute anpassen“ unter Training und während des Trainings unter „Problem?“ liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
+„Etwas anderes beschreiben“ unter „Etwas zwickt“ und während des Trainings „Heute anpassen“ unter „Problem?“ liest einen kurzen Text und schlägt Änderungen vor, die nur an diesem Datum für diesen Trainingstag gelten (Tabelle `day_changes`). Der Plan wird dabei nie geändert.
 
 1. `src/lib/dayRules.ts` erkennt Zeitangaben, Müdigkeit und eindeutige Sätze wie „Beinpresse ist besetzt“ selbst.
-2. Nur zu unklaren Begriffen fragt `src/ai/dayCoach.ts` die KI, falls sie schon geladen ist. Danach prüft die Person die Deutung. Der Coach lädt die KI nicht herunter.
+2. Unklare Begriffe bekommen eine Vorauswahl (`readDayNote`), die Person prüft sie.
 3. `proposeDay` berechnet die Vorschläge: erst Ersatz oder Auslassen, dann ein Satz weniger bei Müdigkeit, zuletzt Kürzen auf die Zeit. Zusatzübungen verlieren ihre Sätze vor den Grundübungen, gemachte Sätze bleiben immer erhalten.
 
 Nach jeder Entscheidung wird neu gerechnet.
 
 ## Sicherung
 
-`plugins/withDataBackup.js` legt beim Prebuild fest, was Android sichert: nur den Ordner `SQLite/` mit der Datenbank. Das KI-Modell bleibt draußen, denn über 25 MB sichert Android gar nichts. In die Cloud gehen die Daten nur Ende-zu-Ende verschlüsselt, also ab Android 9 mit Displaysperre und eingeschaltetem Google-Backup. Dieselbe Auswahl gilt für die direkte Übertragung auf ein neues Handy.
+`plugins/withDataBackup.js` legt beim Prebuild fest, was Android sichert: nur den Ordner `SQLite/` mit der Datenbank. Bei mehr als 25 MB sichert Android gar nichts. In die Cloud gehen die Daten nur Ende-zu-Ende verschlüsselt, also ab Android 9 mit Displaysperre und eingeschaltetem Google-Backup. Dieselbe Auswahl gilt für die direkte Übertragung auf ein neues Handy.
 
 Android sichert etwa einmal am Tag, wenn das Handy ruht und im WLAN ist. Zurückgespielt wird bei der Installation, vor dem ersten Start. Danach laufen die Migrationen wie bei einem Update. Dass es auch bei einer APK aus dem Browser klappt, sichert die Android-Doku nicht zu, das zeigt nur ein Test auf dem Handy.
 
@@ -85,9 +112,9 @@ Zum Testen die Sicherung sofort auslösen:
 adb shell bmgr backupnow de.fitaroo.app
 ```
 
-Lösche die App erst, wenn dort `Package de.fitaroo.app with result: Success` steht (die Schlusszeile allein genügt nicht), und am besten auf einem Handy ohne echte Trainingsdaten. Danach die APK neu installieren: Plan und Sätze sind wieder da, das KI-Modell fehlt.
+Lösche die App erst, wenn dort `Package de.fitaroo.app with result: Success` steht (die Schlusszeile allein genügt nicht), und am besten auf einem Handy ohne echte Trainingsdaten. Danach die APK neu installieren: Plan und Sätze sind wieder da.
 
-Android behält nur die neueste Sicherung. Erscheint nach der Neuinstallation nur der Beispielplan, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren, dabei zählt der `versionCode`) und installiere erneut.
+Android behält nur die neueste Sicherung. Begrüßt dich Taro nach der Neuinstallation wie beim ersten Mal, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren, dabei zählt der `versionCode`) und installiere erneut.
 
 ## Update aus der App
 
@@ -144,7 +171,7 @@ Das GitHub-Release bleibt ein Entwurf, bis die APK vollständig hochgeladen ist.
 
 Ohne Signaturschlüssel bricht der Workflow vor dem Bau ab. Ist er nachgetragen, genügt „Re-run“. Im Actions-Tab lässt sich „Release“ auch von Hand starten, dann gibt es nur eine Test-APK als Artefakt und keine Veröffentlichung. Auch dafür muss der Schlüssel hinterlegt sein.
 
-Am längsten dauert dabei die KI-Bibliothek `llama.rn`, deren C++-Code jedes Mal übersetzt wird. `.github/workflows/native-cache.yml` hält das Ergebnis auf `main` bereit, das Release lädt es nur noch. Nach neuen Paketversionen füllt sich der Speicher auf `main` von selbst neu. Ein Release direkt danach oder ohne Speicher klappt auch, dauert aber bis zu einer halben Stunde.
+Am längsten dauert dabei der C++-Code der Pakete. `.github/workflows/native-cache.yml` hält das Ergebnis auf `main` bereit, das Release lädt es nur noch. Nach neuen Paketversionen füllt sich der Speicher auf `main` von selbst neu. Ein Release direkt danach oder ohne Speicher klappt auch, dauert aber bis zu einer halben Stunde.
 
 Die APK ist für 64-Bit-ARM gebaut, also für praktisch alle Android-Handys der letzten Jahre. Sie läuft nicht im x86-Emulator.
 

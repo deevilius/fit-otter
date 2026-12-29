@@ -40,7 +40,7 @@ const queueAwake = (task: () => Promise<void>) => { awake = awake.then(task).cat
  * Hält den Bildschirm an. useKeepAwake wirft im Web, wenn die Anzeige schneller wieder verschwindet, als die Sperre greift.
  * Mit `until` (Millisekunden) darf er danach wieder ausgehen. Jeder Zweck braucht ein eigenes `tag`.
  */
-export const KeepAwake = ({ tag = 'ki-arbeitet', until }: { tag?: string; until?: number }) => {
+export const KeepAwake = ({ tag, until }: { tag: string; until?: number }) => {
   useEffect(() => {
     queueAwake(() => activateKeepAwakeAsync(tag));
     const release = () => queueAwake(() => deactivateKeepAwake(tag));

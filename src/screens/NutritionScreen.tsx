@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Section } from '../components/Choices';
@@ -13,7 +13,7 @@ const FIELD: Record<MissingField, string> = { heightCm: 'Größe', weight: 'Gewi
 export default function NutritionScreen() {
   const needs = useNeeds();
   const insets = useSafeAreaInsets();
-  if (!needs) return null;
+  if (!needs) return <Redirect href="/onboarding" />;
   const toProfile = (label: string) => <Button label={label} onPress={() => router.navigate('/profile')} />;
   return (
     <View style={s.screen}>
@@ -40,7 +40,7 @@ export default function NutritionScreen() {
             )}
             <Section title="So entstehen die Werte">
               <Text style={s.text}>
-                Grundlage sind Größe, Gewicht, Alter, Geschlecht und Alltag aus deinem Profil. Dein Trainingsplan zählt im Wochenschnitt mit etwa {formatCount(needs.trainingKcal)} kcal pro Tag.
+                Grundlage sind Größe, Gewicht, Alter, Geschlecht und Alltag aus deinem Profil. Dein Krafttraining und deine eingetragene Bewegung der letzten vier Wochen zählen im Schnitt mit etwa {formatCount(needs.trainingKcal)} kcal pro Tag.
               </Text>
               <Text style={s.text}>
                 {needs.deficitKcal > 0 ? `Weil du abnehmen möchtest, sind rund ${formatCount(needs.deficitKcal)} kcal abgezogen.` : 'Mit dieser Menge bleibt dein Gewicht ungefähr gleich.'}

@@ -1,6 +1,5 @@
 import { StyleSheet, Text } from 'react-native';
 import type { LoggedSet, Plan, PlanDay, PlanExercise } from '../db/types';
-import { dayLabel } from '../lib/labels';
 import { C, F } from '../lib/theme';
 import { exerciseDone } from '../lib/workout';
 import { Sheet } from './Sheet';
@@ -19,7 +18,7 @@ export function OverviewSheet({ plan, day, sets, current, onExercise, onAddSet, 
       ))}
       {current && !current.replaced && <IconAction label={`Noch ein Satz ${current.exercise.name}`} icon="add" onPress={() => onAddSet(current)} />}
       {others.length > 0 && <Text style={s.section}>Anderes Training</Text>}
-      {others.map((d) => <BigRow key={d.dayIndex} label={dayLabel(d)} onPress={() => onDay(d.dayIndex)} />)}
+      {others.map((d) => <BigRow key={d.dayIndex} label={d.name} onPress={() => onDay(d.dayIndex)} />)}
     </Sheet>
   );
 }

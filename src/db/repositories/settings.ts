@@ -10,6 +10,15 @@ export async function setRestSeconds(db: Db, seconds: number): Promise<void> {
   await db.runAsync('UPDATE settings SET rest_seconds = ? WHERE id = 1', [seconds]);
 }
 
+/** Ist das Onboarding abgeschlossen? */
+export async function getOnboarded(db: Db): Promise<boolean> {
+  return (await db.getFirstAsync<{ onboarded: number }>('SELECT onboarded FROM settings WHERE id = 1', []))?.onboarded === 1;
+}
+
+export async function setOnboarded(db: Db): Promise<void> {
+  await db.runAsync('UPDATE settings SET onboarded = 1 WHERE id = 1', []);
+}
+
 export interface UpdateSettings {
   /** Von selbst nach Updates suchen. */
   check: boolean;

@@ -1,27 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
-import { readUnclear } from '../ai/dayCoach';
-import { getModelStatus, openModel } from '../ai/llm';
-import type { LoadedModel } from '../ai/types';
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import type { PlanDay } from '../db/types';
 import {
-  applyDayChanges, dayMeaningsFor, describeRequest, findMinutes, proposeDay, readClearly, soundsIll, soundsSerious, soundsTired, unknownPain,
+  applyDayChanges, dayMeaningsFor, describeRequest, findMinutes, proposeDay, readClearly, readDayNote, soundsIll, soundsSerious, soundsTired, unknownPain,
   type DayMeaning, type DayProposal, type DayReading, type DayRequest,
 } from '../lib/dayRules';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
-import { KeepAwake, Sheet } from './Sheet';
+import { Sheet } from './Sheet';
 import { Button, Chip } from './ui';
 
 const MEANING_LABEL: Record<DayMeaning, string> = { pain: 'Schonen', avoid: 'Geht heute nicht', only: 'Nur das', other: 'Egal' };
 
 type Phase =
   | { name: 'input' }
-  | { name: 'working' }
   | { name: 'confirm'; readings: DayReading[] }
   | { name: 'cards'; request: DayRequest; lastKg: Record<string, number> };
 
-/** Passt das heutige Training an das an, was die Person schreibt. Regeln rechnen, die KI deutet nur Unklares. */
+/** Passt das heutige Training an das an, was die Person schreibt. Was die Regeln nicht eindeutig verstehen, bestätigt sie. */
 export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () => void }) {
   const { exercises, plan, changes, sets, knownWeights, adjustDay } = useAppStore();
   const [note, setNote] = useState('');
@@ -29,17 +25,7 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
   const [settled, setSettled] = useState<string[]>([]);
   const [accepted, setAccepted] = useState(0);
   const [failed, setFailed] = useState(false);
-  const model = useRef<LoadedModel | null>(null);
-  // Zählt Läufe. Ein überholter oder abgebrochener Lauf ändert nichts mehr an der Anzeige.
-  const run = useRef(0);
   const busy = useRef(false);
-
-  const stop = () => {
-    run.current++;
-    model.current?.close().catch(() => {});
-    model.current = null;
-  };
-  useEffect(() => stop, []);
 
   // Ein doppelter Tipp soll nicht die Karte oder den Knopf treffen, der gerade erst erschienen ist.
   const guard = () => {
@@ -49,6 +35,9 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
 
   const showCards = async (readings: DayReading[]) => {
     const known = await knownWeights();
+    // Auch ohne Vorschlag gemerkt: Ein späterer Ortswechsel soll keine Übung bringen, die dieselbe Stelle belastet.
+    const joints = [...new Set(readings.filter((r) => r.meaning === 'pain' && !r.sore).flatMap((r) => r.term.joints))];
+    if (joints.length > 0) await adjustDay([{ type: 'spare', joints }]).catch((e) => console.warn('Die Beschwerden konnten nicht gemerkt werden.', e));
     setSettled([]);
     setAccepted(0);
     setFailed(false);
@@ -60,57 +49,25 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
     });
   };
 
-  const read = async (withAi: boolean) => {
-    stop();
-    const mine = run.current;
-    const clear = readClearly(note, exercises);
-    if (clear.every((r) => r.meaning !== null)) return showCards(await readUnclear(null, note, exercises));
-
-    let readings: DayReading[] | null = null;
-    if (withAi) {
-      setPhase({ name: 'working' });
-      try {
-        if (await getModelStatus() === 'ready' && run.current === mine) {
-          const opened = await openModel();
-          if (run.current !== mine) return void opened.close().catch(() => {});
-          model.current = opened;
-          readings = await readUnclear(opened.complete, note, exercises);
-        }
-      } catch (e) {
-        console.warn('Die KI konnte den Text nicht deuten.', e);
-      }
-      if (run.current !== mine) return;
-      stop();
-    }
-    setPhase({ name: 'confirm', readings: readings ?? await readUnclear(null, note, exercises) });
+  const read = () => {
+    const readings = readDayNote(note, exercises);
+    if (readClearly(note, exercises).every((r) => r.meaning !== null)) return void showCards(readings);
+    void guard().then(() => { busy.current = false; });
+    setPhase({ name: 'confirm', readings });
   };
 
   const back = () => {
     if (phase.name === 'input') return onClose();
-    stop();
     setPhase({ name: 'input' });
   };
 
   if (phase.name === 'input') {
     return (
       <Sheet caption="Coach" title="Was ist heute anders?" onBack={back} onClose={onClose}
-        footer={<Button label="Training anpassen" disabled={!note.trim()} onPress={() => read(true)} />}>
+        footer={<Button label="Training anpassen" disabled={!note.trim()} onPress={read} />}>
         <Text style={s.support}>Schreib, was wehtut, wie viel Zeit du noch hast oder welches Gerät fehlt. Dein Plan bleibt, wie er ist.</Text>
         <TextInput style={s.input} value={note} onChangeText={setNote} multiline maxLength={300} accessibilityLabel="Was ist heute anders?"
           placeholder="Schulter zwickt, habe nur 35 Minuten" placeholderTextColor={C.outline} />
-      </Sheet>
-    );
-  }
-
-  if (phase.name === 'working') {
-    return (
-      <Sheet caption="Coach" title="Liest deinen Text" onBack={back} onClose={onClose}
-        footer={<Button kind="text" label="Ohne KI weiter" onPress={() => read(false)} />}>
-        <View style={s.working} accessibilityLiveRegion="polite">
-          <KeepAwake />
-          {/* Kein Taro: Hier geht es oft um Schmerzen. */}
-          <ActivityIndicator color={C.accent} size="large" />
-        </View>
       </Sheet>
     );
   }
@@ -119,7 +76,7 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
     const { readings } = phase;
     return (
       <Sheet caption="Coach" title="Habe ich dich richtig verstanden?" onBack={back} onClose={onClose}
-        footer={<Button label="Stimmt so" onPress={() => showCards(readings)} />}>
+        footer={<Button label="Stimmt so" onPress={() => { if (!busy.current) void showCards(readings); }} />}>
         {readings.map(({ term, meaning, sore }, i) => (
           <View key={term.word} style={s.card}>
             <Text style={s.name}>„{term.word}“</Text>
@@ -136,9 +93,11 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
   }
 
   const { request, lastKg } = phase;
+  // Auch hier gilt die Sperre: Sonst schließt ein doppelter Tipp die Warnung, bevor man sie gelesen hat.
+  const unlessBusy = (action: () => void) => () => { if (!busy.current) action(); };
   if (soundsSerious(note)) {
     return (
-      <Sheet caption="Coach" title="Trainiere heute bitte nicht" onBack={back} onClose={onClose} footer={<Button label="Schließen" onPress={onClose} />}>
+      <Sheet caption="Coach" title="Trainiere heute bitte nicht" onBack={back} onClose={onClose} footer={<Button label="Schließen" onPress={unlessBusy(onClose)} />}>
         <Text style={s.support}>
           Schmerzen in der Brust, Atemnot oder Schwindel können ernst sein. Lass das ärztlich abklären. Bei starken oder plötzlichen Beschwerden ruf
           sofort die 112 an.{'\n\n'}Ist es nur Muskelkater, geh zurück und schreib das dazu.
@@ -174,7 +133,7 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
   return (
     <Sheet caption="Coach" title={title} onBack={back} onClose={onClose}
       footer={proposals.length > 1 ? <Button label="Alle annehmen" onPress={() => decide(proposals, true)} />
-        : proposals.length === 0 && <Button label={understood ? 'Zum Training' : 'Text ändern'} onPress={understood ? onClose : back} />}>
+        : proposals.length === 0 && <Button label={understood ? 'Zum Training' : 'Text ändern'} onPress={unlessBusy(understood ? onClose : back)} />}>
       {understood ? <Text style={s.support}>Verstanden: {understood}. Die Anpassungen gelten nur heute.</Text>
         : unknown.length === 0 && <Text style={s.support}>Nenn eine Körperstelle, eine Übung, ein Gerät oder deine Zeit, zum Beispiel „Knie zwickt“ oder „nur 30 Minuten“.</Text>}
       {unknown.length > 0 && (
@@ -207,7 +166,6 @@ const s = StyleSheet.create({
     minHeight: 120, padding: 16, borderRadius: R.surface, borderWidth: 1, borderColor: C.outline, backgroundColor: C.surface,
     color: C.ink, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlignVertical: 'top',
   },
-  working: { alignItems: 'center', paddingVertical: 48 },
   card: { gap: 12, padding: 16, borderRadius: R.surface, backgroundColor: C.surface },
   name: { color: C.ink, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
   change: { color: C.highlight, fontFamily: F.semi, fontSize: 16, lineHeight: 24 },

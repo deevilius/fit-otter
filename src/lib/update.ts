@@ -56,3 +56,6 @@ export const showHint = (update: AppUpdate, enabled: boolean, dismissedCode: num
 
 /** Einzelne Einträge der Neuerungen. */
 export const noteEntries = (notes: string) => notes.split(/^- /m).map((entry) => entry.trim()).filter(Boolean);
+
+/** Das Sprachmodell aus Versionen bis 0.4.0, auch unvollständig geladen. */
+export const isOldModel = (name: string) => /^Qwen3-1\.7B-Q4_K_M\.gguf(\.\d+\.part)?$/.test(name);

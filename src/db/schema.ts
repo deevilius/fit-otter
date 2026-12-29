@@ -124,6 +124,42 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE settings ADD COLUMN update_found TEXT;
   ALTER TABLE settings ADD COLUMN update_dismissed INTEGER;
   `,
+  // Übungen, die jemand kennengelernt hat. Was schon trainiert wurde, gilt als bekannt.
+  `
+  CREATE TABLE learned_exercises (
+    exercise_id TEXT PRIMARY KEY NOT NULL REFERENCES exercises(id),
+    learned_on TEXT NOT NULL
+  );
+  INSERT INTO learned_exercises (exercise_id, learned_on) SELECT exercise_id, MIN(date) FROM workout_logs GROUP BY exercise_id;
+  `,
+  // Bewegung neben dem Plan, zum Beispiel ein Spaziergang.
+  `
+  CREATE TABLE activities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    activity TEXT NOT NULL,
+    minutes INTEGER NOT NULL
+  );
+  CREATE INDEX idx_activities_date ON activities (date);
+  `,
+  // Sätze an einem bewusst leichteren Tag ('lighter') oder aus dem 5-Minuten-Mini ('mini').
+  `ALTER TABLE workout_logs ADD COLUMN eased TEXT;`,
+  // Antworten aus dem Onboarding. Wer die App schon benutzt, durchläuft es einmal neu.
+  `
+  ALTER TABLE profile ADD COLUMN why TEXT;
+  ALTER TABLE profile ADD COLUMN venue TEXT;
+  ALTER TABLE profile ADD COLUMN dumbbells INTEGER;
+  ALTER TABLE profile ADD COLUMN minutes INTEGER;
+  ALTER TABLE settings ADD COLUMN onboarded INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Taros Weltreise: Wochen mit geschafftem Wochenziel (Montag), angesehene Postkarten und Outfits, und was Taro trägt.
+  // Den Ort berechnet die App aus den Trainingstagen.
+  `
+  CREATE TABLE reached_weeks (week TEXT PRIMARY KEY NOT NULL);
+  ALTER TABLE settings ADD COLUMN seen_stops INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE settings ADD COLUMN seen_outfits INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE settings ADD COLUMN outfit TEXT;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

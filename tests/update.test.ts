@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { updateInfo } from '../scripts/changelog.mjs';
-import { apkUrl, newerUpdate, noteEntries, parseUpdate, shouldCheck, showHint, type AppUpdate } from '../src/lib/update';
+import { apkUrl, isOldModel, newerUpdate, noteEntries, parseUpdate, shouldCheck, showHint, type AppUpdate } from '../src/lib/update';
 
 const update: AppUpdate = { version: '0.4.0', versionCode: 8, date: '2027-01-02', size: 159_000_000, sha256: 'a'.repeat(64), notes: '- Neu\n- Zwei - drei' };
 
@@ -54,4 +54,9 @@ describe('Update der App', () => {
     const { expo } = JSON.parse(readFileSync('app.json', 'utf8'));
     expect(expo.android.permissions).toContain('android.permission.REQUEST_INSTALL_PACKAGES');
   });
+});
+
+it('erkennt nur das alte Sprachmodell und seine Reste', () => {
+  expect(['Qwen3-1.7B-Q4_K_M.gguf', 'Qwen3-1.7B-Q4_K_M.gguf.1766950000000.part'].map(isOldModel)).toEqual([true, true]);
+  expect(['SQLite', 'fitness.db', 'Qwen3-1.7B-Q4_K_M.gguf.txt', 'anderes.gguf'].map(isOldModel)).toEqual([false, false, false, false]);
 });

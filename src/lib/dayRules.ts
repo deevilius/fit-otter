@@ -1,9 +1,9 @@
 import type { DayChange, DaySets, Equipment, Exercise, Joint, LoggedSet, MuscleGroup, Plan, PlanDay, PlanExercise } from '../db/types';
-import { EQUIPMENT, JOINT, MUSCLE } from './labels';
+import { EQUIPMENT, JOINT, MINI_NAME, MUSCLE } from './labels';
 import { findTerms, PAIN, type Term } from './noteTerms';
 import { COMPOUND } from './planRules';
 import { substitute, swapTargets } from './suggestions';
-import { setsOf } from './workout';
+import { minutesFor, setsOf } from './workout';
 
 /** Was ein Begriff für das heutige Training heißt. */
 export type DayMeaning = 'pain' | 'avoid' | 'only' | 'other';
@@ -62,9 +62,9 @@ const isSore = (note: string, term: Term) => {
   const context = contextOf(note, term);
   return dayMeaningsFor(term).includes('pain') && SORE.test(context) && !NO_SORE.test(context);
 };
-export const hurts = (note: string, term: Term) => dayMeaningsFor(term).includes('pain') && PAIN.test(contextOf(note, term));
+const hurts = (note: string, term: Term) => dayMeaningsFor(term).includes('pain') && PAIN.test(contextOf(note, term));
 
-/** Eindeutige Fälle. `null`: Die KI oder die Person muss entscheiden. */
+/** Eindeutige Fälle. `null`: Die Person muss entscheiden. */
 function clearMeaning(note: string, term: Term): DayMeaning | null {
   const context = contextOf(note, term);
   const options = dayMeaningsFor(term);
@@ -82,8 +82,8 @@ function clearMeaning(note: string, term: Term): DayMeaning | null {
   return (bodyPart ? LEAVE_OUT : UNAVAILABLE).test(context) ? 'avoid' : null;
 }
 
-/** Vorauswahl, wenn niemand deuten konnte. Wer eine Stelle nennt, die stören kann, meint meistens das. */
-export const likelyMeaning = (note: string, term: Term): DayMeaning => (hurts(note, term) || term.joints.length > 0 ? 'pain' : 'other');
+/** Vorauswahl für Unklares. Wer eine Stelle nennt, die stören kann, meint meistens das. */
+const likelyMeaning = (note: string, term: Term): DayMeaning => (hurts(note, term) || term.joints.length > 0 ? 'pain' : 'other');
 
 const OTHER_PARTS = /(?<!\p{L})(nacken|genick|hals|kopf|fuß|füße|zehe?n?|finger|daumen|hand|hände|unterarme?|rippen?|schienbeine?)\p{L}*/gu;
 /** Schmerzende Stellen, zu denen die App keine Übungen zuordnen kann. Leerer Text: Schmerz ohne erkennbare Stelle. */
@@ -95,6 +95,10 @@ export function unknownPain(note: string, readings: DayReading[]): string[] {
 
 export const readClearly = (note: string, exercises: Exercise[]) =>
   findTerms(note, exercises).map((term) => ({ term, meaning: clearMeaning(note, term), sore: isSore(note, term) }));
+
+/** Wie `readClearly`, mit einer Vorauswahl für Unklares. Die Person prüft sie danach. */
+export const readDayNote = (note: string, exercises: Exercise[]): DayReading[] =>
+  readClearly(note, exercises).map(({ term, meaning, sore }) => ({ term, meaning: meaning ?? likelyMeaning(note, term), sore }));
 
 const NUMBERS: Record<string, number> = {
   zehn: 10, fünfzehn: 15, zwanzig: 20, fünfundzwanzig: 25, dreißig: 30, fünfunddreißig: 35, vierzig: 40, fünfundvierzig: 45, fünfzig: 50, sechzig: 60,
@@ -130,37 +134,53 @@ export const soundsSerious = (note: string) =>
   says(note, 'brustschmerz\\p{L}*|(?:druck|schmerz\\p{L}*|stechen|enge) (?:in|auf) der brust|brust (?:\\p{L}+ )?(?:schmerzt|sticht|tut weh|tut \\p{L}+ weh)|atemnot|kurzatmig|schwindel\\p{L}*|schwindlig')
   && !SORE.test(note.toLowerCase());
 
+/** Zeilennummern der Übungen im Mini, weit weg von echten Zeilen und von `withLogged`. */
+const MINI_ID = -100;
+
 /** Wendet die Anpassungen eines Tages der Reihe nach an. Der Plan selbst bleibt unverändert. */
 export function applyDayChanges(day: PlanDay, changes: DayChange[], exercises: Exercise[]): PlanDay {
-  let items = day.exercises;
-  for (const c of changes) {
-    items = items.flatMap((item) => {
+  return changes.reduce((current, c) => applyChange(current, c, exercises), day);
+}
+
+function applyChange(day: PlanDay, c: DayChange, exercises: Exercise[]): PlanDay {
+  if (c.type === 'spare') return day;
+  if (c.type === 'setup') return applyDayChanges({ ...day, place: c.setup.place ?? day.place }, c.changes, exercises);
+  if (c.type === 'mini') {
+    return {
+      ...day, name: MINI_NAME, place: 'none', cardio: null,
+      exercises: c.items.flatMap(({ exerciseId, targets }, i) => {
+        const exercise = exercises.find((e) => e.id === exerciseId);
+        return exercise ? [{ id: MINI_ID - i, dayIndex: day.dayIndex, orderIndex: i, weightSetOn: null, eased: 'mini' as const, exercise, ...targets }] : [];
+      }),
+    };
+  }
+  const items = day.exercises;
+  return {
+    ...day,
+    exercises: items.flatMap((item) => {
       if (c.type === 'swap_exercise') {
         const to = exercises.find((e) => e.id === c.toExerciseId);
         // Wurde die Übung inzwischen im Plan geändert, gilt der Tausch nicht mehr.
-        if (item.id !== c.itemId || item.exercise.id !== c.fromExerciseId || !to || items.some((i) => i.exercise.id === to.id)) return [item];
-        return [{ ...item, ...c.targets, weightSetOn: null, exercise: to }];
+        if (item.id !== c.itemId || item.exercise.id !== c.fromExerciseId || !to || items.some((i) => i.id !== item.id && i.exercise.id === to.id)) return [item];
+        // Bleibt die Übung gleich, ändern sich nur ihre Zielwerte.
+        return [{ ...item, ...c.targets, weightSetOn: null, eased: c.eased, exercise: to }];
       }
       const target = c.sets.find((x) => x.itemId === item.id && x.exerciseIds.includes(item.exercise.id));
       if (!target || target.targetSets >= item.targetSets) return [item];
-      if (target.targetSets === 0) return [];
-      // Weniger Sätze dauern entsprechend kürzer.
-      const avgDurationMin = Math.round((item.exercise.avgDurationMin * target.targetSets) / item.targetSets);
-      return [{ ...item, targetSets: target.targetSets, exercise: { ...item.exercise, avgDurationMin } }];
-    });
-  }
-  return { ...day, exercises: items };
+      return target.targetSets === 0 ? [] : [{ ...item, targetSets: target.targetSets }];
+    }),
+  };
 }
 
 const minutesLeft = (items: PlanExercise[], logged: (i: PlanExercise) => number) =>
-  items.reduce((sum, i) => sum + i.exercise.avgDurationMin * Math.max(0, 1 - logged(i) / i.targetSets), 0);
+  items.reduce((sum, i) => sum + minutesFor(i.exercise, Math.max(0, i.targetSets - logged(i))), 0);
 
 /** Kürzt auf die verfügbare Zeit: erst Sätze der Zusatzübungen, dann diese selbst, zuletzt die Grundübungen. */
 function shorten(day: PlanDay, sets: LoggedSet[], minutes: number, idsOf: (i: PlanExercise) => string[]): DaySets[] {
   const logged = (i: PlanExercise) => setsOf(sets, i.exercise.id).length;
   const planned = new Map(day.exercises.map((i) => [i.id, i.targetSets]));
   const left = () => day.exercises.reduce((sum, i) =>
-    sum + (i.exercise.avgDurationMin / i.targetSets) * Math.max(0, planned.get(i.id)! - logged(i)), 0);
+    sum + minutesFor(i.exercise, Math.max(0, planned.get(i.id)! - logged(i))), 0);
   const fromBack = [...day.exercises].reverse();
   const extra = fromBack.filter((i) => !COMPOUND.has(i.exercise.id));
   const main = fromBack.filter((i) => COMPOUND.has(i.exercise.id));

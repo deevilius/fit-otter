@@ -13,7 +13,8 @@ export async function getActivePlan(db: Db): Promise<Plan | null> {
   if (!plan) return null;
 
   const dayRows = await db.getAllAsync<{
-    day_index: number; name: string; weekday: number | null; place: PlanDay['place']; activity: Activity | null; target_minutes: number | null;
+    day_index: number; name: string; place: PlanDay['place']; activity: Activity | null; target_minutes: number | null;
+    // Ältere Pläne haben Wochentage. Sie bestimmen nur noch die Reihenfolge.
   }>('SELECT * FROM plan_days WHERE plan_id = ? ORDER BY weekday, day_index', [plan.plan_id]);
   const rows = await db.getAllAsync<PlanExerciseRow>(
     `SELECT pe.id AS row_id, pe.day_index, pe.order_index, pe.exercise_id, pe.target_sets, pe.target_reps_min,
@@ -25,7 +26,6 @@ export async function getActivePlan(db: Db): Promise<Plan | null> {
   const days: PlanDay[] = dayRows.map((d) => ({
     dayIndex: d.day_index,
     name: d.name,
-    weekday: d.weekday,
     place: d.place,
     cardio: d.activity && { activity: d.activity, minutes: d.target_minutes ?? 30 },
     exercises: rows.filter((r) => r.day_index === d.day_index).map((r) => ({
@@ -49,8 +49,8 @@ export async function createPlan(db: Db, planId: string, plan: NewPlan, today: s
     await db.runAsync('INSERT INTO workout_plans (plan_id, name, target_days_per_week, created_on) VALUES (?, ?, ?, ?)',
       [planId, plan.name, plan.days.length, today]);
     for (const [dayIndex, day] of plan.days.entries()) {
-      await db.runAsync('INSERT INTO plan_days (plan_id, day_index, name, weekday, place, activity, target_minutes) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [planId, dayIndex, day.name, day.weekday ?? null, day.place ?? null, day.cardio?.activity ?? null, day.cardio?.minutes ?? null]);
+      await db.runAsync('INSERT INTO plan_days (plan_id, day_index, name, place, activity, target_minutes) VALUES (?, ?, ?, ?, ?, ?)',
+        [planId, dayIndex, day.name, day.place ?? null, day.cardio?.activity ?? null, day.cardio?.minutes ?? null]);
       for (const [orderIndex, e] of day.exercises.entries()) {
         await db.runAsync(
           `INSERT INTO plan_exercises (plan_id, day_index, order_index, exercise_id, target_sets, target_reps_min, target_reps_max, target_weight_kg, weight_set_on)
@@ -61,14 +61,9 @@ export async function createPlan(db: Db, planId: string, plan: NewPlan, today: s
   });
 }
 
-/** Legt ein Training auf einen anderen Wochentag. Ist er belegt, tauschen beide. */
-export async function moveDay(db: Db, planId: string, dayIndex: number, weekday: number): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    const day = await db.getFirstAsync<{ weekday: number | null }>('SELECT weekday FROM plan_days WHERE plan_id = ? AND day_index = ?', [planId, dayIndex]);
-    if (!day || day.weekday === null) return;
-    await db.runAsync('UPDATE plan_days SET weekday = ? WHERE plan_id = ? AND weekday = ?', [day.weekday, planId, weekday]);
-    await db.runAsync('UPDATE plan_days SET weekday = ? WHERE plan_id = ? AND day_index = ?', [weekday, planId, dayIndex]);
-  });
+/** Ändert das Wochenziel. Die Trainingstage des Plans wechseln sich weiter ab. */
+export async function setWeekGoal(db: Db, planId: string, days: number): Promise<void> {
+  await db.runAsync('UPDATE workout_plans SET target_days_per_week = ? WHERE plan_id = ?', [days, planId]);
 }
 
 export async function setCardioMinutes(db: Db, planId: string, dayIndex: number, minutes: number): Promise<void> {
@@ -82,6 +77,15 @@ export async function savePlanExercise(db: Db, id: number, exerciseId: string, t
        exercise_id = ?, target_sets = ?, target_reps_min = ?, target_reps_max = ?, target_weight_kg = ?
      WHERE id = ?`,
     [t.targetWeightKg, exerciseId, today, exerciseId, t.targetSets, t.targetRepsMin, t.targetRepsMax, t.targetWeightKg, id]);
+}
+
+/** Tauscht eine Übung an allen Tagen des Plans, außer wo die neue schon steht. Die Zahl der Sätze bleibt je Tag gleich. */
+export async function swapInPlan(db: Db, planId: string, fromId: string, toId: string, t: Targets, today: string): Promise<void> {
+  await db.runAsync(
+    `UPDATE plan_exercises SET exercise_id = ?, target_reps_min = ?, target_reps_max = ?, target_weight_kg = ?, weight_set_on = ?
+     WHERE plan_id = ? AND exercise_id = ? AND NOT EXISTS (
+       SELECT 1 FROM plan_exercises other WHERE other.plan_id = plan_exercises.plan_id AND other.day_index = plan_exercises.day_index AND other.exercise_id = ?)`,
+    [toId, t.targetRepsMin, t.targetRepsMax, t.targetWeightKg, today, planId, fromId, toId]);
 }
 
 export async function addPlanExercise(db: Db, planId: string, dayIndex: number, exerciseId: string, t: Targets, today: string): Promise<void> {

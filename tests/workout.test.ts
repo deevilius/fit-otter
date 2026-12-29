@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { getSets, saveSet, setEffort } from '../src/db/repositories/logs';
 import { getActivePlan } from '../src/db/repositories/plans';
 import { migrate } from '../src/db/schema';
-import { EXERCISES, seed } from '../src/db/seed';
+import { EXERCISES } from '../src/db/seed';
 import type { Db, LoggedSet, PlanExercise } from '../src/db/types';
 import { formatClock } from '../src/lib/format';
 import { EFFORT, exercisePosition, finishesExercise, restLeft, viewFor } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
+import { seedSample } from './samplePlan';
 
 const TODAY = '2026-12-28';
 const item = (exerciseId: string, over: Partial<PlanExercise> = {}): PlanExercise => ({
@@ -62,7 +63,7 @@ describe('Anstrengung', () => {
   beforeEach(async () => {
     db = memoryDb();
     await migrate(db);
-    await seed(db);
+    await seedSample(db);
   });
 
   it('gilt für alle heutigen Sätze der Übung und für keine andere', async () => {

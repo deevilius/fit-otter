@@ -1,11 +1,12 @@
 import type { PlanDay, Profile } from '../db/types';
 import { formatCount, pastDay } from './format';
-import { GOAL } from './labels';
+import { GOAL, WHY } from './labels';
 import type { Needs } from './nutrition';
 
 /** Stand des heutigen Trainings. */
 export interface TodayState {
   day: Pick<PlanDay, 'name'>;
+  /** Gestern war ein Krafttag: Heute darf Pause sein. */
   resting: boolean;
   begun: boolean;
   finished: boolean;
@@ -13,14 +14,15 @@ export interface TodayState {
 
 /** Statuszeile der Kachel „Training“. */
 export function trainingStatus({ day, resting, begun, finished }: TodayState): string {
-  if (resting) return 'Heute ist Ruhetag';
+  if (resting) return 'Heute darf Pause sein';
   if (finished) return `Geschafft: ${day.name}`;
   return begun ? `Läuft gerade: ${day.name}` : `Heute: ${day.name}`;
 }
 
 export function profileStatus(profile: Profile): string {
+  if (profile.why) return WHY[profile.why];
   if (profile.goal) return GOAL[profile.goal];
-  return Object.values(profile).some((v) => v !== null) ? 'Ziel fehlt noch' : 'Noch leer';
+  return Object.values(profile).some((v) => v !== null) ? 'Warum fehlt noch' : 'Noch leer';
 }
 
 export const progressStatus = (lastTrained: string | null, today: string): string =>

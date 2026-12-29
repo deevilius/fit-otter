@@ -1,57 +1,65 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useState, type ComponentProps } from 'react';
+import { Redirect, router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
 import { DayTaro, Taro } from '../components/Taro';
-import { PlanInterview } from '../components/PlanInterview';
-import { BackKey, BigButton, Check, IconAction } from '../components/ui';
-import type { Activity, PlanDay } from '../db/types';
-import { SEED_PLAN_ID } from '../db/seed';
-import { dayLabel, PLACE, WEEKDAY } from '../lib/labels';
+import { ActivitySheet, GoalSheet, JointsSheet, PlaceSheet } from '../components/TodaySheets';
+import { BackKey, BigButton, Check, Chip, IconAction, useGuardedPress } from '../components/ui';
+import type { DaySetup } from '../db/types';
+import { setupOf } from '../lib/daySetup';
 import { longDate, pastDay, weekOf } from '../lib/format';
+import { ACTIVITY, JOINT, MINI_NAME, PLACE } from '../lib/labels';
+import { placeOf } from '../lib/suggestions';
 import { moodFor } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
-import { minutesOf, missedDay, suggestDay } from '../lib/week';
+import { minutesOf, weekGoal } from '../lib/week';
 import { dayProgress, exerciseDone } from '../lib/workout';
 import { useAppStore, useToday, useTodayState } from '../store/useAppStore';
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const ACTIVITY_ICON: Record<Activity, ComponentProps<typeof Ionicons>['name']> = {
-  treadmill: 'walk', elliptical: 'walk', running: 'walk', walking: 'walk', rower: 'water', gym_bike: 'bicycle', home_bike: 'bicycle', cycling: 'bicycle',
-};
-const iconFor = (day: PlanDay) => (day.cardio ? ACTIVITY_ICON[day.cardio.activity] : 'barbell');
 
 export default function TrainingScreen() {
-  const { plan, today, dayIndex, sets, trainedDates, lastWorkout, suggestions, changes, pain, resting, cardio, doneDays, selectDay, selectToday } = useAppStore();
+  const { plan, today, dayIndex, suggestedDay, sets, trainedDates, movement, lastWorkout, suggestions, changes, pain, cardio, selectToday, arrangeToday, resetDay,
+    addActivity, deleteActivity, setWeekGoal } = useAppStore();
   const insets = useSafeAreaInsets();
-  const [interviewing, setInterviewing] = useState(false);
-  const [coaching, setCoaching] = useState(false);
+  const [sheet, setSheet] = useState<'coach' | 'place' | 'joints' | 'activity' | 'goal' | null>(null);
+  const [failed, setFailed] = useState(false);
   const day = useToday();
   const state = useTodayState();
   const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
-  if (!plan || !day || !planned || !state) return null;
+  if (!plan) return <Redirect href="/onboarding" />;
+  if (!day || !planned || !state) return null;
 
-  const { begun, finished } = state;
+  const close = () => setSheet(null);
+  const { begun, finished, resting } = state;
   const { done, minutes } = dayProgress(day.exercises, sets);
-  const empty = !planned.cardio && planned.exercises.length === 0;
-  const nothingLeft = !empty && !planned.cardio && day.exercises.length === 0;
-  const fixed = plan.days.some((d) => d.weekday !== null);
-  const scheduled = suggestDay(plan, today, null);
+  const setup = setupOf(changes);
+  const place = setup.place ?? placeOf(plan, dayIndex);
+  const empty = !day.cardio && !setup.mini && planned.exercises.length === 0;
+  const nothingLeft = !empty && !day.cardio && day.exercises.length === 0;
   // Etwas anderes gewählt, aber noch nicht begonnen.
-  const elsewhere = fixed && !resting && sets.length === 0 && !cardio && (scheduled.resting || scheduled.dayIndex !== dayIndex);
-  const missed = sets.length > 0 || cardio ? null : missedDay(plan, today, doneDays);
+  const elsewhere = !begun && dayIndex !== suggestedDay;
   const firstTime = !lastWorkout && trainedDates.length === 0;
   const lastDay = plan.days.find((d) => d.dayIndex === lastWorkout?.dayIndex);
+  const week = weekGoal(plan, trainedDates);
+  const movedToday = movement.flatMap((m) => (m.date === today && m.id !== null ? [{ ...m, id: m.id }] : []));
 
-  const title = resting ? 'Heute ist Ruhetag' : firstTime && !begun ? 'Willkommen!' : finished ? 'Geschafft für heute!' : begun ? 'Weiter geht’s!' : 'Bereit fürs Training?';
-  const action = resting ? 'Trotzdem trainieren' : empty ? 'Plan öffnen' : finished ? 'Training ansehen' : begun ? 'Training fortsetzen' : 'Training starten';
+  const title = finished ? 'Geschafft für heute!' : begun ? 'Weiter geht’s!' : firstTime ? 'Willkommen!' : resting ? 'Heute darf Pause sein'
+    : movedToday.length > 0 ? 'Gut gemacht!' : 'Bereit fürs Training?';
+  const action = empty ? 'Plan öffnen' : finished ? 'Training ansehen' : begun ? 'Training fortsetzen' : 'Training starten';
 
-  const train = async (index: number) => {
-    await selectDay(index);
-    router.navigate('/workout');
+  const attempt = async (task: () => Promise<void>) => {
+    try {
+      await task();
+      setFailed(false);
+    } catch (e) {
+      console.warn('Die Änderung konnte nicht gespeichert werden.', e);
+      setFailed(true);
+    }
   };
+  const arrange = (change: (setup: DaySetup) => Partial<DaySetup>) => attempt(() => arrangeToday(change));
 
   return (
     <View style={s.screen}>
@@ -62,63 +70,30 @@ export default function TrainingScreen() {
             <Text style={s.small}>{longDate(today)}</Text>
             <Text style={s.title} accessibilityRole="header">{title}</Text>
           </View>
-          {!Object.values(pain).some(Boolean) && <Taro mood={moodFor(resting ? 'restDay' : finished ? 'finished' : 'start')} height={104} />}
+          {!Object.values(pain).some(Boolean) && setup.joints.length === 0 && <Taro mood={moodFor(finished ? 'finished' : resting ? 'restDay' : 'start')} height={104} />}
         </View>
 
-        <View style={s.week}>
-          <Text style={s.strong}>Diese Woche</Text>
-          <View style={s.dates}>
-            {weekOf(today).map((date, i) => {
-              const trained = trainedDates.includes(date);
-              const isToday = date === today;
-              const plannedHere = plan.days.find((d) => d.weekday === i);
-              return (
-                <View key={date} style={s.date} accessible
-                  accessibilityLabel={`${longDate(date)}${isToday ? ', heute' : ''}${plannedHere ? `, ${plannedHere.name}` : fixed ? ', Ruhetag' : ''}${trained ? ', trainiert' : ''}`}>
-                  <DayTaro size={44} trained={trained} />
-                  <View style={[s.weekday, isToday && s.weekdayToday]}>
-                    <Text style={[s.weekdayText, isToday && { color: C.onAccent }]}>{WEEKDAYS[i]}</Text>
-                  </View>
-                  {fixed && <View style={s.plannedIcon}>{plannedHere && <Ionicons name={iconFor(plannedHere)} size={20} color={C.ink} />}</View>}
-                </View>
-              );
-            })}
-          </View>
-        </View>
+        {failed && <Text style={[s.support, { color: C.problem }]}>Das konnte nicht gespeichert werden. Versuch es noch einmal.</Text>}
+        {resting && <Text style={s.support}>Gestern hast du Kraft trainiert. Heute tut eine Pause oder ein Spaziergang gut. Trainieren darfst du trotzdem.</Text>}
+        {elsewhere && <IconAction label="Zurück zum Vorschlag für heute" icon="arrow-back" onPress={() => void attempt(selectToday)} />}
 
-        <Pressable accessibilityRole="button" onPress={() => router.navigate('/plan')} style={({ pressed }) => [s.hint, pressed && { opacity: 0.6 }]}>
-          <Ionicons name="clipboard-outline" size={22} color={C.accent} />
-          <Text style={[s.strong, s.flex]}>Plan ansehen</Text>
-          <Ionicons name="chevron-forward" size={20} color={C.muted} />
-        </Pressable>
-
-        {suggestions.length > 0 && (
-          <Pressable accessibilityRole="button" onPress={() => router.navigate('/plan')} style={({ pressed }) => [s.hint, pressed && { opacity: 0.6 }]}>
-            <Ionicons name="bulb-outline" size={22} color={C.accent} />
-            <Text style={[s.strong, s.flex]}>{suggestions.length === 1 ? '1 Vorschlag' : `${suggestions.length} Vorschläge`} für deinen Plan</Text>
-            <Ionicons name="chevron-forward" size={20} color={C.muted} />
-          </Pressable>
-        )}
-
-        {missed && missed.dayIndex !== dayIndex && (
-          <Pressable accessibilityRole="button" onPress={() => train(missed.dayIndex)} style={({ pressed }) => [s.hint, pressed && { opacity: 0.6 }]}>
-            <Ionicons name="refresh" size={22} color={C.accent} />
-            <Text style={[s.strong, s.flex]}>Nachholen: {missed.name} von {WEEKDAY[missed.weekday!]}</Text>
-            <Ionicons name="chevron-forward" size={20} color={C.muted} />
-          </Pressable>
-        )}
-
-        {elsewhere && <IconAction label="Zurück zu heute" icon="arrow-back" onPress={selectToday} />}
-        {resting && <Text style={s.next}>Als Nächstes</Text>}
         <View style={s.card}>
           <View style={s.cardHead}>
-            <Text style={s.day}>{resting ? dayLabel(day) : day.name}</Text>
-            {planned.cardio ? <Text style={s.support}>{cardio?.finished ? minutesOf(cardio.seconds) : planned.cardio.minutes} Min.</Text>
-              : !empty && done === 0 && <Text style={s.support}>ca. {minutes} Min.</Text>}
+            <Text style={s.day}>{day.name}</Text>
+            {day.cardio ? <Text style={s.support}>{cardio?.finished ? minutesOf(cardio.seconds) : day.cardio.minutes} Min.</Text>
+              : !empty && !nothingLeft && done === 0 && <Text style={s.support}>ca. {minutes} Min.</Text>}
           </View>
-          {planned.place && <Text style={[s.support, s.emptyText]}>{PLACE[planned.place]}</Text>}
+          {day.cardio && day.place && <Text style={[s.support, s.emptyText]}>{PLACE[day.place]}</Text>}
+          {!day.cardio && !empty && !setup.mini && !finished && (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Ort heute: ${PLACE[place]}. Ändern`} onPress={() => setSheet('place')}
+              style={({ pressed }) => [s.item, s.place, pressed && s.pressed]}>
+              <Ionicons name="location-outline" size={20} color={C.accent} />
+              <Text style={[s.strong, s.flex]}>{PLACE[place]}</Text>
+              <Ionicons name="chevron-forward" size={20} color={C.muted} />
+            </Pressable>
+          )}
           {empty && <Text style={[s.support, s.emptyText]}>Für diesen Tag sind keine Übungen geplant. Füge im Plan welche hinzu.</Text>}
-          {nothingLeft && <Text style={[s.support, s.emptyText]}>Für heute ist keine Übung übrig. Ein anderer Trainingstag passt vielleicht besser.</Text>}
+          {nothingLeft && <Text style={[s.support, s.emptyText]}>Für heute ist keine Übung übrig. Setz die Anpassung zurück oder nimm das 5-Minuten-Mini.</Text>}
           {day.exercises.map((item) => {
             const ready = exerciseDone(item, sets);
             return (
@@ -128,33 +103,101 @@ export default function TrainingScreen() {
               </View>
             );
           })}
-          {!empty && !finished && !resting && !planned.cardio && (
+          {!day.cardio && !empty && !finished && !setup.mini && (
             <View style={s.adjust}>
-              <IconAction label="Heute anpassen" icon="options-outline" onPress={() => setCoaching(true)} />
-              {changes.length > 0 && <Text style={s.small}>Für heute angepasst</Text>}
+              <View style={s.chips}>
+                <Chip label="Kürzer" selected={setup.shorter} onPress={() => arrange((now) => ({ shorter: !now.shorter }))} />
+                <Chip label="Leichter" selected={setup.lighter} onPress={() => arrange((now) => ({ lighter: !now.lighter }))} />
+                <Chip label="Etwas zwickt" selected={setup.joints.length > 0} onPress={() => setSheet('joints')} />
+              </View>
+              {setup.joints.length > 0 && <Text style={s.small}>Geschont: {setup.joints.map((j) => JOINT[j]).join(', ')}</Text>}
+              {changes.some((c) => c.type !== 'spare') && (
+                <View style={s.reset}>
+                  <Text style={[s.small, s.flex]}>Nur für heute angepasst.</Text>
+                  <IconAction label="Zurücksetzen" icon="refresh" onPress={() => void attempt(resetDay)} />
+                </View>
+              )}
             </View>
           )}
         </View>
 
-        {firstTime && plan.id === SEED_PLAN_ID && (
-          <View style={s.inset}>
-            <Text style={s.support}>Das ist ein Beispielplan. Beantworte ein paar Fragen, und du bekommst einen eigenen.</Text>
-            <IconAction label="Eigenen Plan erstellen" icon="sparkles-outline" onPress={() => setInterviewing(true)} />
+        {!empty && cardio === null && (setup.mini
+          ? <LeaveMini onPress={() => arrange(() => ({ mini: false }))} />
+          : !finished && <Row icon="flash-outline" label="Nur 5 Minuten" support="Leichte Übungen ohne Geräte. Zählt voll." onPress={() => arrange(() => ({ mini: true }))} />)}
+
+        <Pressable accessibilityRole="button" onPress={() => setSheet('goal')} accessibilityLabel={`Diese Woche: ${week.done} von ${week.goal} Tagen. Wochenziel ändern`}
+          style={({ pressed }) => [s.goal, pressed && s.pressed]}>
+          <Text style={[s.strong, s.flex]}>{week.reached ? 'Wochenziel geschafft!' : 'Diese Woche'}</Text>
+          <Text style={s.count}>{week.done} von {week.goal}</Text>
+          <Ionicons name="chevron-forward" size={20} color={C.muted} />
+        </Pressable>
+        <View style={s.dates}>
+          {weekOf(today).map((date, i) => {
+            const trained = trainedDates.includes(date);
+            const isToday = date === today;
+            return (
+              <View key={date} style={s.date} accessible accessibilityLabel={`${longDate(date)}${isToday ? ', heute' : ''}${trained ? ', trainiert' : ''}`}>
+                <DayTaro size={44} trained={trained} />
+                <View style={[s.weekday, isToday && s.weekdayToday]}>
+                  <Text style={[s.weekdayText, isToday && { color: C.onAccent }]}>{WEEKDAYS[i]}</Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+
+        <Row icon="walk-outline" label="Andere Bewegung eintragen" support="Spaziergang, Rad oder Joggen ab 10 Minuten. Zählt voll." onPress={() => setSheet('activity')} />
+        {movedToday.map((m) => (
+          <View key={m.id} style={s.moved}>
+            <Text style={[s.name, s.flex]}>{ACTIVITY[m.activity]}, {m.minutes} Min.</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${ACTIVITY[m.activity]}, ${m.minutes} Minuten löschen`} onPress={() => void attempt(() => deleteActivity(m.id))}
+              style={({ pressed }) => [s.remove, pressed && s.pressed]}>
+              <Ionicons name="trash-outline" size={22} color={C.ink} />
+            </Pressable>
           </View>
+        ))}
+
+        <Row icon="clipboard-outline" label="Plan ansehen" onPress={() => router.navigate('/plan')} />
+        {suggestions.length > 0 && (
+          <Row icon="bulb-outline" label={`${suggestions.length === 1 ? '1 Vorschlag' : `${suggestions.length} Vorschläge`} für deinen Plan`} onPress={() => router.navigate('/plan')} />
         )}
+
         {lastWorkout && lastDay && (
           <View style={s.inset}>
             <Text style={s.small}>Zuletzt {pastDay(lastWorkout.date, today)}</Text>
-            <Text style={s.last}>{lastDay.name}</Text>
+            <Text style={s.last}>{lastWorkout.mini ? MINI_NAME : lastDay.name}</Text>
           </View>
         )}
       </ScrollView>
-      {interviewing && <PlanInterview onClose={() => setInterviewing(false)} />}
-      {coaching && <DayCoach planned={planned} onClose={() => setCoaching(false)} />}
+      {sheet === 'coach' && <DayCoach planned={planned} onClose={close} />}
+      {sheet === 'place' && <PlaceSheet place={place} onClose={close}
+        // Der Ort aus dem Plan ist keine Anpassung.
+        onPick={(p) => arrangeToday(() => ({ place: p === placeOf(plan, dayIndex) ? null : p }))} />}
+      {sheet === 'joints' && <JointsSheet joints={setup.joints} failed={failed}
+        onToggle={(j) => arrange(({ joints }) => ({ joints: joints.includes(j) ? joints.filter((x) => x !== j) : [...joints, j] }))} onOther={() => setSheet('coach')} onClose={close} />}
+      {sheet === 'activity' && <ActivitySheet onSave={addActivity} onClose={close} />}
+      {sheet === 'goal' && <GoalSheet goal={plan.targetDaysPerWeek} onPick={setWeekGoal} onClose={close} />}
       <View style={[s.action, { paddingBottom: insets.bottom + 16 }]}>
-        <BigButton label={action} onPress={() => (resting ? train(dayIndex) : router.navigate(empty ? '/plan' : '/workout'))} />
+        <BigButton label={action} onPress={() => router.navigate(empty ? '/plan' : '/workout')} />
       </View>
     </View>
+  );
+}
+
+/** Erscheint, wo gerade „Nur 5 Minuten“ stand, deshalb die Sperre gegen Doppeltipps. */
+const LeaveMini = ({ onPress }: { onPress: () => Promise<void> }) =>
+  <IconAction label="Zurück zum geplanten Training" icon="arrow-back" onPress={useGuardedPress(onPress)} />;
+
+function Row({ icon, label, support, onPress }: { icon: 'flash-outline' | 'walk-outline' | 'clipboard-outline' | 'bulb-outline'; label: string; support?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.hint, pressed && s.pressed]}>
+      <Ionicons name={icon} size={22} color={C.accent} />
+      <View style={s.flex}>
+        <Text style={s.strong}>{label}</Text>
+        {support && <Text style={s.small}>{support}</Text>}
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={C.muted} />
+    </Pressable>
   );
 }
 
@@ -167,21 +210,26 @@ const s = StyleSheet.create({
   title: { color: C.ink, fontFamily: F.semi, fontSize: 28, lineHeight: 32 },
   support: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 21 },
   strong: { color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
-  week: { gap: 12, paddingBottom: 8 },
+  pressed: { opacity: 0.6 },
+  goal: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: -8 },
+  count: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
   dates: { flexDirection: 'row', gap: 8 },
   date: { flex: 1, alignItems: 'center', gap: 4 },
   weekday: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: R.pill },
   weekdayToday: { backgroundColor: C.accent },
   weekdayText: { color: C.ink, fontFamily: F.semi, fontSize: 14, lineHeight: 18 },
-  plannedIcon: { height: 20 },
-  next: { marginBottom: -8, color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
-  hint: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderRadius: R.surface, backgroundColor: C.surface },
+  hint: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderRadius: R.surface, backgroundColor: C.surface },
   card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },
   day: { flexShrink: 1, color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
   emptyText: { paddingBottom: 8 },
   item: { minHeight: 48, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: C.rule },
-  adjust: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, borderTopWidth: 1, borderTopColor: C.rule },
+  place: { justifyContent: 'flex-start' },
+  adjust: { gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.rule },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  reset: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  moved: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16 },
+  remove: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   name: { flexShrink: 1, color: C.ink, fontFamily: F.regular, fontSize: 18, lineHeight: 24 },
   inset: { paddingHorizontal: 16 },
   last: { color: C.ink, fontFamily: F.semi, fontSize: 16, lineHeight: 22 },

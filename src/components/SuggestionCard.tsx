@@ -1,18 +1,21 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { Exercise, Suggestion } from '../db/types';
 import { formatKg } from '../lib/format';
+import { stepFrom, targetText } from '../lib/ladders';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from './ui';
 
-function changeText({ change }: Suggestion, exercises: Exercise[]): string {
+function changeText({ change, exerciseId }: Suggestion, exercises: Exercise[]): string {
   if (change.type === 'adjust_weight') return `${formatKg(change.fromKg)} → ${formatKg(change.toKg)} kg`;
-  if (change.type === 'adjust_volume') return `${change.targetSets} × ${change.targetRepsMin}–${change.targetRepsMax}`;
+  if (change.type === 'adjust_volume') return targetText(exerciseId, change);
   const { targetWeightKg: kg } = change.targets;
   return `${exercises.find((e) => e.id === change.toExerciseId)?.name}${kg > 0 ? `, ${formatKg(kg)} kg` : ''}`;
 }
 
 const TITLE = { adjust_weight: 'Neues Gewicht', adjust_volume: 'Neues Ziel', swap_exercise: 'Tauschen gegen' };
+const titleOf = ({ change, exerciseId }: Suggestion) => (change.type !== 'swap_exercise' ? TITLE[change.type]
+  : change.toExerciseId === stepFrom(exerciseId, 1) ? 'Nächste Stufe' : change.toExerciseId === stepFrom(exerciseId, -1) ? 'Eine Stufe leichter' : TITLE.swap_exercise);
 
 export function SuggestionCard({ suggestion }: { suggestion: Suggestion }) {
   const { exercises, plan, decideSuggestion } = useAppStore();
@@ -25,7 +28,7 @@ export function SuggestionCard({ suggestion }: { suggestion: Suggestion }) {
         <Text style={s.small}>{plan?.days.find((d) => d.dayIndex === suggestion.dayIndex)?.name}</Text>
       </View>
       <View>
-        <Text style={s.small}>{TITLE[suggestion.change.type]}</Text>
+        <Text style={s.small}>{titleOf(suggestion)}</Text>
         <Text style={suggestion.change.type === 'swap_exercise' ? s.swap : s.change}>{changeText(suggestion, exercises)}</Text>
       </View>
       <Text style={s.reason}>{suggestion.reason}</Text>
