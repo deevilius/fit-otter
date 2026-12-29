@@ -15,19 +15,19 @@ const list = (notes) =>
 
 /** Bilder aus der App, sie liegen in assets/web. */
 const SHOTS = [
-  ['start', 'Startseite mit Training, Fortschritt, Ernährung, Profil und Einstellungen', 'Alles auf einen Blick'],
-  ['woche', 'Wochenplan mit Krafttraining, Joggen und Ruhetagen', 'Deine Woche, dein Plan'],
-  ['satz', 'Übung Beinpresse mit großen Tasten für Gewicht und Wiederholungen', 'Immer nur eine Übung'],
-  ['pause', 'Pausenuhr mit schlafendem Känguru', 'Pause mit Taro'],
+  ['start', 'Startseite mit Training, Weltreise, Fortschritt, Ernährung, Profil und Einstellungen', 'Alles auf einen Blick'],
+  ['uebung', 'Eine Figur zeigt die Übung „Arme heben in Bauchlage“, darunter drei Schritte', 'So geht die Übung'],
+  ['satz', 'Ein Satz mit großen Tasten für die Wiederholungen', 'Immer nur eine Übung'],
+  ['reise', 'Postkarte von Taro, dem Känguru, aus Bali', 'Taro reist mit'],
 ];
 
 const FEATURES = [
-  ['Eigener Trainingsplan', 'Ein paar Fragen, und dein Plan steht: Kraft, Ausdauer oder Ruhetag für jeden Wochentag, im Studio, zu Hause oder draußen.'],
-  ['Einfach trainieren', 'Du siehst immer nur eine Übung, mit großen Tasten für Gewicht und Wiederholungen. Danach läuft die Pausenuhr von selbst.'],
-  ['Passt sich an', 'Nach jeder Übung sagst du, wie es war. Daraus entstehen Vorschläge für mehr oder weniger Gewicht. Du entscheidest, was du annimmst.'],
-  ['Heute ist alles anders?', 'Schreib „Schulter zwickt, habe nur 35 Minuten“, und Fitaroo schlägt ein passendes Training für heute vor. Dein Plan bleibt, wie er ist.'],
-  ['Fortschritt', 'Vergangene Trainings, Verlauf je Übung und dein Körpergewicht, ohne dass du etwas doppelt eintragen musst.'],
-  ['Ernährung', 'Grobe Richtwerte für Kalorien und Eiweiß pro Tag, berechnet aus deinem Profil und Plan. Nur für Erwachsene.'],
+  ['Für den Anfang gemacht', 'Vier kurze Fragen, und dein Plan steht: im Studio, zu Hause oder beides, auch ganz ohne Geräte. Vorwissen brauchst du nicht.'],
+  ['Übungen verstehen', 'Eine bewegte Figur macht 30 Übungen vor, dazu drei Schritte und der häufigste Fehler. Ist eine Übung zu leicht oder zu schwer, wechselst du die Stufe.'],
+  ['Passt zu deinem Tag', 'Kürzer, leichter, woanders oder etwas zwickt? Ein Tipp genügt. An schlechten Tagen reichen fünf Minuten.'],
+  ['Ein Ziel für die Woche', 'Du legst fest, an wie vielen Tagen du dich bewegst. Welche das sind, ist egal, und auch ein Spaziergang zählt.'],
+  ['Taros Weltreise', 'Mit jedem Trainingstag kommt Taro, das Känguru, eine Etappe weiter. Er schickt dir Postkarten und wartet, wenn du Pause machst.'],
+  ['Fortschritt und Ernährung', 'Dein Verlauf entsteht von selbst. Dazu gibt es grobe Richtwerte für Kalorien und Eiweiß, nur für Erwachsene.'],
 ];
 
 /** Webseite für GitHub Pages. `date` ist JJJJ-MM-TT, `size` die Größe der APK in Byte. */
@@ -99,15 +99,9 @@ export function downloadPage({ version, date, notes, size }) {
       <p>Code, Texte und Figuren entstehen mit viel Hilfe von KI.</p>
     </section>
     <section>
-      <h2>KI, die auf dem Handy bleibt</h2>
-      <p>Auf Wunsch hilft dir auch in der App eine KI beim Erstellen deines Plans und versteht, was du ihr schreibst. Sie läuft direkt auf dem Handy, deine Eingaben gehen an keinen Server.</p>
-      <p>Dafür lädt die App einmalig das Sprachmodell Qwen3 von Hugging Face (1,1 GB, am besten im WLAN). Ohne KI funktioniert Fitaroo auch, dann nach festen Regeln.</p>
-    </section>
-    <section>
       <h2>Das brauchst du</h2>
       <ul>
         <li>Ein Android-Handy ab Android 7 mit 64-Bit-ARM-Prozessor, das haben fast alle Handys der letzten Jahre</li>
-        <li>Für die KI zusätzlich 1,1 GB freien Speicher</li>
         <li>Die App gibt es bisher nur auf Deutsch und nur hier, nicht im Play Store und nicht fürs iPhone</li>
       </ul>
     </section>
@@ -125,8 +119,8 @@ export function downloadPage({ version, date, notes, size }) {
     <section>
       <h2>Trainingsdaten sichern</h2>
       <p>Schalte in den Android-Einstellungen das Google-Backup und eine Displaysperre ein. Ab Android 9 sichert das Handy deine Trainingsdaten dann etwa einmal am Tag, wenn es im WLAN ist und gerade nicht benutzt wird.</p>
-      <p>Nach versehentlichem Löschen installierst du die App neu, Android kann die Daten dabei zurückholen. Auf einem neuen Handy stellst du beim Einrichten zuerst dein Google-Backup wieder her und installierst dann die App. Die letzten Trainings vor dem Löschen können fehlen, die KI lädst du neu.</p>
-      <p style="margin: 0">Hattest du Fitaroo schon einmal und siehst nach dem Installieren nur den Beispielplan? Dann lösche die App gleich wieder, sonst kann die nächste Sicherung deine alten Daten ersetzen. Prüfe, ob das richtige Google-Konto angemeldet ist, und installiere die neueste Version noch einmal.</p>
+      <p>Nach versehentlichem Löschen installierst du die App neu, Android kann die Daten dabei zurückholen. Auf einem neuen Handy stellst du beim Einrichten zuerst dein Google-Backup wieder her und installierst dann die App. Die letzten Trainings vor dem Löschen können fehlen.</p>
+      <p style="margin: 0">Hattest du Fitaroo schon einmal und wirst nach dem Installieren begrüßt wie beim ersten Mal? Dann lösche die App gleich wieder, sonst kann die nächste Sicherung deine alten Daten ersetzen. Prüfe, ob das richtige Google-Konto angemeldet ist, und installiere die neueste Version noch einmal.</p>
     </section>
     <section>
       <h2>Neu in dieser Version</h2>
