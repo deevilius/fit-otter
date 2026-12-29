@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Prüft die Änderungen eines Branches in der Fitness-App auf Fehler, Datenverlust und Verstöße gegen die Projektregeln. Vor dem Commit einer Funktion oder vor einem Pull Request einsetzen.
+description: Prüft die Änderungen eines Branches in der App Fit Otter auf Fehler, Datenverlust und Verstöße gegen die Projektregeln. Vor dem Commit einer Funktion oder vor einem Pull Request einsetzen.
 tools: Read, Grep, Glob, Bash
 ---
 

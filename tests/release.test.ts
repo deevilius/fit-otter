@@ -29,16 +29,16 @@ describe('Release', () => {
 
   it('baut die Download-Seite', () => {
     const page = downloadPage({ version: '1.2.0', date: '2026-12-28', notes: '- Neu <b> & $&\n- Zwei - drei', size: 61_200_000 });
-    expect(page).toContain('href="fitness.apk" download="fitness-1.2.0.apk"');
+    expect(page).toContain('href="fit-otter.apk" download="fit-otter-1.2.0.apk"');
     expect(page).toContain('Version 1.2.0 vom 28.12.2026, 62 MB');
     expect(page).toContain('<li>Neu &lt;b&gt; &amp; $&amp;</li>');
     expect(page).toContain('<li>Zwei - drei</li>');
   });
 
   it('erhöht den versionCode und behält den Rest', () => {
-    const app = { expo: { name: 'Fitness', version: '1.1.0', android: { package: 'x', versionCode: 2 } } };
+    const app = { expo: { name: 'Fit Otter', version: '1.1.0', android: { package: 'x', versionCode: 2 } } };
     expect(bumpApp(app, '1.2.0')).toEqual({
-      expo: { name: 'Fitness', version: '1.2.0', android: { package: 'x', versionCode: 3 } },
+      expo: { name: 'Fit Otter', version: '1.2.0', android: { package: 'x', versionCode: 3 } },
     });
   });
 });

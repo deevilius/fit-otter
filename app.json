@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Fitness",
-    "slug": "fitness-app",
+    "name": "Fit Otter",
+    "slug": "fit-otter",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "de.offlinefitness.app"
+      "bundleIdentifier": "de.fitotter.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,14 +19,14 @@
       },
       "allowBackup": true,
       "predictiveBackGestureEnabled": false,
-      "package": "de.offlinefitness.app",
+      "package": "de.fitotter.app",
       "versionCode": 5
     },
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single"
     },
-    "scheme": "fitnessapp",
+    "scheme": "fitotter",
     "backgroundColor": "#FFC83D",
     "plugins": [
       "expo-router",

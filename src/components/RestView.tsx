@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { moodFor, restKlotz } from '../lib/klotz';
+import { moodFor, restOlli } from '../lib/olli';
 import { C, F } from '../lib/theme';
 import { restLeft } from '../lib/workout';
 import { Clock } from './Clock';
-import { Klotz } from './Klotz';
+import { Olli } from './Olli';
 import { BigButton, useUsableHeight } from './ui';
 
 /** Große Pausenuhr. Läuft sie ab, geht es von selbst weiter. */
 export function RestView({ endsAt, next, pain, failed, onExtend, onDone, onUndo }: {
-  /** Schmerz zu dieser Übung gemeldet, dann bleibt Klotz weg. */
+  /** Schmerz zu dieser Übung gemeldet, dann bleibt Olli weg. */
   pain: boolean;
   endsAt: number; next: string; failed: boolean; onExtend: () => void; onDone: () => void; onUndo: () => Promise<void>;
 }) {
@@ -18,7 +18,7 @@ export function RestView({ endsAt, next, pain, failed, onExtend, onDone, onUndo 
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
   }, []);
-  const klotz = restKlotz(useUsableHeight());
+  const olli = restOlli(useUsableHeight());
   const left = restLeft(endsAt, now);
   const over = left === 0;
   useEffect(() => { if (over) onDone(); }, [over, onDone]);
@@ -27,7 +27,7 @@ export function RestView({ endsAt, next, pain, failed, onExtend, onDone, onUndo 
     <>
       <ScrollView style={s.flex} contentContainerStyle={s.content}>
         <Text style={s.title} accessibilityRole="header">Kurz verschnaufen</Text>
-        {klotz > 0 && !pain && !failed && <Klotz mood={moodFor('rest')} height={klotz} />}
+        {olli > 0 && !pain && !failed && <Olli mood={moodFor('rest')} height={olli} />}
         <Clock seconds={left} />
         <View>
           <Text style={s.support}>Gleich</Text>

@@ -1,6 +1,6 @@
 ---
 name: db-migration
-description: Ändert das SQLite-Schema der Fitness-App, ohne vorhandene Trainingsdaten zu verlieren. Verwenden bei neuen oder geänderten Tabellen, Spalten oder Indizes.
+description: Ändert das SQLite-Schema der App Fit Otter, ohne vorhandene Trainingsdaten zu verlieren. Verwenden bei neuen oder geänderten Tabellen, Spalten oder Indizes.
 ---
 
 # Schema ändern

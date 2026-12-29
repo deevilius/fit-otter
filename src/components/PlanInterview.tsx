@@ -9,10 +9,10 @@ import { formatKg } from '../lib/format';
 import { EXPERIENCE, GOAL, JOINT, MUSCLE, PLACE, WEEKDAY } from '../lib/labels';
 import { meaningsFor, wishesFrom, type Meaning, type Reading } from '../lib/noteTerms';
 import { countDays, EMPTY_WEEK, MAX_STRENGTH_DAYS, stepsFor, type DayChoice, type Interview, type Week } from '../lib/planRules';
-import { moodFor } from '../lib/klotz';
+import { moodFor } from '../lib/olli';
 import { C, F, R } from '../lib/theme';
 import { useAppStore } from '../store/useAppStore';
-import { Klotz } from './Klotz';
+import { Olli } from './Olli';
 import { KeepAwake, Sheet } from './Sheet';
 import { Button, Chip } from './ui';
 import { DayOptions, WeekRows } from './WeekPicker';
@@ -244,7 +244,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
     body = (
       <View style={s.working} accessibilityLiveRegion="polite">
         <KeepAwake />
-        {percent === null ? (joints.length > 0 ? <ActivityIndicator color={C.accent} size="large" /> : <Klotz mood={moodFor('working')} height={140} />) : (
+        {percent === null ? (joints.length > 0 ? <ActivityIndicator color={C.accent} size="large" /> : <Olli mood={moodFor('working')} height={140} />) : (
           <>
             <Text style={s.percent}>{percent} %</Text>
             <View style={s.track}><View style={[s.bar, { width: `${percent}%` }]} /></View>

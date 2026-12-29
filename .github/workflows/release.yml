@@ -45,14 +45,14 @@ jobs:
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
           version="$(node -p "require('./app.json').expo.version")"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias fitness \
-            --ks-pass env:KEYSTORE_PASSWORD --out "fitness-$version.apk" \
+            --ks-pass env:KEYSTORE_PASSWORD --out "fit-otter-$version.apk" \
             android/app/build/outputs/apk/release/app-release.apk
           rm "$RUNNER_TEMP/release.jks"
-          "$tools/apksigner" verify --print-certs "fitness-$version.apk"
+          "$tools/apksigner" verify --print-certs "fit-otter-$version.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: apk
-          path: fitness-*.apk
+          path: fit-otter-*.apk
           if-no-files-found: error
 
   publish:
@@ -76,7 +76,7 @@ jobs:
           node scripts/release.mjs notes > notes.md
           # Nach einem „Re-run“ gibt es das Release oder seinen Entwurf schon, es bekommt dann die neue APK.
           if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Fitness ${GITHUB_REF_NAME#v}" --notes-file notes.md
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Fit Otter ${GITHUB_REF_NAME#v}" --notes-file notes.md
           fi
           # Der Upload bleibt manchmal hängen. Sichtbar wird das Release erst, wenn die APK vollständig da ist.
           uploaded=''

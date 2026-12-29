@@ -48,7 +48,7 @@ Unter 18 Jahren gibt es keine Richtwerte. Bekannt ist nur das Geburtsjahr, desha
 
 ## Aussehen
 
-Klotz, die Kugelhantel, steht in `src/components/Klotz.tsx`. `src/lib/klotz.ts` legt fest, welches Gesicht und welche Grundfarbe zu welchem Moment gehören. Bei gemeldetem Schmerz, bei Fehlern und im Coach erscheint er nicht. `tests/theme.test.ts` prüft, dass jede Schriftfarbe lesbar bleibt.
+Olli, der Otter, steht in `src/components/Olli.tsx`. Klotz, die Kugelhantel, ist sein Lieblingsstein. `src/lib/olli.ts` legt fest, welches Gesicht und welche Grundfarbe zu welchem Moment gehören. Bei gemeldetem Schmerz, bei Fehlern und im Coach erscheint er nicht. `tests/theme.test.ts` prüft, dass jede Schriftfarbe lesbar bleibt.
 
 ## Vorschläge
 
@@ -80,10 +80,10 @@ Android sichert etwa einmal am Tag, wenn das Handy ruht und im WLAN ist. Zurück
 Zum Testen die Sicherung sofort auslösen:
 
 ```powershell
-adb shell bmgr backupnow de.offlinefitness.app
+adb shell bmgr backupnow de.fitotter.app
 ```
 
-Lösche die App erst, wenn dort `Package de.offlinefitness.app with result: Success` steht (die Schlusszeile allein genügt nicht), und am besten auf einem Handy ohne echte Trainingsdaten. Danach die APK neu installieren: Plan und Sätze sind wieder da, das KI-Modell fehlt.
+Lösche die App erst, wenn dort `Package de.fitotter.app with result: Success` steht (die Schlusszeile allein genügt nicht), und am besten auf einem Handy ohne echte Trainingsdaten. Danach die APK neu installieren: Plan und Sätze sind wieder da, das KI-Modell fehlt.
 
 Android behält nur die neueste Sicherung. Erscheint nach der Neuinstallation nur der Beispielplan, lösche die App gleich wieder, sonst kann die nächste Sicherung die alten Daten ersetzen. Prüfe dann Google-Konto und App-Version (eine ältere APK bekommt keine Daten einer neueren, dabei zählt der `versionCode`) und installiere erneut.
 
@@ -105,7 +105,9 @@ Nach 0.9.0 kommt 0.10.0, nicht automatisch 1.0.0. Nicht jeder Pull Request wird 
 - Update über eine ältere Version und Wiederherstellung aus dem Backup auf dem Handy getestet
 - keine schweren Fehler offen
 
-Android vergleicht nicht diese Nummer, sondern den `versionCode` in `app.json`. Er steigt mit jedem Release um eins und wird nie zurückgesetzt. Deshalb lässt sich 0.1.0 über die frühere Testversion 1.3.0 installieren, ohne dass Daten verloren gehen.
+Android vergleicht nicht diese Nummer, sondern den `versionCode` in `app.json`. Er steigt mit jedem Release um eins und wird nie zurückgesetzt. Deshalb ließ sich 0.1.0 über die frühere Testversion 1.3.0 installieren, ohne dass Daten verloren gingen.
+
+Bis 0.1.0 hieß die App „Fitness“ und hatte die Paket-ID `de.offlinefitness.app`. Seit der Umbenennung ist sie `de.fitotter.app` und damit für Android eine andere App: Sie installiert sich neben der alten und übernimmt weder deren Daten noch deren Backup. Ändere die Paket-ID deshalb nicht noch einmal.
 
 ## Release
 
@@ -117,7 +119,7 @@ Android vergleicht nicht diese Nummer, sondern den `versionCode` in `app.json`. 
    git push --follow-tags
    ```
 
-3. Der Tag startet `.github/workflows/release.yml`. Der Workflow prüft alles noch einmal, baut die APK, legt das GitHub-Release mit dem Changelog-Text an und stellt die APK auf https://deevilius.github.io/fitness-app/ zum Herunterladen bereit.
+3. Der Tag startet `.github/workflows/release.yml`. Der Workflow prüft alles noch einmal, baut die APK, legt das GitHub-Release mit dem Changelog-Text an und stellt die APK auf https://deevilius.github.io/fit-otter/ zum Herunterladen bereit.
 
 Die Download-Seite entsteht in `scripts/downloadPage.mjs` und enthält immer nur die neueste APK. Ältere stehen in den GitHub-Releases. GitHub Pages braucht mit dem kostenlosen Konto ein öffentliches Repo: Wird es wieder privat, ist die Seite offline.
 
@@ -146,5 +148,7 @@ keytool -genkeypair -v -storetype PKCS12 -keystore "$HOME\fitness-release.jks" -
 ```powershell
 gh secret set ANDROID_KEYSTORE_PASSWORD
 ```
+
+Datei und Alias heißen aus der Zeit vor der Umbenennung noch „fitness“. Das bleibt so, denn der Workflow sucht den Schlüssel unter diesem Alias.
 
 Der Schlüssel gehört nicht ins Repo.

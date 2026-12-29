@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CardioView } from '../components/CardioView';
 import { DayCoach } from '../components/DayCoach';
 import { EffortView } from '../components/EffortView';
-import { Klotz } from '../components/Klotz';
+import { Olli } from '../components/Olli';
 import { OverviewSheet } from '../components/OverviewSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
 import { RestView } from '../components/RestView';
@@ -14,7 +14,7 @@ import { KeepAwake } from '../components/Sheet';
 import { BackKey, BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
 import type { Plan, PlanDay, PlanExercise } from '../db/types';
 import { dayLabel, JOINT } from '../lib/labels';
-import { finishedKlotz, groundFor, moodFor, type Moment } from '../lib/klotz';
+import { finishedOlli, groundFor, moodFor, type Moment } from '../lib/olli';
 import { C, F, R } from '../lib/theme';
 import {
   exerciseDone, exercisePosition, finishesExercise, nextOpenSet, setCount, setsOf, suggestSet, viewFor, type Effort, type SetRef, type WorkoutView,
@@ -42,16 +42,16 @@ export default function TodayScreen() {
 function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
   const { today, resting, cardio, selectDay } = useAppStore();
   const insets = useSafeAreaInsets();
-  const klotz = finishedKlotz(useUsableHeight());
+  const olli = finishedOlli(useUsableHeight());
   const [overview, setOverview] = useState(false);
-  const moment: Moment = resting ? 'rest' : cardio?.finished ? 'finished' : 'set';
+  const moment: Moment = resting ? 'restDay' : cardio?.finished ? 'finished' : 'set';
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom, backgroundColor: groundFor(moment) }]}>
       <View style={s.header}><BackKey /></View>
       {!resting && day.cardio ? <CardioView viewKey={`ausdauer-${plan.id}-${cardio?.date ?? today}-${day.dayIndex}`} day={day} target={day.cardio} log={cardio} /> : (
         <>
           <View style={s.finished}>
-            {klotz > 0 && <Klotz mood={moodFor('rest')} height={klotz} />}
+            {olli > 0 && <Olli mood={moodFor('restDay')} height={olli} />}
             <Text style={s.finishedTitle} accessibilityRole="header">Heute ist Ruhetag</Text>
             <Text style={s.support}>Als Nächstes {dayLabel(day)}</Text>
           </View>
@@ -71,7 +71,7 @@ function QuietDay({ plan, day }: { plan: Plan; day: PlanDay }) {
 function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
   const { sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest } = useAppStore();
   const insets = useSafeAreaInsets();
-  const klotz = finishedKlotz(useUsableHeight());
+  const olli = finishedOlli(useUsableHeight());
   const anyPain = Object.values(pain).some(Boolean);
   // Liegt im Store: Ein Blick auf die Startseite darf Pause, Rückfrage und zusätzliche Sätze nicht vergessen.
   const { chosen, current, extra, asking, rest, draft } = viewFor(useAppStore((st) => st.workoutView), viewKey);
@@ -164,7 +164,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     view = (
       <>
         <View style={s.finished}>
-          {klotz > 0 && !anyPain && <Klotz mood={moodFor(moment)} height={klotz} />}
+          {olli > 0 && !anyPain && <Olli mood={moodFor(moment)} height={olli} />}
           {text ? <Text style={s.support}>{text}</Text> : <Text style={s.finishedTitle} accessibilityRole="header">Geschafft für heute!</Text>}
         </View>
         <View style={s.main}>
