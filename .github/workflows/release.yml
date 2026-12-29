@@ -1,6 +1,6 @@
 name: Release
 
-# Ein Tag wie v1.2.0 veröffentlicht das GitHub-Release und die Download-Seite auf GitHub Pages.
+# Ein Tag wie v0.1.0 veröffentlicht das GitHub-Release und die Download-Seite auf GitHub Pages.
 # Von Hand gestartet baut der Workflow nur eine APK zum Testen.
 on:
   push:
