@@ -6,8 +6,10 @@ import * as dayChanges from '../db/repositories/dayChanges';
 import { getExercises } from '../db/repositories/exercises';
 import * as logs from '../db/repositories/logs';
 import * as plans from '../db/repositories/plans';
+import * as profiles from '../db/repositories/profile';
+import * as settings from '../db/repositories/settings';
 import * as suggestions from '../db/repositories/suggestions';
-import type { Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, PlanDay, Suggestion, Targets } from '../db/types';
+import type { BodyWeight, Cardio, CardioLog, DayChange, Db, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, NewPlan, Plan, PlanDay, Profile, Suggestion, Targets } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
 import { localDate, weekOf } from '../lib/format';
 import type { TodayState } from '../lib/modules';
@@ -51,6 +53,15 @@ interface AppState {
   /** Offene Vorschläge für den Plan. */
   suggestions: Suggestion[];
 
+  profile: Profile;
+  /** Alle Gewichte, älteste zuerst. */
+  bodyWeights: BodyWeight[];
+  restSeconds: number;
+
+  saveProfile: (patch: Partial<Profile>) => Promise<void>;
+  /** Trägt das Gewicht für heute ein. */
+  saveBodyWeight: (kg: number) => Promise<void>;
+  setRestSeconds: (seconds: number) => Promise<void>;
   changeWorkoutView: (key: string, patch: Partial<Omit<WorkoutView, 'key'>>) => void;
   /** Startet die Pause nach dem Satz `after`. */
   startRest: (key: string, after: SetRef) => void;
@@ -69,7 +80,8 @@ interface AppState {
   removePlanExercise: (id: number) => Promise<void>;
   /** Bekannte Gewichte für einen neuen Plan: im jetzigen Plan später gesetzt, sonst zuletzt trainiert. */
   knownWeights: () => Promise<Record<string, KnownWeight>>;
-  adoptPlan: (plan: NewPlan) => Promise<void>;
+  /** Übernimmt den Plan. `answers` sind Antworten aus dem Interview fürs Profil. */
+  adoptPlan: (plan: NewPlan, answers?: Partial<Profile>) => Promise<void>;
   startCardio: () => Promise<void>;
   pauseCardio: () => Promise<void>;
   finishCardio: (seconds: number, distanceKm: number | null) => Promise<void>;
@@ -189,11 +201,31 @@ export const useAppStore = create<AppState>((set, get) => {
     pain: {},
     changes: [],
     workoutView: null,
+    profile: profiles.EMPTY_PROFILE,
+    bodyWeights: [],
+    restSeconds: REST_SECONDS,
     suggestions: [],
+
+    saveProfile: (patch) => enqueue(async () => {
+      const db = await getDb();
+      await profiles.updateProfile(db, patch);
+      set({ profile: await profiles.getProfile(db) });
+    }),
+
+    saveBodyWeight: (kg) => enqueue(async () => {
+      const db = await getDb();
+      await profiles.saveBodyWeight(db, localDate(new Date()), kg);
+      set({ bodyWeights: await profiles.getBodyWeights(db) });
+    }),
+
+    setRestSeconds: (seconds) => enqueue(async () => {
+      await settings.setRestSeconds(await getDb(), seconds);
+      set({ restSeconds: seconds });
+    }),
 
     changeWorkoutView: (key, patch) => set({ workoutView: { ...viewFor(get().workoutView, key), ...patch } }),
 
-    startRest: (key, after) => get().changeWorkoutView(key, { rest: { endsAt: Date.now() + REST_SECONDS * 1000, after } }),
+    startRest: (key, after) => get().changeWorkoutView(key, { rest: { endsAt: Date.now() + get().restSeconds * 1000, after } }),
 
     init: async () => {
       set({ status: 'loading', error: null });
@@ -203,7 +235,8 @@ export const useAppStore = create<AppState>((set, get) => {
         if (!plan) throw new Error('Kein Trainingsplan gefunden.');
         const today = localDate(new Date());
         const day = await loadToday(plan, today);
-        set({ ...day, exercises: await getExercises(db), status: 'ready' });
+        const person = { profile: await profiles.getProfile(db), bodyWeights: await profiles.getBodyWeights(db), restSeconds: await settings.getRestSeconds(db) };
+        set({ ...day, ...person, exercises: await getExercises(db), status: 'ready' });
         void evaluate();
       } catch (e) {
         set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
@@ -285,11 +318,13 @@ export const useAppStore = create<AppState>((set, get) => {
       return known;
     },
 
-    adoptPlan: async (newPlan) => {
+    adoptPlan: async (newPlan, answers = {}) => {
       const db = await getDb();
       await plans.createPlan(db, `plan_${Date.now()}`, newPlan, get().today);
       const plan = await plans.getActivePlan(db);
       if (plan) set(await loadToday(plan, get().today));
+      // Der Plan steht schon. Ein Fehler hier soll ihn nicht als gescheitert melden.
+      await get().saveProfile(answers).catch((e) => console.warn('Das Profil konnte nicht gespeichert werden.', e));
       await evaluate();
     },
 

@@ -1,4 +1,5 @@
-import type { PlanDay } from '../db/types';
+import type { PlanDay, Profile } from '../db/types';
+import { GOAL } from './labels';
 
 /** Stand des heutigen Trainings. */
 export interface TodayState {
@@ -13,4 +14,9 @@ export function trainingStatus({ day, resting, begun, finished }: TodayState): s
   if (resting) return 'Heute ist Ruhetag';
   if (finished) return `Geschafft: ${day.name}`;
   return begun ? `Läuft gerade: ${day.name}` : `Heute: ${day.name}`;
+}
+
+export function profileStatus(profile: Profile): string {
+  if (profile.goal) return GOAL[profile.goal];
+  return Object.values(profile).some((v) => v !== null) ? 'Ziel fehlt noch' : 'Noch leer';
 }

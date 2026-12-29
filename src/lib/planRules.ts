@@ -24,6 +24,16 @@ export interface Interview {
   note: string;
 }
 
+export type InterviewStep = 'week' | 'goal' | 'experience' | 'minutes' | 'cardioMinutes' | 'joints' | 'note';
+
+/** Nur Fragen, die zur gewählten Woche passen und die das Profil nicht schon beantwortet. */
+export function stepsFor(week: Week, known: { goal: Goal | null; experience: Experience | null }): InterviewStep[] {
+  const cardio: InterviewStep[] = countDays(week, 'cardio') > 0 ? ['cardioMinutes'] : [];
+  if (cardio.length > 0 && countDays(week, 'strength') === 0) return ['week', ...cardio];
+  const person: InterviewStep[] = [...(known.goal ? [] : ['goal' as const]), ...(known.experience ? [] : ['experience' as const])];
+  return ['week', ...person, 'minutes', ...cardio, 'joints', 'note'];
+}
+
 /** Was aus dem Freitext folgt. */
 export interface Wishes {
   focus: MuscleGroup[];

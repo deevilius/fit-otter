@@ -5,12 +5,12 @@ import { Klotz } from '../components/Klotz';
 import { ModuleTile } from '../components/ui';
 import { longDate } from '../lib/format';
 import { moodFor } from '../lib/klotz';
-import { trainingStatus } from '../lib/modules';
+import { profileStatus, trainingStatus } from '../lib/modules';
 import { C, F } from '../lib/theme';
 import { useAppStore, useTodayState } from '../store/useAppStore';
 
 export default function HomeScreen() {
-  const { today, trainedDates, lastWorkout, pain } = useAppStore();
+  const { today, trainedDates, lastWorkout, pain, profile, restSeconds } = useAppStore();
   const insets = useSafeAreaInsets();
   const state = useTodayState();
   if (!state) return null;
@@ -27,6 +27,10 @@ export default function HomeScreen() {
         {!Object.values(pain).some(Boolean) && <Klotz mood={moodFor(resting ? 'rest' : finished ? 'finished' : 'start')} height={104} />}
       </View>
       <ModuleTile large label="Training" icon="barbell" status={trainingStatus(state)} onPress={() => router.navigate('/training')} />
+      <View style={s.tiles}>
+        <ModuleTile label="Profil" icon="person" status={profileStatus(profile)} onPress={() => router.navigate('/profile')} />
+        <ModuleTile label="Einstellungen" icon="settings" status={`Pause ${restSeconds} Sekunden`} onPress={() => router.navigate('/settings')} />
+      </View>
     </ScrollView>
   );
 }
@@ -36,6 +40,7 @@ const s = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   content: { paddingHorizontal: 16, gap: 16 },
   greeting: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   small: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
   title: { color: C.ink, fontFamily: F.semi, fontSize: 32, lineHeight: 36 },
 });

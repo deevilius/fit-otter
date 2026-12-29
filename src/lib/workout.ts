@@ -65,8 +65,9 @@ export function finishesExercise(item: PlanExercise, before: LoggedSet[], setNum
   return !item.replaced && !logged.some((l) => l.setNumber === setNumber) && logged.length + 1 === item.targetSets + extra;
 }
 
-/** So lange dauert die Pause nach einem Satz, in Sekunden. */
+/** So lange dauert die Pause nach einem Satz ohne eigene Einstellung, in Sekunden. */
 export const REST_SECONDS = 90;
+export const REST_CHOICES = [60, 90, 120, 180];
 
 /** Restliche Pause in ganzen Sekunden. Beide Zeiten sind Millisekunden. */
 export const restLeft = (endsAt: number, now: number) => Math.max(0, Math.ceil((endsAt - now) / 1000));

@@ -37,6 +37,11 @@ export async function downloadModel(onProgress: (share: number) => void, signal:
   }
 }
 
+export async function deleteModel(): Promise<void> {
+  const file = modelFile();
+  if (file.exists) file.delete();
+}
+
 export async function openModel(): Promise<LoadedModel> {
   const context = await initLlama({ model: modelFile().uri, n_ctx: 2048 });
   return {
