@@ -123,7 +123,7 @@ Bis 0.1.0 hieß die App „Fitness“ und hatte die Paket-ID `de.offlinefitness.
 
 3. Der Tag startet `.github/workflows/release.yml`. Der Workflow prüft alles noch einmal, baut die APK, legt das GitHub-Release mit dem Changelog-Text an und stellt die APK auf https://deevilius.github.io/fitaroo/ zum Herunterladen bereit.
 
-Die Download-Seite entsteht in `scripts/downloadPage.mjs` und enthält immer nur die neueste APK. Ältere stehen in den GitHub-Releases. GitHub Pages braucht mit dem kostenlosen Konto ein öffentliches Repo: Wird es wieder privat, ist die Seite offline.
+Die Webseite entsteht in `scripts/downloadPage.mjs`, die Bilder aus der App liegen in `assets/web`. Eine Änderung daran geht nach dem Merge auf `main` von selbst online, ohne neues Release (`.github/workflows/page.yml`). Sie enthält immer nur die neueste APK. Ältere stehen in den GitHub-Releases. GitHub Pages braucht mit dem kostenlosen Konto ein öffentliches Repo: Wird es wieder privat, ist die Seite offline.
 
 Das GitHub-Release bleibt ein Entwurf, bis die APK vollständig hochgeladen ist. Hängt der Upload, versucht der Workflow es bis zu dreimal. Klappt es dann immer noch nicht, genügt „Re-run failed jobs“.
 

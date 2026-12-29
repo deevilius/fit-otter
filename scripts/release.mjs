@@ -1,6 +1,6 @@
 // Aufgerufen von "npm version" (pre, version) und vom Release-Workflow (tag, notes, page).
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bumpApp, dateFor, notesFor, releaseChangelog, unreleased } from './changelog.mjs';
 
@@ -46,6 +46,7 @@ if (command === 'pre') {
   writeFileSync(join(target, 'index.html'), page);
   copyFileSync(argument, join(target, 'fitaroo.apk'));
   copyFileSync('assets/icon.png', join(target, 'icon.png'));
+  cpSync('assets/web', join(target, 'bilder'), { recursive: true });
 } else {
   fail('Aufruf: node scripts/release.mjs pre | version | tag <tag> | notes | page <apk> <zielordner>');
 }
