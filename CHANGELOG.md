@@ -4,6 +4,10 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Stimme im Training: Sie nennt Übung und Merksatz, zählt beim Halten mit und meldet das Ende der Pause. Ausschalten kannst du sie oben im Training oder in den Einstellungen. Sie spricht nur, wenn dein Handy eine deutsche Stimme hat, und braucht kein Netz
+- Erinnerungen, nur wenn du sie einschaltest: Wird es für dein Wochenziel knapp, meldet sich Taro gegen 17 Uhr, höchstens einmal am Tag. Nach zwei Wochen ohne Training hört er auf. Wer die App schon benutzt, findet den Schalter in den Einstellungen
+- Nach einer Pause ab zwei Wochen bietet dir die App mit einem Tipp ein kürzeres, leichteres Training an
+
 ## 0.5.0 (2026-12-29)
 
 - Taro geht auf Weltreise: Jeder Tag mit Training oder Bewegung ist eine Etappe, nach vier Etappen kommt eine Postkarte vom nächsten Ort. Zwölf Orte warten, deine bisherigen Trainings zählen mit

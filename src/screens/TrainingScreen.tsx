@@ -11,6 +11,7 @@ import type { DaySetup } from '../db/types';
 import { setupOf } from '../lib/daySetup';
 import { longDate, pastDay, weekOf } from '../lib/format';
 import { ACTIVITY, JOINT, MINI_NAME, PLACE } from '../lib/labels';
+import { longBreak } from '../lib/reminders';
 import { placeOf } from '../lib/suggestions';
 import { moodFor } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
@@ -21,7 +22,7 @@ import { useAppStore, useToday, useTodayState } from '../store/useAppStore';
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 export default function TrainingScreen() {
-  const { plan, today, dayIndex, suggestedDay, sets, trainedDates, movement, lastWorkout, suggestions, changes, pain, cardio, selectToday, arrangeToday, resetDay,
+  const { plan, today, dayIndex, suggestedDay, sets, trainedDates, movement, lastWorkout, lastTrained, suggestions, changes, pain, cardio, selectToday, arrangeToday, resetDay,
     addActivity, deleteActivity, setWeekGoal } = useAppStore();
   const insets = useSafeAreaInsets();
   const [sheet, setSheet] = useState<'coach' | 'place' | 'joints' | 'activity' | 'goal' | null>(null);
@@ -46,7 +47,9 @@ export default function TrainingScreen() {
   const week = weekGoal(plan, trainedDates);
   const movedToday = movement.flatMap((m) => (m.date === today && m.id !== null ? [{ ...m, id: m.id }] : []));
 
-  const title = finished ? 'Geschafft für heute!' : begun ? 'Weiter geht’s!' : firstTime ? 'Willkommen!' : resting ? 'Heute darf Pause sein'
+  const comeback = !begun && longBreak(lastTrained, today);
+
+  const title = finished ? 'Geschafft für heute!' : begun ? 'Weiter geht’s!' : firstTime ? 'Willkommen!' : comeback ? 'Schön, dass du da bist!' : resting ? 'Heute darf Pause sein'
     : movedToday.length > 0 ? 'Gut gemacht!' : 'Bereit fürs Training?';
   const action = empty ? 'Plan öffnen' : finished ? 'Training ansehen' : begun ? 'Training fortsetzen' : 'Training starten';
 
@@ -76,6 +79,10 @@ export default function TrainingScreen() {
         {failed && <Text style={[s.support, { color: C.problem }]}>Das konnte nicht gespeichert werden. Versuch es noch einmal.</Text>}
         {resting && <Text style={s.support}>Gestern hast du Kraft trainiert. Heute tut eine Pause oder ein Spaziergang gut. Trainieren darfst du trotzdem.</Text>}
         {elsewhere && <IconAction label="Zurück zum Vorschlag für heute" icon="arrow-back" onPress={() => void attempt(selectToday)} />}
+
+        {comeback && !empty && !nothingLeft && !day.cardio && !setup.mini && !(setup.shorter && setup.lighter) && (
+          <Row icon="sunny-outline" label="Sanft wieder einsteigen" support="Nach der Pause heute kürzer und leichter." onPress={() => arrange(() => ({ shorter: true, lighter: true }))} />
+        )}
 
         <View style={s.card}>
           <View style={s.cardHead}>
@@ -188,7 +195,7 @@ export default function TrainingScreen() {
 const LeaveMini = ({ onPress }: { onPress: () => Promise<void> }) =>
   <IconAction label="Zurück zum geplanten Training" icon="arrow-back" onPress={useGuardedPress(onPress)} />;
 
-function Row({ icon, label, support, onPress }: { icon: 'flash-outline' | 'walk-outline' | 'clipboard-outline' | 'bulb-outline'; label: string; support?: string; onPress: () => void }) {
+function Row({ icon, label, support, onPress }: { icon: 'sunny-outline' | 'flash-outline' | 'walk-outline' | 'clipboard-outline' | 'bulb-outline'; label: string; support?: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.hint, pressed && s.pressed]}>
       <Ionicons name={icon} size={22} color={C.accent} />

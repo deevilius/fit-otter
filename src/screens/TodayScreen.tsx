@@ -14,6 +14,7 @@ import { ProblemSheet } from '../components/ProblemSheet';
 import { RestView } from '../components/RestView';
 import { SetView } from '../components/SetView';
 import { KeepAwake } from '../components/Sheet';
+import { useAnnounce, VoiceKey } from '../components/VoiceKey';
 import { BackKey, BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
 import { GUIDES } from '../content/exercises';
 import type { Cardio, DayChange, Joint, Plan, PlanDay, PlanExercise } from '../db/types';
@@ -23,6 +24,7 @@ import { afterIntro, type AfterIntro } from '../lib/ladders';
 import { lighter, weightStep } from '../lib/suggestions';
 import { finishedTaro, groundFor, moodFor, type Moment } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
+import { afterRest, introLine, setLine } from '../lib/voice';
 import {
   exerciseDone, exercisePosition, finishesExercise, nextOpenSet, setCount, setsOf, suggestSet, viewFor, type Effort, type SetRef, type WorkoutView,
 } from '../lib/workout';
@@ -77,6 +79,8 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
   const change = useCallback((patch: Partial<Omit<WorkoutView, 'key'>>) => changeWorkoutView(viewKey, patch), [changeWorkoutView, viewKey]);
   const [sheet, setSheet] = useState<'overview' | 'problem' | 'guide' | null>(null);
   const [failed, setFailed] = useState(false);
+  /** War vor dem jetzigen Satz eine Pause? Dann sagt die Stimme auch ihr Ende an. */
+  const [rested, setRested] = useState(false);
 
   const find = (id?: string | null) => day.exercises.find((e) => e.exercise.id === id);
   // Die gewählte Übung kann inzwischen im Plan getauscht oder entfernt sein.
@@ -148,6 +152,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
   const askingItem = find(asking);
   let view;
   let moment: Moment = 'set';
+  let line: string | null = null;
   if (askingItem) {
     moment = 'effort';
     view = <EffortView key={`frage-${asking}`} name={askingItem.exercise.name} pain={!!subjectPain} failed={failed} onSkip={() => { change({ asking: null }); setFailed(false); }}
@@ -158,6 +163,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
       onExtend={() => change({ rest: { ...rest, endsAt: rest.endsAt + 30_000 } })} onDone={endRest} onUndo={undo} />;
   } else if (introducing && open && openItem && guide) {
     const { exercise, targetWeightKg: kg } = openItem;
+    line = introLine(exercise.name);
     const painful = [...profile.joints ?? [], ...Object.values(pain).filter((j): j is Joint => !!j)];
     view = <IntroView key={`neu-${exercise.id}`} exercise={exercise} weightKg={kg} guide={guide} formatKg={formatKg} failed={failed} onDone={(after) => learn(openItem, after)}
       decide={(level) => afterIntro(level, openItem, planned.exercises.some((e) => e.id === openItem.id) ? { exercises: [...planned.exercises, ...day.exercises] } : day, exercises, painful,
@@ -167,6 +173,8 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     const logged = setsOf(sets, id);
     const done = logged.find((l) => l.setNumber === open.setNumber);
     const setKey = `${id}-${open.setNumber}`;
+    // Wer einen Satz noch einmal öffnet, weiß schon, worum es geht.
+    if (!done && !open.start) line = setLine(openItem.exercise.name, open.setNumber, guide?.cue);
     view = <SetView key={`${id}-${open.setNumber}-${openItem.targetWeightKg}-${openItem.targetRepsMin}`} item={openItem} setNumber={open.setNumber}
       count={setCount(openItem, sets, extra[id] ?? 0)} logged={logged} last={finishesExercise(openItem, sets, open.setNumber, extra[id])}
       start={done ?? open.start ?? suggestSet(openItem, open.setNumber, logged, previous[id] ?? [])}
@@ -195,6 +203,9 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     );
   }
 
+  if (moment === 'rest' ? !rested : rested && line === null) setRested(!rested);
+  useAnnounce(line && rested ? afterRest(line) : line);
+
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom, backgroundColor: groundFor(moment) }]}>
       {rest && <KeepAwake tag="pause" until={rest.endsAt} />}
@@ -208,6 +219,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
             ))}
           </View>
         </View>
+        <VoiceKey />
       </View>
 
       {view}

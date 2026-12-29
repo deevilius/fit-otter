@@ -23,11 +23,14 @@ import { introEdits, reached, type AfterIntro } from '../lib/ladders';
 import type { TodayState } from '../lib/modules';
 import { dailyNeeds, MOVEMENT_WEEKS } from '../lib/nutrition';
 import { NO_WISHES, proposePlan, type Interview, type Proposal } from '../lib/planRules';
+import { planReminders } from '../lib/reminders';
 import { planSuggestions } from '../lib/suggestions';
 import { BadAnswer, newerUpdate, parseUpdate, shouldCheck, type AppUpdate } from '../lib/update';
 import { restSuggested, suggestDay, weekGoal } from '../lib/week';
 import { EFFORT, nextOpenSet, REST_SECONDS, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
+import { askPermission, canRemind, isAllowed, replaceReminders } from '../reminders/notifier';
 import { cleanUp, fetchLatest, installedCode } from '../update/updater';
+import { findGermanVoice, hush } from '../voice/speaker';
 
 export interface SetInput {
   exerciseId: string;
@@ -83,6 +86,14 @@ interface AppState {
   /** Alle Gewichte, älteste zuerst. */
   bodyWeights: BodyWeight[];
   restSeconds: number;
+  /** Stimme im Training eingeschaltet. */
+  voice: boolean;
+  /** Gibt es eine deutsche Stimme? Null, solange niemand nachgesehen hat. */
+  voiceFound: boolean | null;
+  /** Ans Wochenziel erinnern. Null, solange niemand gefragt wurde. */
+  remind: boolean | null;
+  /** Das Handy erlaubt Benachrichtigungen. */
+  remindAllowed: boolean;
 
   /** Neuere Version der App, falls eine gefunden wurde. */
   update: AppUpdate | null;
@@ -99,6 +110,11 @@ interface AppState {
   /** Trägt das Gewicht für heute ein. */
   saveBodyWeight: (kg: number) => Promise<void>;
   setRestSeconds: (seconds: number) => Promise<void>;
+  setVoice: (on: boolean) => Promise<void>;
+  /** Sieht nach, ob es eine deutsche Stimme gibt. */
+  checkVoice: () => Promise<void>;
+  /** Schaltet Erinnerungen ein oder aus und fragt dafür um Erlaubnis. */
+  setRemind: (on: boolean) => Promise<void>;
   setUpdateCheck: (check: boolean) => Promise<void>;
   /** Sucht nach einer neuen Version. Null, wenn die App aktuell ist. */
   checkForUpdate: () => Promise<AppUpdate | null>;
@@ -248,6 +264,12 @@ export const useAppStore = create<AppState>((set, get) => {
     }
   }
 
+  /** Die Erlaubnis kann sich in den Einstellungen des Handys geändert haben. */
+  async function checkReminders() {
+    if (!canRemind || !get().remind) return;
+    await isAllowed().then((remindAllowed) => set({ remindAllowed })).catch((e) => console.warn('Die Erlaubnis für Erinnerungen ist unbekannt.', e));
+  }
+
   async function reloadSets() {
     const { plan, today, dayIndex } = get();
     if (!plan) return;
@@ -324,6 +346,10 @@ export const useAppStore = create<AppState>((set, get) => {
     profile: profiles.EMPTY_PROFILE,
     bodyWeights: [],
     restSeconds: REST_SECONDS,
+    voice: true,
+    voiceFound: null,
+    remind: null,
+    remindAllowed: false,
     update: null,
     updateCheck: true,
     updateDismissed: null,
@@ -366,6 +392,20 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ restSeconds: seconds });
     }),
 
+    setVoice: (on) => enqueue(async () => {
+      if (!on) hush();
+      await settings.setVoice(await getDb(), on);
+      set({ voice: on });
+    }),
+
+    checkVoice: async () => set({ voiceFound: await findGermanVoice() }),
+
+    setRemind: async (on) => {
+      const remindAllowed = on && await askPermission();
+      await enqueue(async () => settings.setRemind(await getDb(), on));
+      set({ remind: on, remindAllowed });
+    },
+
     setUpdateCheck: (check) => enqueue(async () => {
       await settings.setUpdateCheck(await getDb(), check);
       set({ updateCheck: check });
@@ -401,9 +441,11 @@ export const useAppStore = create<AppState>((set, get) => {
         const day = plan ? await loadToday(plan, today) : { today };
         const person = { profile: await profiles.getProfile(db), bodyWeights: await profiles.getBodyWeights(db), restSeconds: await settings.getRestSeconds(db) };
         const update = await loadUpdate(db);
+        const assistance = await settings.getAssistance(db);
         const onboarded = plan !== null && await settings.getOnboarded(db);
-        set({ ...day, onboarded, ...person, ...update, exercises: await getExercises(db), learned: await learned.getLearned(db), status: 'ready' });
+        set({ ...day, onboarded, ...person, ...update, ...assistance, exercises: await getExercises(db), learned: await learned.getLearned(db), status: 'ready' });
         void evaluate();
+        void checkReminders();
         cleanUp(update.update);
         void autoCheck();
       } catch (e) {
@@ -412,7 +454,10 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     refreshDate: async () => {
-      if (get().status === 'ready') void autoCheck();
+      if (get().status === 'ready') {
+        void autoCheck();
+        void checkReminders();
+      }
       const { plan, today } = get();
       const now = localDate(new Date());
       if (now === today) return;
@@ -608,6 +653,22 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ journey: await journeys.getJourney(db, get().today) });
     }),
   };
+});
+
+// Erinnerungen hängen von Ziel, Training und Datum ab. Ändert sich etwas davon, plant die App sie neu. Von selbst wacht sie
+// dafür nicht auf, deshalb stehen sie für die nächsten zwei Wochen im Voraus fest.
+let planned: string | null = null;
+let planning: Promise<unknown> = Promise.resolve();
+useAppStore.subscribe(({ status, remind, remindAllowed, plan, today, trainedDates, lastTrained }) => {
+  if (!canRemind || status !== 'ready') return;
+  const on = !!remind && remindAllowed && plan !== null;
+  const basis = on ? { today, goal: plan.targetDaysPerWeek, trainedDates, lastTrained, planCreatedOn: plan.createdOn } : null;
+  const key = JSON.stringify(basis);
+  if (key === planned) return;
+  planned = key;
+  // Nacheinander, sonst löscht ein Lauf, was der andere gerade geplant hat.
+  planning = planning.then(() => replaceReminders(basis ? planReminders({ ...basis, hour: new Date().getHours() }) : []))
+    .catch((e) => console.warn('Die Erinnerungen konnten nicht geplant werden.', e));
 });
 
 /** Der gewählte Trainingstag, wie er heute gilt: mit Anpassungen und allen schon gemachten Sätzen. */

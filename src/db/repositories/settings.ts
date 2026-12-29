@@ -19,6 +19,20 @@ export async function setOnboarded(db: Db): Promise<void> {
   await db.runAsync('UPDATE settings SET onboarded = 1 WHERE id = 1', []);
 }
 
+/** Stimme im Training und Erinnerungen. `remind` ist null, solange niemand gefragt wurde. */
+export async function getAssistance(db: Db): Promise<{ voice: boolean; remind: boolean | null }> {
+  const row = await db.getFirstAsync<{ voice: number; remind: number | null }>('SELECT voice, remind FROM settings WHERE id = 1', []);
+  return { voice: row?.voice !== 0, remind: row?.remind == null ? null : row.remind === 1 };
+}
+
+export async function setVoice(db: Db, on: boolean): Promise<void> {
+  await db.runAsync('UPDATE settings SET voice = ? WHERE id = 1', [on ? 1 : 0]);
+}
+
+export async function setRemind(db: Db, on: boolean): Promise<void> {
+  await db.runAsync('UPDATE settings SET remind = ? WHERE id = 1', [on ? 1 : 0]);
+}
+
 export interface UpdateSettings {
   /** Von selbst nach Updates suchen. */
   check: boolean;

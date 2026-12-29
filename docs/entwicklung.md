@@ -79,6 +79,12 @@ Orte, Texte und Outfits stehen in `src/content/journey.ts`, die Zeichnungen in `
 
 Ein geschafftes Wochenziel steht dagegen in `reached_weeks`, damit ein später erhöhtes Ziel kein Outfit wegnimmt. Outfits hängen am Kopf und liegen in dessen Koordinaten, so passen sie in jeder Haltung.
 
+## Stimme und Erinnerungen
+
+Die Texte der Stimme stehen in `src/lib/voice.ts`, `src/voice/speaker.ts` spricht sie mit `expo-speech`. Die Sprache heißt dort nur „de“: Mit „de-DE“ nimmt `expo-speech` auf Android die Sprache des Handys. Fehlt eine deutsche Stimme auf dem Gerät, bleibt es bei der Anzeige. Neben TalkBack schweigt die Stimme.
+
+Wann erinnert wird, rechnet `src/lib/reminders.ts` aus. Die App wacht nicht von selbst auf. Deshalb plant sie bei jeder Änderung an Ziel, Training oder Datum alle Erinnerungen bis zum Ende der stillen Zeit neu (`src/reminders/notifier.ts`). Alles bleibt auf dem Gerät: `expo-notifications` bringt zwar Firebase mit, ohne `google-services.json` startet es aber nicht. Ergänze diese Datei nicht. Im Browser gibt es keine Erinnerungen.
+
 ## Vorschläge
 
 `src/lib/suggestions.ts` bewertet nach jedem Satz und bei jedem Start die Einheiten des aktiven Plans. Je Übung und Trainingstag gibt es höchstens einen Vorschlag, der erste zutreffende gilt. Außer bei Schmerz zählen nur Einheiten mit allen geplanten Sätzen:
