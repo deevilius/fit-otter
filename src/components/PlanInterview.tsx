@@ -230,7 +230,7 @@ export function PlanInterview({ onClose }: { onClose: () => void }) {
     title = 'KI auf dein Gerät laden';
     body = (
       <Text style={s.support}>
-        Die KI wird einmalig heruntergeladen (1,1 GB, am besten im WLAN). Danach läuft sie ohne Internet, und deine Angaben bleiben auf dem Gerät.
+        Die KI wird einmalig heruntergeladen (1,1 GB, am besten im WLAN). Danach läuft sie ohne Internet und wertet deine Angaben nur auf dem Gerät aus.
         {'\n\n'}Ohne KI stellt die App den Plan nach festen Regeln zusammen.
       </Text>
     );

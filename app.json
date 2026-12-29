@@ -17,6 +17,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "allowBackup": true,
       "predictiveBackGestureEnabled": false,
       "package": "de.offlinefitness.app",
       "versionCode": 4
@@ -32,6 +33,7 @@
       "expo-sqlite",
       "expo-system-ui",
       "llama.rn",
+      "./plugins/withDataBackup",
       [
         "expo-splash-screen",
         {
