@@ -219,10 +219,11 @@ export interface DayProposal {
 /**
  * Vorschläge für heute. `day` ist der Trainingstag samt früherer Anpassungen, `sets` die heute schon gemachten Sätze.
  * Begonnene Übungen werden nicht getauscht, sondern nach den gemachten Sätzen beendet. `settled` sind die Schlüssel
- * schon entschiedener Vorschläge.
+ * schon entschiedener Vorschläge, `spared` weitere Beschwerden, die nur bei der Suche nach Ersatz zählen.
  */
 export function proposeDay(
   plan: Plan, day: PlanDay, sets: LoggedSet[], exercises: Exercise[], request: DayRequest, lastKg: Record<string, number>, settled: string[] = [],
+  spared: Joint[] = [],
 ): DayProposal[] {
   const terms = (m: DayMeaning) => request.readings.filter((r) => r.meaning === m).map((r) => r.term);
   const joints: Joint[] = [];
@@ -260,7 +261,7 @@ export function proposeDay(
     current = applyDayChanges(current, [p.change], exercises);
   };
 
-  const usable = exercises.filter((e) => !problem(e));
+  const usable = exercises.filter((e) => !problem(e) && !e.jointStress.some((j) => spared.includes(j)));
   for (const item of day.exercises) {
     const { exercise } = item;
     const found = problem(exercise);

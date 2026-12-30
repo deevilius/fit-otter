@@ -131,7 +131,7 @@ export function arrangeDay({ plan, planned, changes, sets, exercises, kg, traine
 
   if (setup.joints.length > 0) {
     const readings = setup.joints.map((j) => ({ term: { word: JOINT[j], muscles: [], joints: [j], exerciseIds: [], equipment: [] }, meaning: 'pain' as const, sore: false }));
-    put(...proposeDay(plan, day, sets, exercises, { readings, minutes: null, tired: false }, kg).map((p) => p.change));
+    put(...proposeDay(plan, day, sets, exercises, { readings, minutes: null, tired: false }, kg, [], avoid).map((p) => p.change));
   }
 
   if (setup.lighter) {

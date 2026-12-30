@@ -215,6 +215,18 @@ describe('Schmerz und Ersatz', () => {
     expect(substitute(planOf(row('chest_press_machine')), EXERCISES, find('chest_press_machine'), [], 0)!.jointStress).not.toContain('wrist');
   });
 
+  it('meidet Beschwerden aus dem Profil, auch wenn der Plan die Stelle schon belastet', () => {
+    const plan = planOf(row('wall_push_up', { targetWeightKg: 0 }), row('db_row'));
+    const logs = session('wall_push_up', '2026-12-21', 0, [8, 8, 8], { painFlag: 'wrist' });
+    expect(planSuggestions(plan, EXERCISES, logs, [], {}, TODAY)).toMatchObject([{ change: { toExerciseId: 'db_bench_press' } }]);
+    expect(planSuggestions(plan, EXERCISES, logs, [], {}, TODAY, ['elbow'])).toEqual([]);
+  });
+
+  it('nimmt zuerst Übungen, die die App erklären kann', () => {
+    const plan = planOf(row('knee_plank', { targetWeightKg: 0 }));
+    expect(substitute(plan, EXERCISES, find('knee_plank'), ['shoulder'], 0)!.id).toMatch(/^dead_bug/);
+  });
+
   it('gibt zwei Übungen nicht denselben Ersatz', () => {
     const both = planOf(row('biceps_curl'), row('seated_row'), row('lat_pulldown'));
     const logs = ['seated_row', 'lat_pulldown'].flatMap((id) => session(id, '2026-12-21', 30, [8, 8, 8], { painFlag: 'shoulder' }));
