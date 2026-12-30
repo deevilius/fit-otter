@@ -4,6 +4,7 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Jede Übung hat jetzt eine bewegte Figur und eine Anleitung, auch Bankdrücken, Kniebeuge, Kreuzheben, Klimmzüge und Ausfallschritte
 - Nach dem Training siehst du, was du geschafft hast und wo es besser lief als letztes Mal
 - Beendet Android die App während der Pause, läuft die Uhr beim nächsten Öffnen weiter. Auch zusätzliche Sätze und eine offene Frage „Wie war’s?“ bleiben erhalten
 - Vorschau, gemeinsames Training und Satz nennen jetzt dasselbe Ziel. Liegt es im Training höher als im Plan, sagt der Plan, warum

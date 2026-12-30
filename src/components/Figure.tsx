@@ -60,6 +60,26 @@ const HANDS: Record<Grip['kind'], { hand: Shape; lines: Shape }> = {
   },
 };
 
+// Dieselben Teile von vorn.
+const FRONT = {
+  torso: shape('M-7 -9C-13 -8 -19 -6 -20 1C-18 12 -13 22 -14 49C-6 52 6 52 14 49C13 22 18 12 20 1C19 -6 13 -8 7 -9C4 -5 -4 -5 -7 -9Z'),
+  shade: shape('M-20 1C-18 12 -13 22 -14 49L-9 50.4C-9 26 -13 12 -15 -6C-18 -5 -19.6 -2 -20 1Z'),
+  collar: shape('M-7 -9C-4 -4 4 -4 7 -9'),
+  pelvis: shape('M-14 42C-16.5 50 -17.5 56 -16.5 62L16.5 62C17.5 56 16.5 50 14 42Z'),
+  neck: shape('M-4.8 8L-6 21C-3 24 3 24 6 21L4.8 8Z'),
+  face: shape('M-10.6 -4C-11 -16 11 -16 10.6 -4C10.6 6 6 13.6 0 13.6C-6 13.6 -10.6 6 -10.6 -4Z'),
+  hair: shape('M-11.8 1C-15.4 -20 15.4 -20 11.8 1C11 -3 9.4 -6.6 6 -8C1 -5.6 -5 -5.6 -8.4 -7.4C-10.4 -5 -11.2 -2.4 -11.8 1Z'),
+  ears: shape('M-10.4 -2C-14 -3.6 -14 4.4 -10 3.6ZM10.4 -2C14 -3.6 14 4.4 10 3.6Z'),
+  brows: shape('M-6.6 -4.2C-5.4 -5.2 -3.8 -5.2 -2.8 -4.4M6.6 -4.2C5.4 -5.2 3.8 -5.2 2.8 -4.4'),
+  eyes: shape('M-4.6 -0.6L-4.6 -0.4M4.6 -0.6L4.6 -0.4'),
+  shine: shape('M-4.1 -1.1L-4.1 -1M5.1 -1.1L5.1 -1'),
+  cheeks: shape('M-6.6 4.6L-6.6 4.7M6.6 4.6L6.6 4.7'),
+  mouth: shape('M-3 7.2C-1.4 9 1.4 9 3 7.2'),
+  // Hängt am Sprunggelenk nach unten.
+  shoe: shape('M-4.6 -5.4C-6.6 -1 -7.8 2 -7 5L7 5C7.8 2 6.6 -1 4.6 -5.4Z'),
+  sole: shape('M-7.4 4L7.4 4C7.8 6.4 7.2 7.2 6 7.2L-6 7.2C-7.2 7.2 -7.8 6.4 -7.4 4Z'),
+};
+
 type J = SharedValue<Joints>;
 type Part = keyof Joints;
 
@@ -90,19 +110,19 @@ function Ring({ at }: { at: SharedValue<Point> }) {
 }
 
 /** Welche Gelenke zur zugewandten und zur abgewandten Seite gehören. */
-const LEG = { near: { knee: 'knee', foot: 'foot', toe: 'toe' }, far: { knee: 'farKnee', foot: 'farFoot', toe: 'farToe' } } as const;
-const ARM = { near: { elbow: 'elbow', hand: 'hand' }, far: { elbow: 'farElbow', hand: 'farHand' } } as const;
+const LEG = { near: { hip: 'hip', knee: 'knee', foot: 'foot', toe: 'toe' }, far: { hip: 'farHip', knee: 'farKnee', foot: 'farFoot', toe: 'farToe' } } as const;
+const ARM = { near: { shoulder: 'shoulder', elbow: 'elbow', hand: 'hand' }, far: { shoulder: 'farShoulder', elbow: 'farElbow', hand: 'farHand' } } as const;
 
-const Leg = ({ joints, side, look, shift = 0 }: { joints: J; side: 'near' | 'far'; look: Look; shift?: number }) => (
+const Leg = ({ joints, side, look, shift = 0, front }: { joints: J; side: 'near' | 'far'; look: Look; shift?: number; front?: boolean }) => (
   <>
     <Piece joints={joints} form={ANKLE} from={LEG[side].knee} to={LEG[side].foot} shift={shift} color={look.skin} />
-    <Piece joints={joints} form={SOLE} from={LEG[side].foot} to={LEG[side].toe} turn={90} shift={shift} color={C.belly} line={EDGE} />
-    <Piece joints={joints} form={SHOE} from={LEG[side].foot} to={LEG[side].toe} turn={90} shift={shift} color={look.shoe} />
-    <Piece joints={joints} form={LACES} from={LEG[side].foot} to={LEG[side].toe} turn={90} shift={shift} line={C.belly} width={1.3} />
+    <Piece joints={joints} form={front ? FRONT.sole : SOLE} from={LEG[side].foot} to={LEG[side].toe} turn={front ? 0 : 90} shift={shift} color={C.belly} line={EDGE} />
+    <Piece joints={joints} form={front ? FRONT.shoe : SHOE} from={LEG[side].foot} to={LEG[side].toe} turn={front ? 0 : 90} shift={shift} color={look.shoe} />
+    {!front && <Piece joints={joints} form={LACES} from={LEG[side].foot} to={LEG[side].toe} turn={90} shift={shift} line={C.belly} width={1.3} />}
     <Piece joints={joints} form={SHANK} from={LEG[side].knee} to={LEG[side].foot} shift={shift} color={look.trousers} />
-    <Piece joints={joints} form={THIGH} from="hip" to={LEG[side].knee} shift={shift} color={look.trousers} />
+    <Piece joints={joints} form={THIGH} from={LEG[side].hip} to={LEG[side].knee} shift={shift} color={look.trousers} />
     <Piece joints={joints} form={SHANK_SEAM} from={LEG[side].knee} to={LEG[side].foot} shift={shift} line={look.stripe} width={1.8} />
-    <Piece joints={joints} form={THIGH_SEAM} from="hip" to={LEG[side].knee} shift={shift} line={look.stripe} width={1.8} />
+    <Piece joints={joints} form={THIGH_SEAM} from={LEG[side].hip} to={LEG[side].knee} shift={shift} line={look.stripe} width={1.8} />
   </>
 );
 
@@ -113,10 +133,10 @@ function Arm({ joints, side, look, grip, shift = 0 }: { joints: J; side: 'near' 
     <>
       <Piece joints={joints} form={hand} from={ARM[side].elbow} to={ARM[side].hand} end fixed={fixed} shift={shift} color={look.skin} />
       <Piece joints={joints} form={lines} from={ARM[side].elbow} to={ARM[side].hand} end fixed={fixed} shift={shift} line={C.furDark} width={0.8} />
-      <Piece joints={joints} form={UPPER_ARM} from="shoulder" to={ARM[side].elbow} shift={shift} color={look.skin} />
+      <Piece joints={joints} form={UPPER_ARM} from={ARM[side].shoulder} to={ARM[side].elbow} shift={shift} color={look.skin} />
       <Piece joints={joints} form={FOREARM} from={ARM[side].elbow} to={ARM[side].hand} shift={shift} color={look.skin} />
-      <Piece joints={joints} form={SLEEVE} from="shoulder" to={ARM[side].elbow} shift={shift} color={look.shirt} line={EDGE} />
-      <Piece joints={joints} form={SLEEVE_HEM} from="shoulder" to={ARM[side].elbow} shift={shift} line={C.surface} width={1.4} />
+      <Piece joints={joints} form={SLEEVE} from={ARM[side].shoulder} to={ARM[side].elbow} shift={shift} color={look.shirt} line={EDGE} />
+      <Piece joints={joints} form={SLEEVE_HEM} from={ARM[side].shoulder} to={ARM[side].elbow} shift={shift} line={C.surface} width={1.4} />
     </>
   );
 }
@@ -143,6 +163,50 @@ const Head = ({ joints }: { joints: J }) => (
     <Piece joints={joints} form={SHINE} from="head" to="shoulder" line={C.surface} width={1.1} />
   </>
 );
+
+/** Rumpf und Kopf von vorn. */
+const FrontBody = ({ joints }: { joints: J }) => (
+  <>
+    <Piece joints={joints} form={FRONT.pelvis} from="chest" to="pelvis" color={NEAR.trousers} />
+    <Piece joints={joints} form={FRONT.neck} from="head" to="chest" color={FAR.skin} />
+    <Piece joints={joints} form={FRONT.torso} from="chest" to="pelvis" color={NEAR.shirt} />
+    <Piece joints={joints} form={FRONT.shade} from="chest" to="pelvis" color={EDGE} />
+    <Piece joints={joints} form={FRONT.collar} from="chest" to="pelvis" line={C.surface} width={1.8} />
+    <Piece joints={joints} form={FRONT.ears} from="head" to="chest" color={NEAR.skin} line={C.ghost} width={0.8} />
+    <Piece joints={joints} form={FRONT.face} from="head" to="chest" color={NEAR.skin} />
+    <Piece joints={joints} form={FRONT.cheeks} from="head" to="chest" line={C.tongue} width={5.2} opacity={0.45} />
+    <Piece joints={joints} form={FRONT.hair} from="head" to="chest" color={C.furDark} />
+    <Piece joints={joints} form={FRONT.brows} from="head" to="chest" line={C.furDark} width={1.5} />
+    <Piece joints={joints} form={FRONT.mouth} from="head" to="chest" line={C.furDark} width={1.2} />
+    <Piece joints={joints} form={FRONT.eyes} from="head" to="chest" line={C.ink} width={3.4} />
+    <Piece joints={joints} form={FRONT.shine} from="head" to="chest" line={C.surface} width={1.1} />
+  </>
+);
+
+/** Von vorn: ein Seil von jeder Hand zu ihrer Rolle. */
+function Ropes({ joints, from }: { joints: J; from: Point }) {
+  const rope = useAnimatedProps(() => {
+    const { hand, farHand, pelvis } = joints.get();
+    return { d: `M${from.x} ${from.y}L${hand.x.toFixed(2)} ${hand.y.toFixed(2)}M${2 * pelvis.x - from.x} ${from.y}L${farHand.x.toFixed(2)} ${farHand.y.toFixed(2)}` };
+  });
+  return <AnimatedPath animatedProps={rope} stroke={C.ink} strokeWidth={1.8} />;
+}
+
+/** Langhantel von der Seite: Man sieht auf die Scheibe. */
+function Barbell({ joints, radius }: { joints: J; radius: number }) {
+  const center = useAnimatedProps(() => {
+    const { elbow, hand } = joints.get();
+    const forward = direction(elbow, hand, 0);
+    return { cx: hand.x + forward.x * 5, cy: hand.y + forward.y * 5 };
+  });
+  return (
+    <>
+      <AnimatedCircle animatedProps={center} r={radius} fill={C.ink} stroke={C.surface} strokeWidth={1} />
+      <AnimatedCircle animatedProps={center} r={radius - 5} fill="none" stroke={C.outline} strokeWidth={1.5} />
+      <AnimatedCircle animatedProps={center} r={3.5} fill={C.outline} />
+    </>
+  );
+}
 
 function Prop({ turn, ...block }: Block) {
   if (!turn) return <Still {...block} />;
@@ -271,13 +335,14 @@ const BELL = shape('M-6 -15L6 -15L6 -7L-6 -7ZM-6 7L6 7L6 15L-6 15Z');
 const BELL_GRIP = shape('M0 -8L0 8');
 
 /** Kurzhantel in der Hand. Die Mitte des Griffs liegt etwas vor dem Handgelenk. */
-function Dumbbell({ joints, angle }: { joints: J; angle: number | 'end' | 'across' }) {
+function Dumbbell({ joints, angle, side = 'near' }: { joints: J; angle: number | 'end' | 'across'; side?: 'near' | 'far' }) {
+  const arm = ARM[side];
   const down = useDerivedValue(() => {
-    const { elbow, hand } = joints.get();
+    const { [arm.elbow]: elbow, [arm.hand]: hand } = joints.get();
     return typeof angle === 'number' ? along({ x: 0, y: 0 }, angle, 1) : direction(elbow, hand, 90);
   });
   const center = useDerivedValue(() => {
-    const { elbow, hand } = joints.get();
+    const { [arm.elbow]: elbow, [arm.hand]: hand } = joints.get();
     const forward = direction(elbow, hand, 0);
     return { x: hand.x + forward.x * 5, y: hand.y + forward.y * 5 };
   });
@@ -287,7 +352,7 @@ function Dumbbell({ joints, angle }: { joints: J; angle: number | 'end' | 'acros
   if (angle === 'end') {
     return (
       <>
-        <AnimatedCircle animatedProps={disc} r={9} fill={C.ink} />
+        <AnimatedCircle animatedProps={disc} r={9} fill={C.ink} stroke={C.surface} strokeWidth={1} />
         <AnimatedCircle animatedProps={disc} r={3} fill={C.outline} />
       </>
     );
@@ -295,7 +360,7 @@ function Dumbbell({ joints, angle }: { joints: J; angle: number | 'end' | 'acros
   return (
     <>
       <AnimatedPath animatedProps={handle} stroke={C.outline} strokeWidth={4} />
-      <AnimatedPath animatedProps={plates} fill={C.ink} stroke={C.ink} strokeWidth={2} strokeLinejoin="round" />
+      <AnimatedPath animatedProps={plates} fill={C.ink} stroke={C.surface} strokeWidth={1.4} strokeLinejoin="round" />
     </>
   );
 }
@@ -311,7 +376,7 @@ export const Figure = memo(function Figure({ move, label, height }: { move: Figu
   const reduced = useReducedMotion();
   const focused = useIsFocused();
   const progress = useSharedValue(reduced ? 1 : 0);
-  const { poses, tempo, grip, farGrip = grip } = move;
+  const { poses, tempo, grip, farGrip = grip, front } = move;
 
   useEffect(() => {
     if (reduced || !focused) return;
@@ -326,7 +391,7 @@ export const Figure = memo(function Figure({ move, label, height }: { move: Figu
     };
   }, [reduced, focused, tempo, progress]);
 
-  const joints = useDerivedValue(() => jointsOf(poseAt(poses, progress.get())));
+  const joints = useDerivedValue(() => jointsOf(poseAt(poses, progress.get()), front));
   const focus = useDerivedValue(() => joints.get()[move.focus]);
 
   return (
@@ -334,17 +399,31 @@ export const Figure = memo(function Figure({ move, label, height }: { move: Figu
       <Svg width="100%" height="100%" viewBox={`0 ${12 - (move.headroom ?? 0)} 240 ${200 + (move.headroom ?? 0)}`}>
         <Path d={`M10 ${FLOOR + 3}H230`} stroke={C.track} strokeWidth={6} strokeLinecap="round" />
         {move.blocks.map((b) => <Prop key={`${b.x}-${b.y}`} {...b} />)}
-        {move.cable && <Cable joints={joints} from={move.cable} start={poses[0].hand} />}
+        {move.cable && !front && <Cable joints={joints} from={move.cable} start={poses[0].hand} />}
         {move.lever && (move.lever.end === 'back' ? <BackPad joints={joints} /> : <Machine joints={joints} lever={move.lever} />)}
-        <Arm joints={joints} side="far" look={FAR} grip={farGrip} shift={4} />
-        <Leg joints={joints} side="far" look={FAR} shift={5} />
-        <Piece joints={joints} form={NECK} from="head" to="shoulder" color={FAR.skin} />
-        <Torso joints={joints} />
-        <Head joints={joints} />
-        <Leg joints={joints} side="near" look={NEAR} />
+        {front ? (
+          <>
+            <Leg joints={joints} side="far" look={NEAR} front />
+            <Leg joints={joints} side="near" look={NEAR} front />
+            <FrontBody joints={joints} />
+            {move.dumbbell !== undefined && <Dumbbell joints={joints} angle={move.dumbbell} side="far" />}
+            {move.cable && <Ropes joints={joints} from={move.cable} />}
+            <Arm joints={joints} side="far" look={NEAR} grip={farGrip} />
+          </>
+        ) : (
+          <>
+            <Arm joints={joints} side="far" look={FAR} grip={farGrip} shift={4} />
+            <Leg joints={joints} side="far" look={FAR} shift={5} />
+            <Piece joints={joints} form={NECK} from="head" to="shoulder" color={FAR.skin} />
+            <Torso joints={joints} />
+            <Head joints={joints} />
+            <Leg joints={joints} side="near" look={NEAR} />
+          </>
+        )}
+        {move.barbell !== undefined && <Barbell joints={joints} radius={move.barbell} />}
         {move.dumbbell !== undefined && <Dumbbell joints={joints} angle={move.dumbbell} />}
         {(move.lever?.end === 'shin' || move.lever?.end === 'calf') && <Roller joints={joints} side={move.lever.end} />}
-        {(move.cable || move.lever?.end === 'grip' || move.lever?.end === 'back') && <Piece joints={joints} form={HANDLE} from="elbow" to="hand" end turn={90} line={C.ink} width={4} />}
+        {((move.cable && !front) || move.lever?.end === 'grip' || move.lever?.end === 'back') && <Piece joints={joints} form={HANDLE} from="elbow" to="hand" end turn={90} line={C.ink} width={4} />}
         <Arm joints={joints} side="near" look={NEAR} grip={grip} />
         <Ring at={focus} />
       </Svg>
@@ -354,29 +433,30 @@ export const Figure = memo(function Figure({ move, label, height }: { move: Figu
 
 /** Standbild in der Endstellung für Listen: weniger Teile und nichts Bewegliches, damit auch viele davon sofort da sind. */
 export function StillFigure({ move, height }: { move: FigureMove; height: number }) {
-  const j = jointsOf(poseAt(move.poses, 1));
+  const { front, barbell } = move;
+  const j = jointsOf(poseAt(move.poses, 1), front);
   const part = (form: Shape, from: Part, to: Part, color: string, turn = 0, end = false, fixed?: number) => (
     <Path d={placed(form, end ? j[to] : j[from], fixed === undefined ? direction(j[from], j[to], turn) : along({ x: 0, y: 0 }, fixed, 1))} fill={color} />
   );
   const leg = (side: 'near' | 'far', look: Look) => {
-    const { knee, foot, toe } = LEG[side];
+    const { hip, knee, foot, toe } = LEG[side];
     return (
       <>
         {part(ANKLE, knee, foot, look.skin)}
-        {part(SHOE, foot, toe, look.shoe, 90)}
+        {part(front ? FRONT.shoe : SHOE, foot, toe, look.shoe, front ? 0 : 90)}
         {part(SHANK, knee, foot, look.trousers)}
-        {part(THIGH, 'hip', knee, look.trousers)}
+        {part(THIGH, hip, knee, look.trousers)}
       </>
     );
   };
   const arm = (side: 'near' | 'far', look: Look, grip: Grip) => {
-    const { elbow, hand } = ARM[side];
+    const { shoulder, elbow, hand } = ARM[side];
     return (
       <>
         {part(HANDS[grip.kind].hand, elbow, hand, look.skin, 0, true, grip.kind === 'flat' ? grip.fingers : undefined)}
-        {part(UPPER_ARM, 'shoulder', elbow, look.skin)}
+        {part(UPPER_ARM, shoulder, elbow, look.skin)}
         {part(FOREARM, elbow, hand, look.skin)}
-        {part(SLEEVE, 'shoulder', elbow, look.shirt)}
+        {part(SLEEVE, shoulder, elbow, look.shirt)}
       </>
     );
   };
@@ -388,26 +468,35 @@ export function StillFigure({ move, height }: { move: FigureMove; height: number
   const all = Object.values(j);
   const [left, right, top] = [Math.min(...all.map((p) => p.x)) - 24, Math.max(...all.map((p) => p.x)) + 24, Math.min(...all.map((p) => p.y)) - 22];
   const tall = Math.max(FLOOR + 8 - top, (right - left) / 1.2);
-  const forward = direction(j.elbow, j.hand, 0);
-  const held = { x: j.hand.x + forward.x * 5, y: j.hand.y + forward.y * 5 };
+  const weight = (side: 'near' | 'far') => {
+    const [elbow, hand] = [j[ARM[side].elbow], j[ARM[side].hand]];
+    const forward = direction(elbow, hand, 0);
+    const held = { x: hand.x + forward.x * 5, y: hand.y + forward.y * 5 };
+    if (barbell !== undefined || dumbbell === 'end') return <Circle cx={held.x} cy={held.y} r={barbell ?? 9} fill={C.ink} stroke={C.surface} strokeWidth={1.5} />;
+    if (dumbbell === undefined) return null;
+    return <Path d={placed(BELL, held, typeof dumbbell === 'number' ? along({ x: 0, y: 0 }, dumbbell, 1) : direction(elbow, hand, 90))} fill={C.ink} stroke={C.surface} strokeWidth={2} />;
+  };
   return (
     <Svg width={height * 1.2} height={height} viewBox={`${(left + right) / 2 - tall * 0.6} ${FLOOR + 8 - tall} ${tall * 1.2} ${tall}`}>
       <Path d={`M-60 ${FLOOR + 3}H300`} stroke={C.track} strokeWidth={6} />
       {move.blocks.map((b) => <Prop key={`${b.x}-${b.y}`} {...b} />)}
       {cable && line(cable, j.hand, C.ink, 3)}
+      {cable && front && line({ x: 2 * j.pelvis.x - cable.x, y: cable.y }, j.farHand, C.ink, 3)}
       {lever?.end === 'back' && line(j.hip, j.shoulder, C.outline, 34)}
       {(lever?.end === 'grip' || lever?.end === 'shin' || lever?.end === 'calf') && line(lever.pivot, lever.end === 'grip' ? j.hand : j.foot, C.outline, 6)}
       {lever?.end === 'plate' && line(j.foot, j.toe, C.ink, 14)}
-      {arm('far', FAR, farGrip)}
-      {leg('far', FAR)}
-      {part(NECK, 'head', 'shoulder', FAR.skin)}
-      {part(PELVIS, 'shoulder', 'hip', NEAR.trousers)}
-      {part(TORSO, 'shoulder', 'hip', NEAR.shirt)}
-      {part(FACE, 'head', 'shoulder', NEAR.skin)}
-      {part(HAIR, 'head', 'shoulder', C.furDark)}
-      {leg('near', NEAR)}
-      {dumbbell === 'end' ? <Circle cx={held.x} cy={held.y} r={9} fill={C.ink} />
-        : dumbbell !== undefined && <Path d={placed(BELL, held, typeof dumbbell === 'number' ? along({ x: 0, y: 0 }, dumbbell, 1) : direction(j.elbow, j.hand, 90))} fill={C.ink} />}
+      {!front && arm('far', FAR, farGrip)}
+      {leg('far', front ? NEAR : FAR)}
+      {front && leg('near', NEAR)}
+      {part(front ? FRONT.neck : NECK, 'head', 'chest', FAR.skin)}
+      {part(front ? FRONT.pelvis : PELVIS, 'chest', 'pelvis', NEAR.trousers)}
+      {part(front ? FRONT.torso : TORSO, 'chest', 'pelvis', NEAR.shirt)}
+      {part(front ? FRONT.face : FACE, 'head', 'chest', NEAR.skin)}
+      {part(front ? FRONT.hair : HAIR, 'head', 'chest', C.furDark)}
+      {!front && leg('near', NEAR)}
+      {front && weight('far')}
+      {front && arm('far', NEAR, farGrip)}
+      {weight('near')}
       {arm('near', NEAR, grip)}
     </Svg>
   );

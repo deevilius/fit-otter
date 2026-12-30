@@ -138,6 +138,22 @@ describe('Kennengelernte Übungen', () => {
     expect(await getLearned(old)).toEqual(['bench_press']);
   });
 
+  it('umfassen nach dem Update auch, was ohne Anleitung trainiert wurde', async () => {
+    const old = memoryDb();
+    const before = MIGRATIONS.findIndex((sql) => sql.startsWith('INSERT OR IGNORE INTO learned_exercises'));
+    for (const sql of MIGRATIONS.slice(0, before)) await old.execAsync(sql);
+    await old.execAsync(`PRAGMA user_version = ${before}`);
+    await seedSample(old);
+    await markLearned(old, 'push_up', '2026-12-20');
+    await saveSet(old, set({ exerciseId: 'push_up' }));
+    await saveSet(old, set());
+    await migrate(old);
+    await seed(old);
+    expect((await getLearned(old)).sort()).toEqual(['bench_press', 'push_up']);
+    expect((await getActivePlan(old))!.days).toHaveLength(3);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(2);
+  });
+
   it('merkt sich jede nur einmal', async () => {
     await markLearned(db, 'push_up', '2026-12-28');
     await markLearned(db, 'push_up', '2026-12-29');

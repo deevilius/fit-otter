@@ -292,7 +292,7 @@ describe('Schmerz und Ersatz', () => {
     expect(quads('sit_to_stand')).toBe('wall_sit');
   });
 
-  it('nimmt zuerst Übungen, die die App erklären kann', () => {
+  it('nimmt zuerst Übungen, die ohne Erfahrung gehen', () => {
     const plan = planOf(row('knee_plank', { targetWeightKg: 0 }));
     expect(substitute(plan, EXERCISES, find('knee_plank'), ['shoulder'], 0)!.id).toMatch(/^dead_bug/);
   });

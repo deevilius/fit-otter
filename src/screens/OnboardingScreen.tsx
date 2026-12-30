@@ -9,7 +9,6 @@ import { ExerciseThumb } from '../components/ExerciseThumb';
 import { REMIND_TEXT } from '../components/ReminderChoice';
 import { Taro } from '../components/Taro';
 import { BigButton, BigRow, Chip, useUsableHeight } from '../components/ui';
-import { GUIDES } from '../content/exercises';
 import type { Exercise } from '../db/types';
 import { toggledKg, withDumbbells } from '../lib/dumbbells';
 import { formatKg } from '../lib/format';
@@ -271,7 +270,7 @@ function PlanPreview({ proposal: { plan, missing, onlyMinutes }, exercises, dumb
       {others.length > 0 && <Text style={s.support}>Danach im Wechsel: {others.map((d) => `„${d.name}“`).join(', ')}.</Text>}
       {onlyMinutes !== null && <Text style={s.support}>Mit deinen Angaben bleiben wenige Übungen übrig. Ein Training dauert deshalb nur etwa {onlyMinutes} Minuten, und die Übungen wiederholen sich.</Text>}
       <Text style={s.support}>
-        {plan.days.every((d) => d.exercises.every((e) => GUIDES[e.exerciseId])) && 'Vor jeder neuen Übung zeige ich dir, wie sie geht. '}
+        Vor jeder neuen Übung zeige ich dir, wie sie geht.{' '}
         {known ? 'Du startest leicht oder mit deinen letzten Gewichten' : 'Alles startet leicht'}{both ? ', und den Ort wechselst du für den Tag mit einem Tipp' : ''}.
         {missing.length > 0 && ` Nicht dabei, weil es mit deinen Angaben keine passende Übung gibt: ${missing.map((m) => MUSCLE[m]).join(', ')}.`}
       </Text>

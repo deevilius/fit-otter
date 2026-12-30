@@ -174,6 +174,8 @@ export const MIGRATIONS: string[] = [
   `ALTER TABLE profile ADD COLUMN dumbbell_kg TEXT;`,
   // Stand des laufenden Trainings (Pause, offene Frage, zusätzliche Sätze) als JSON, damit er einen Neustart übersteht.
   `ALTER TABLE settings ADD COLUMN workout_view TEXT;`,
+  // Seit alle Übungen eine Anleitung haben: Was schon trainiert wurde, stellt die App nicht noch einmal als neu vor.
+  `INSERT OR IGNORE INTO learned_exercises (exercise_id, learned_on) SELECT exercise_id, MIN(date) FROM workout_logs GROUP BY exercise_id;`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

@@ -1,9 +1,8 @@
-import { GUIDES } from '../content/exercises';
 import type { DayChange, Eased, Exercise, Experience, Joint, KnownWeight, LoggedSet, NewPlan, Plan, PlanDay, PlanExercise, SharedDay, SharedItem, Targets } from '../db/types';
 import { applyDayChanges, SHARED_ID } from './dayRules';
 import { doneBefore, placeToday, setupOf, sharedOf } from './daySetup';
 import { currentSteps, ladderOf, movementOf } from './ladders';
-import { exercisePool, fitsPlace, NO_WISHES } from './planRules';
+import { exercisePool, fitsPlace, NO_WISHES, suitsBeginners } from './planRules';
 import { LOWER_BACK, placeOf, swapTargets } from './suggestions';
 import { setsOf } from './workout';
 import type { Shared } from './shareCode';
@@ -128,10 +127,10 @@ function ownDay(day: SharedDay, person: Person, begun: Map<string, PlanExercise>
       const step = ladder.steps.find((id) => steps.includes(id)) ?? (experience === 'beginner' ? ladder.steps[0] : old.id);
       return [step, old.id, ...ladder.steps].map(find);
     };
-    /** Derselbe Muskel, sonst dieselbe Bewegung. Übungen aus dem eigenen Plan und erklärte gehen vor. */
+    /** Derselbe Muskel, sonst dieselbe Bewegung. Übungen aus dem eigenen Plan und solche für Einsteiger gehen vor. */
     const substitutes = () => {
       const rank = (e: Exercise) => (e.muscleGroup === old.muscleGroup ? 0 : 100) + (mine.some((i) => i.exercise.id === e.id) ? 0 : 20)
-        + (experience === 'beginner' && !GUIDES[e.id] ? 40 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 10);
+        + (experience === 'beginner' && !suitsBeginners(e.id) ? 40 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 10);
       return pool.filter((e) => movementOf(e) === movementOf(old) && LOWER_BACK.has(e.id) === LOWER_BACK.has(old.id) && !reserved(e))
         .sort((a, b) => rank(a) - rank(b));
     };

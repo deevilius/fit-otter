@@ -29,6 +29,8 @@ export const pose = (p: PoseInput): Pose => {
 
 export interface Joints {
   head: Point; shoulder: Point; belly: Point; hip: Point;
+  /** Mitte von Schultern und Becken. Von der Seite gesehen dasselbe wie `shoulder` und `hip`. */
+  chest: Point; pelvis: Point; farShoulder: Point; farHip: Point;
   elbow: Point; hand: Point; knee: Point; foot: Point; toe: Point;
   farElbow: Point; farHand: Point; farKnee: Point; farFoot: Point; farToe: Point;
 }
@@ -58,10 +60,15 @@ export interface FigureMove {
   grip: Grip;
   /** Abweichende Haltung der abgewandten Hand. */
   farGrip?: Grip;
+  /** Von vorn statt von der Seite gesehen. Die Pose nennt nur die rechte Bildhälfte, die linke ist ihr Spiegelbild. Die Ellenbogen
+   * zeigen nach außen: mit 1, solange die Hände unten sind, mit -1, wenn sie oben sind. */
+  front?: 1 | -1;
+  /** Langhantel in beiden Händen, von der Seite gesehen: Radius der Scheibe. */
+  barbell?: number;
   /** Kurzhantel in der zugewandten Hand: Winkel des Griffs in Grad, 0 ist senkrecht, `end`, wenn man auf die Scheibe sieht, oder `across` quer zum Unterarm. */
   dumbbell?: number | 'end' | 'across';
   lever?: Lever;
-  /** Rolle, von der ein Seil zur Hand läuft. Rechts daneben hebt sich der Gewichtsblock. */
+  /** Rolle, von der ein Seil zur Hand läuft. Rechts daneben hebt sich der Gewichtsblock. Von vorn gibt es auf jeder Seite eine. */
   cable?: Point;
   /** Zusätzlicher Platz über dem Kopf, wenn die Figur höher steht als sonst. */
   headroom?: number;
@@ -116,11 +123,34 @@ export function poseAt(poses: Pose[], progress: number): Pose {
   };
 }
 
-export function jointsOf({ hip, torso, neck, hand, foot, toe, farHand, farFoot, farToe }: Pose): Joints {
+/** Halbe Breite von Schultern und Becken, wenn man die Figur von vorn sieht. */
+const HALF = { shoulder: 16, hip: 7 };
+
+/** Von vorn: `hip` ist die Mitte des Beckens, Hand und Fuß gehören zur rechten Bildhälfte. */
+function frontJoints({ hip: pelvis, hand, foot }: Pose, side: 1 | -1): Joints {
   'worklet';
+  const chest = { x: pelvis.x, y: pelvis.y - BONE.torso };
+  const shoulder = { x: chest.x + HALF.shoulder, y: chest.y };
+  const hip = { x: pelvis.x + HALF.hip, y: pelvis.y };
+  const elbow = bend(shoulder, hand, BONE.upperArm, BONE.forearm, side);
+  const knee = bend(hip, foot, BONE.thigh, BONE.shank, 1);
+  const toe = { x: foot.x, y: FLOOR };
+  const mirrored = (p: Point) => ({ x: 2 * pelvis.x - p.x, y: p.y });
+  return {
+    chest, pelvis, shoulder, hip, elbow, hand, knee, foot, toe,
+    head: { x: chest.x, y: chest.y - BONE.head }, belly: { x: pelvis.x, y: pelvis.y - 20 },
+    farShoulder: mirrored(shoulder), farHip: mirrored(hip), farElbow: mirrored(elbow), farHand: mirrored(hand),
+    farKnee: mirrored(knee), farFoot: mirrored(foot), farToe: mirrored(toe),
+  };
+}
+
+export function jointsOf(p: Pose, front?: 1 | -1): Joints {
+  'worklet';
+  if (front) return frontJoints(p, front);
+  const { hip, torso, neck, hand, foot, toe, farHand, farFoot, farToe } = p;
   const shoulder = along(hip, torso, BONE.torso);
   return {
-    hip, hand, foot, shoulder, farHand, farFoot,
+    hip, hand, foot, shoulder, farHand, farFoot, chest: shoulder, pelvis: hip, farShoulder: shoulder, farHip: hip,
     head: along(shoulder, torso + neck, BONE.head),
     belly: along(hip, torso, 20),
     elbow: bend(shoulder, hand, BONE.upperArm, BONE.forearm, -1),
