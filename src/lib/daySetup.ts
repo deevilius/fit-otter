@@ -4,7 +4,8 @@ import { applyDayChanges, proposeDay } from './dayRules';
 import { JOINT } from './labels';
 import { currentSteps, movementOf, neighbour, stepTargets } from './ladders';
 import { exercisePool, fitsPlace, NO_WISHES } from './planRules';
-import { lighter, placeOf, swapTargets } from './suggestions';
+import { lighter } from './progression';
+import { placeOf, swapTargets } from './suggestions';
 import { setsOf } from './workout';
 
 export const NO_SETUP: DaySetup = { place: null, joints: [], shorter: false, lighter: false, mini: false };

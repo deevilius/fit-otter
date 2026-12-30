@@ -112,9 +112,15 @@ Wann erinnert wird, rechnet `src/lib/reminders.ts` aus. Die App wacht nicht von 
 `src/lib/suggestions.ts` bewertet nach jedem Satz und bei jedem Start die Einheiten des aktiven Plans. Je Übung und Trainingstag gibt es höchstens einen Vorschlag, der erste zutreffende gilt. Außer bei Schmerz zählen nur Einheiten mit allen geplanten Sätzen:
 
 1. Schmerz gemeldet: Ersatzübung für dieselbe Muskelgruppe, die das Gelenk nicht belastet, sonst 10 % weniger Gewicht.
-2. Alle geplanten Sätze am oberen Ende des Zielbereichs oder jeder Satz mit RIR 4 und mehr („Leicht“): mehr Gewicht, ohne Gewicht mehr Sätze oder Wiederholungen.
+2. Alle geplanten Sätze am oberen Ziel oder jeder Satz mit RIR 4 und mehr („Leicht“): mehr Gewicht, ohne Gewicht mehr Sätze oder Wiederholungen. War es „Schwer“, muss das obere Ziel zweimal hintereinander gelingen. Auf Leitern geht es nach zwei guten oder leichten Einheiten eine Stufe höher. War es dabei einmal „Schwer“, kommt vorher ein Satz dazu, bis es vier sind.
 3. Zweimal hintereinander meist unter dem Zielbereich: 10 % weniger Gewicht.
-4. Drei Einheiten mit gleichem Gewicht ohne Fortschritt: 10 % weniger, beim nächsten Plateau eine andere Übung.
+4. Drei Einheiten mit gleichem Gewicht ohne Fortschritt: eine andere Übung. Gelingt der Zielbereich nicht mehr in allen Sätzen, kommen beim ersten Mal stattdessen 10 % weniger Gewicht. Wer „Leicht“ oder „Genau richtig“ antwortet, steckt nicht fest. Ohne Antwort zählt eine Einheit nur, wenn das untere Ziel nicht gelang.
+
+Damit es vorangeht, belegt `suggestSet` in `src/lib/workout.ts` den Satz mit einer Wiederholung mehr als letztes Mal vor, nach „Leicht“ mit zwei, beim Halten mit 5 oder 10 Sekunden. Nach „Schwer“ oder Schmerz bleibt es gleich. Das ist eine doppelte Progression, erst mehr Wiederholungen, dann mehr Gewicht. [Beide Wege wirken ähnlich gut](https://pubmed.ncbi.nlm.nih.gov/36199287/).
+
+Das obere Ziel rechnet `repsBeforeMore` in `src/lib/progression.ts` aus. Ist der nächste Gewichtssprung im Verhältnis groß, etwa von 5 auf 6 kg, liegt es über dem Zielbereich aus dem Plan, höchstens bei 20. Auch „Leicht“ bringt dann erst mehr Gewicht, wenn die Wiederholungen plus vier in Reserve dafür reichen. Das ACSM nannte 2009 [Sprünge von 2 bis 10 %](https://pubmed.ncbi.nlm.nih.gov/19204579/), die viele Geräte nicht hergeben.
+
+Gemeldeter Schmerz sperrt Stufen und Ersatzübungen, bis die Stelle in drei Einheiten ohne Schmerz belastet war. Leichtere Tage zählen dabei nicht. Die drei Einheiten, die 10 %, die drei Einheiten bis zum Plateau und die zwei Einheiten bis zur nächsten Stufe sind eigene, vorsichtige Festlegungen ohne Quelle.
 
 Offene Vorschläge werden jedes Mal neu berechnet. Eine Entscheidung gilt für die Einheit, auf der der Vorschlag beruht, und ändert nur diesen Trainingstag. Ein Ersatz belastet nie ein Gelenk, das der Plan bisher ausspart.
 

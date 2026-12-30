@@ -41,7 +41,7 @@ export function HoldView({ name, guide, target: [min, max], failed, onDone, onCa
         <Figure move={guide.move} label={`Figur macht vor: ${name}`} height={figure} />
         <Clock seconds={ready > 0 ? ready : seconds} />
         <Text style={s.support}>
-          {ready > 0 ? guide.cue : seconds >= max ? 'Stark, das reicht!' : seconds >= min ? 'Ziel geschafft. Alles Weitere ist Bonus.' : `Ziel: ${min} bis ${max} Sekunden`}
+          {ready > 0 ? guide.cue : seconds >= max ? 'Stark, das reicht!' : seconds >= min ? 'Ziel geschafft. Alles Weitere ist Bonus.' : `Ziel: ${min === max ? min : `${min} bis ${max}`} Sekunden`}
         </Text>
         {failed && <Text style={[s.support, { color: C.problem }]}>Das konnte nicht gespeichert werden. Versuch es noch einmal.</Text>}
       </View>

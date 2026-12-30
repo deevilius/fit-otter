@@ -5,6 +5,7 @@ import { decide, getDecided, replacePending } from '../src/db/repositories/sugge
 import { migrate } from '../src/db/schema';
 import { EXERCISES } from '../src/db/seed';
 import type { Db, Exercise, Joint, LoggedSet, Plan, PlanExercise, Suggestion } from '../src/db/types';
+import { repsBeforeMore } from '../src/lib/progression';
 import { planSuggestions, substitute, swapTargets } from '../src/lib/suggestions';
 import { EFFORT } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
@@ -54,9 +55,34 @@ describe('Steigerung', () => {
   });
 
   it('richtet den Sprung nach Übung und Gewicht', () => {
-    for (const [id, kg, toKg] of [['leg_press', 60, 65], ['leg_curl', 25, 27.5], ['lateral_raise', 5, 6], ['db_bench_press', 14, 16]] as const) {
-      expect(suggest(planOf(row(id)), session(id, '2026-12-21', kg, [12, 12, 12])), id).toMatchObject([{ change: { toKg } }]);
+    for (const [id, kg, reps, toKg] of [['leg_press', 60, 12, 65], ['leg_curl', 25, 12, 27.5], ['lateral_raise', 5, 16, 6], ['db_bench_press', 14, 14, 16]] as const) {
+      expect(suggest(planOf(row(id)), session(id, '2026-12-21', kg, [reps, reps, reps])), id).toMatchObject([{ change: { toKg } }]);
     }
+  });
+
+  it('verlangt vor einem großen Sprung mehr Wiederholungen', () => {
+    const raise = planOf(row('lateral_raise'));
+    expect(suggest(raise, session('lateral_raise', '2026-12-21', 5, [15, 15, 15]))).toEqual([]);
+    expect(suggest(raise, session('lateral_raise', '2026-12-21', 5, [8, 8, 8], { rir: EFFORT.easy }))).toEqual([]);
+    expect(suggest(raise, session('lateral_raise', '2026-12-21', 5, [12, 12, 12], { rir: EFFORT.easy }))).toMatchObject([{ change: { toKg: 6 } }]);
+  });
+
+  it('wartet nach „Schwer“ am oberen Ziel, bis es ein zweites Mal gelingt', () => {
+    const hard = (date: string) => session('bench_press', date, 40, [12, 12, 12], { rir: EFFORT.hard });
+    expect(suggest(bench, hard('2026-12-19'))).toEqual([]);
+    expect(suggest(bench, [...hard('2026-12-19'), ...hard('2026-12-21')])).toMatchObject([{ rule: 'progress', change: { toKg: 42.5 } }]);
+  });
+
+  it('verlangt nie mehr als 20 Wiederholungen', () => {
+    expect(repsBeforeMore(find('lateral_raise'), 4, 10, 15)).toBe(20);
+    expect(repsBeforeMore(find('leg_press'), 60, 8, 12)).toBe(12);
+    expect(repsBeforeMore(find('push_up'), 5, 8, 15)).toBe(15);
+  });
+
+  it('zählt nach „Schwer“ nur Einheiten, in denen jeder Satz so schwer war', () => {
+    const mixed = session('bench_press', '2026-12-19', 40, [12, 12, 12]);
+    mixed[2].weightKg = 35;
+    expect(suggest(bench, [...mixed, ...session('bench_press', '2026-12-21', 40, [12, 12, 12], { rir: EFFORT.hard })])).toEqual([]);
   });
 
   it('gleicht bei gemischten Gewichten erst alle Sätze an', () => {
@@ -87,9 +113,34 @@ describe('Stufen', () => {
 
   it('gehen erst nach zwei guten Einheiten hoch, nicht nach einer und nicht, wenn es schwer war', () => {
     expect(suggest(wall, good('2026-12-21'))).toEqual([]);
-    expect(suggest(wall, [...good('2026-12-19'), ...good('2026-12-21', { rir: EFFORT.hard })])).toEqual([]);
+    expect(suggest(wall, good('2026-12-21', { rir: EFFORT.hard }))).toEqual([]);
+    for (const [a, b] of [[EFFORT.right, EFFORT.hard], [EFFORT.hard, EFFORT.right]]) {
+      expect(suggest(wall, [...good('2026-12-19', { rir: a }), ...good('2026-12-21', { rir: b })])).toMatchObject([{ change: { type: 'adjust_volume', targetSets: 4 } }]);
+    }
     expect(suggest(wall, [...good('2026-12-19'), ...good('2026-12-21', { rir: EFFORT.right })])).toMatchObject([
       { rule: 'progress', change: { type: 'swap_exercise', toExerciseId: 'table_push_up', targets: { targetSets: 3, targetRepsMin: 8, targetRepsMax: 15, targetWeightKg: 0 } } }]);
+  });
+
+  it('gehen auch hoch, wenn es zweimal leicht war', () => {
+    const easy = (date: string) => session('wall_push_up', date, 0, [8, 8, 8], { rir: EFFORT.easy });
+    expect(suggest(wall, easy('2026-12-19'))).toEqual([]);
+    expect(suggest(wall, [...easy('2026-12-19'), ...easy('2026-12-21')])).toMatchObject([{ change: { toExerciseId: 'table_push_up' } }]);
+  });
+
+  it('bleiben nicht stehen, wenn das obere Ziel jedes Mal schwer ist: erst ein Satz mehr, dann die nächste Stufe', () => {
+    const at = (targetSets: number) => suggest(planOf(row('wall_push_up', { targetSets, targetWeightKg: 0 })),
+      ['2026-12-19', '2026-12-21'].flatMap((d) => session('wall_push_up', d, 0, Array(targetSets).fill(12), { rir: EFFORT.hard })));
+    expect(at(3)).toMatchObject([{ change: { type: 'adjust_volume', targetSets: 4 } }]);
+    expect(at(4)).toMatchObject([{ change: { type: 'swap_exercise', toExerciseId: 'table_push_up' } }]);
+  });
+
+  it('kommen nach Schmerz erst wieder, wenn die Stelle dreimal ohne Schmerz belastet war', () => {
+    const hurt = session('wall_push_up', '2026-12-10', 0, [8, 8, 8], { painFlag: 'shoulder' });
+    const logs = [...hurt, ...good('2026-12-12'), ...good('2026-12-14')];
+    expect(suggest(wall, logs)).toMatchObject([{ change: { type: 'adjust_volume' } }]);
+    expect(suggest(wall, [...logs, ...good('2026-12-16')])).toMatchObject([{ change: { toExerciseId: 'table_push_up' } }]);
+    // Bewegungen, die die Stelle nicht belasten, sagen nichts darüber.
+    expect(suggest(wall, [...logs, ...session('bw_squat', '2026-12-16', 0, [8])])).toMatchObject([{ change: { type: 'adjust_volume' } }]);
   });
 
   it('kommen an jedem Tag, an dem die Übung steht', () => {
@@ -140,14 +191,26 @@ describe('Zu schwer und Plateau', () => {
     expect(suggest(bench, [...short, ...stuck(3).slice(0, 9)])).toEqual([]);
   });
 
-  const stuck = (from: number, kg = 40) => [0, 1, 2, 3].flatMap((i) => session('bench_press', `2026-12-${String(from + i * 2).padStart(2, '0')}`, kg, [10, 9, 9]));
+  const stuck = (from: number, kg = 40, reps = [9, 8, 7], rir?: number) => [0, 1, 2, 3].flatMap((i) => session('bench_press', `2026-12-${String(from + i * 2).padStart(2, '0')}`, kg, reps, { rir }));
 
   it('erkennt drei Einheiten ohne Fortschritt, aber nicht früher und nicht bei Fortschritt', () => {
     expect(suggest(bench, stuck(1).slice(0, 9))).toEqual([]);
     expect(suggest(bench, stuck(1))).toMatchObject([{ rule: 'plateau', change: { type: 'adjust_weight', toKg: 35 } }]);
     const better = stuck(1);
-    better.at(-1)!.reps = 10;
+    better.at(-1)!.reps = 8;
     expect(suggest(bench, better)).toEqual([]);
+  });
+
+  it('wechselt im Zielbereich die Übung, statt das Gewicht zu senken', () => {
+    expect(suggest(bench, stuck(1, 40, [10, 9, 9], EFFORT.hard))).toMatchObject([{ rule: 'plateau', change: { type: 'swap_exercise' } }]);
+  });
+
+  it('hält Einheiten mit Reserve oder am oberen Ziel nicht für ein Plateau', () => {
+    expect(suggest(bench, stuck(1, 40, [10, 9, 9], EFFORT.right))).toEqual([]);
+    // Ohne Antwort ist nicht bekannt, ob noch mehr gegangen wäre.
+    expect(suggest(bench, stuck(1, 40, [10, 9, 9]))).toEqual([]);
+    expect(suggest(planOf(row('push_up', { targetSets: 4, targetRepsMax: 20, targetWeightKg: 0 })),
+      [1, 3, 5, 7].flatMap((d) => session('push_up', `2026-12-0${d}`, 0, [20, 20, 20, 20])))).toEqual([]);
   });
 
   it('hält sinkende Wiederholungen nach mehr Gewicht nicht für ein Plateau', () => {

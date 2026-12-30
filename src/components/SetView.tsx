@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LoggedSet, PlanExercise } from '../db/types';
 import { formatKg, parseNumber } from '../lib/format';
 import { isHold, unitOf } from '../lib/ladders';
+import { repsBeforeMore } from '../lib/progression';
 import { moodFor, setFigure, setLayout } from '../lib/taro';
 import { C, F } from '../lib/theme';
 import { Figure } from './Figure';
@@ -49,6 +50,7 @@ export function SetView({ item, setNumber, count, logged, last, start, draft, on
 
   const kg = parseNumber(weight);
   const repCount = parseNumber(reps);
+  const goal = item.eased ? item.targetRepsMax : repsBeforeMore(exercise, kg ?? start.weightKg, item.targetRepsMin, item.targetRepsMax);
   const repsOk = repCount !== null && Number.isInteger(repCount) && repCount > 0;
 
   const save = async () => {
@@ -63,7 +65,7 @@ export function SetView({ item, setNumber, count, logged, last, start, draft, on
 
   if (holding && guide) {
     return (
-      <HoldView name={exercise.name} guide={guide} target={[item.targetRepsMin, item.targetRepsMax]} failed={failed} onCancel={() => setHolding(false)}
+      <HoldView name={exercise.name} guide={guide} target={[Math.min(goal, Math.max(item.targetRepsMin, repCount ?? 0)), goal]} failed={failed} onCancel={() => setHolding(false)}
         onDone={async (seconds) => { if (kg !== null) await onSave(kg, seconds); }} />
     );
   }
@@ -102,7 +104,7 @@ export function SetView({ item, setNumber, count, logged, last, start, draft, on
               : (
                 <Text style={s.support}>
                   {item.replaced ? 'Heute nicht mehr geplant'
-                    : `Ziel: ${item.targetRepsMin === item.targetRepsMax ? item.targetRepsMin : `${item.targetRepsMin} bis ${item.targetRepsMax}`} ${unitOf(exercise.id)}`}
+                    : `Ziel: ${item.targetRepsMin === goal ? goal : `${item.targetRepsMin} bis ${goal}`} ${unitOf(exercise.id)}`}
                 </Text>
               )}
         </View>

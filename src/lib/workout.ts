@@ -1,4 +1,6 @@
 import type { Exercise, LoggedSet, PlanExercise } from '../db/types';
+import { isHold } from './ladders';
+import { repsBeforeMore } from './progression';
 
 export interface SetRef {
   exerciseId: string;
@@ -93,18 +95,31 @@ export function holdAt(startedAt: number, now: number) {
 export const EFFORT = { easy: 4, right: 2, hard: 0 } as const;
 export type Effort = keyof typeof EFFORT;
 
+/** Eine Wiederholung mehr als letztes Mal, nach „Leicht“ zwei, bis das Ziel erreicht ist. War es schwer oder tat es weh, bleibt es gleich. */
+function nextReps({ exercise, targetRepsMin, targetRepsMax }: PlanExercise, last: LoggedSet): number {
+  const goal = repsBeforeMore(exercise, last.weightKg, targetRepsMin, targetRepsMax);
+  if (last.painFlag || last.rir === EFFORT.hard || last.reps >= goal) return last.reps;
+  const more = (isHold(exercise.id) ? 5 : 1) * (last.rir !== null && last.rir >= EFFORT.easy ? 2 : 1);
+  return Math.min(goal, last.reps + more);
+}
+
 /** Vorbelegung eines offenen Satzes. `logged` und `previous` gehören zur selben Übung. */
 export function suggestSet(item: PlanExercise, setNumber: number, logged: LoggedSet[], previous: LoggedSet[]) {
   const before = logged.filter((l) => l.setNumber < setNumber).sort((a, b) => b.setNumber - a.setNumber)[0];
-  if (before) return { weightKg: before.weightKg, reps: before.reps };
+  const newTarget = (last: LoggedSet) => item.targetWeightKg > 0 && item.weightSetOn !== null && item.weightSetOn >= last.date;
+  if (before) {
+    // Spätere Sätze fielen letztes Mal oft schwächer aus. Dann soll jeder nur sich selbst übertreffen, außer heute geht mehr als gedacht.
+    const [same, then] = [setNumber, before.setNumber].map((n) => previous.find((p) => p.setNumber === n && p.weightKg === before.weightKg));
+    const asPlanned = !item.eased && same && then && !newTarget(same) && before.reps <= nextReps(item, then);
+    return { weightKg: before.weightKg, reps: asPlanned ? Math.min(before.reps, nextReps(item, same)) : before.reps };
+  }
 
   if (item.eased) return { weightKg: item.targetWeightKg, reps: item.targetRepsMin };
 
   const last = previous.find((p) => p.setNumber === setNumber) ?? previous.at(-1);
   if (!last) return { weightKg: item.targetWeightKg, reps: item.targetRepsMin };
 
-  const newTarget = item.targetWeightKg > 0 && item.weightSetOn !== null && item.weightSetOn >= last.date;
-  return newTarget ? { weightKg: item.targetWeightKg, reps: item.targetRepsMin } : { weightKg: last.weightKg, reps: last.reps };
+  return newTarget(last) ? { weightKg: item.targetWeightKg, reps: item.targetRepsMin } : { weightKg: last.weightKg, reps: nextReps(item, last) };
 }
 
 /** Nächster offener Satz, bevorzugt in der gerade trainierten Übung. */
