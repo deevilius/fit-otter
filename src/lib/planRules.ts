@@ -1,6 +1,6 @@
 import type { CardioPlace, Exercise, Experience, Goal, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
 import { GUIDES } from '../content/exercises';
-import { currentSteps, oneStepEach, usualReps } from './ladders';
+import { currentSteps, movementOf, oneStepEach, usualReps } from './ladders';
 import { minutesFor } from './workout';
 
 export type StrengthDays = 1 | 2 | 3 | 4 | 5;
@@ -134,8 +134,8 @@ export function exercisePool(
 /** Verteilt die Muskelgruppen auf die Trainingstage. Schwerpunkte rücken an jedem Tag, an dem sie vorkommen, nach vorn. */
 function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes, steps: string[]): PlanFrame {
   // Wer anfängt, bekommt nur Übungen, die die App erklären kann.
-  const possible = exercisePool(exercises, interview, wishes, undefined, steps)
-    .filter((e) => interview.experience !== 'beginner' || GUIDES[e.id] || wishes.exercises.includes(e.id));
+  const doable = exercisePool(exercises, interview, wishes, undefined, steps);
+  const possible = doable.filter((e) => interview.experience !== 'beginner' || GUIDES[e.id] || wishes.exercises.includes(e.id));
   // Rückenstrecker am Boden ersetzen kein Rudern. Sie kommen nur, wenn sonst nichts geht.
   const onlyFloor = (e: Exercise) => e.muscleGroup === 'back' && MAKESHIFT.has(e.id) && !wishes.exercises.includes(e.id);
   const canPull = possible.some((e) => e.muscleGroup === 'back' && !MAKESHIFT.has(e.id));
@@ -164,8 +164,8 @@ function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes, 
   return {
     name: split.name, pool,
     days: days.filter((d) => d.slots.length > 0),
-    // Was in der gewählten Zeit ohnehin nicht drankäme, muss niemand vermissen.
-    missing: [...new Set([...wishes.focus, ...split.days.flatMap(([, muscles]) => muscles.slice(0, SLOTS[interview.minutes]))])].filter((m) => available(m) === 0),
+    // Was in der gewählten Zeit ohnehin nicht drankäme oder nur noch keine Anleitung hat, muss niemand vermissen.
+    missing: [...new Set([...wishes.focus, ...split.days.flatMap(([, muscles]) => muscles.slice(0, SLOTS[interview.minutes]))])].filter((m) => !doable.some((e) => e.muscleGroup === m)),
   };
 }
 
@@ -188,6 +188,18 @@ function settleDay(day: DayFrame, pool: Exercise[], usedOnOtherDays: string[], w
     if (pick) chosen.push(pick);
   });
   return chosen;
+}
+
+// Diese Bewegungen soll jede Woche enthalten.
+const ESSENTIAL = new Set<ReturnType<typeof movementOf>>(['squat', 'hip', 'push', 'pull', 'core']);
+const BIG = new Set<MuscleGroup>(['chest', 'shoulders', 'back', 'quads', 'hamstrings', 'glutes', 'core']);
+
+/** Was in der Woche noch fehlt, rückt hinter die erste Übung, damit es beim Kürzen bleibt. */
+function missingFirst(day: Exercise[], planned: Exercise[]): Exercise[] {
+  if (planned.length === 0) return day;
+  const open = new Set([...ESSENTIAL].filter((m) => ![...planned, day[0]].some((e) => BIG.has(e.muscleGroup) && movementOf(e) === m)));
+  const urgent = day.slice(1).filter((e) => BIG.has(e.muscleGroup) && open.delete(movementOf(e)));
+  return [day[0], ...urgent, ...day.slice(1).filter((e) => !urgent.includes(e))];
 }
 
 type Timed = { exercise: Exercise; targetSets: number };
@@ -216,10 +228,14 @@ export function fitTime<T extends Timed>(day: T[], minutes: number): T[] {
   return shorten(shorten(kept, 2, 0), 1, 0);
 }
 
-/** Der Tag, passend zur Zeit. Bleibt welche übrig, kommen erst Übungen aus `extra` dazu, dann dritte Sätze. */
-function fillTime<T extends Timed>(day: T[], extra: T[], minutes: number): T[] {
+/** Die ersten `slots` Übungen, passend zur Zeit. Bleibt welche übrig, kommen erst weitere Übungen dazu, dann dritte Sätze. */
+function fillTime<T extends Timed>(day: T[], slots: number, minutes: number): T[] {
   const fits = (items: T[]) => duration(items) <= minutes;
-  const filled = extra.reduce((kept, e) => (fits([...kept, e]) ? [...kept, e] : kept), fitTime(day, minutes));
+  const planned = fitTime(day.slice(0, slots), minutes);
+  const filled = day.slice(planned.length).reduce((kept, e) => {
+    const short = { ...e, targetSets: Math.min(e.targetSets, 2) };
+    return fits([...kept, short]) ? [...kept, short] : kept;
+  }, planned);
   return filled.reduce((kept, e, i) => {
     const more = kept.map((x, j) => (j === i ? { ...e, targetSets: Math.max(e.targetSets, 3) } : x));
     return fits(more) ? more : kept;
@@ -263,15 +279,19 @@ export interface Proposal {
 export function proposePlan(exercises: Exercise[], interview: Interview, wishes: Wishes, known: Record<string, KnownWeight>, trained: string[] = []): Proposal {
   const frame = planFrame(exercises, interview, wishes, currentSteps(trained));
   if (frame.days.length === 0) throw new Error('Mit diesen Angaben bleibt keine Übung übrig. Gib weniger Beschwerden an.');
-  const chosen: Exercise[][] = [];
-  for (const day of frame.days) chosen.push(settleDay(day, frame.pool, chosen.flat().map((e) => e.id), wishes));
-  const timed = <T extends Timed>(day: T[], slots: number) => fillTime(day.slice(0, slots), day.slice(slots), interview.minutes);
-  const days = frame.days.map(({ name }, i) => ({
-    name, place: interview.place,
-    exercises: timed(chosen[i].map((exercise, position) => ({
+  const days: NewPlan['days'] = [];
+  for (const day of frame.days) {
+    // Nur was wirklich eingeplant ist, gilt an den folgenden Tagen als benutzt.
+    const used = days.flatMap((d) => d.exercises.map((e) => e.exerciseId));
+    const chosen = missingFirst(settleDay(day, frame.pool, used, wishes), exercises.filter((e) => used.includes(e.id))).map((exercise, position) => ({
       exercise, ...targetsFor(exercise, interview, position < 2, wishes.focus.includes(exercise.muscleGroup), known[exercise.id]?.kg),
-    })), frame.days[i].slots.length).map(({ exercise: { id }, ...targets }) => ({ exerciseId: id, weightSetOn: known[id]?.setOn ?? null, ...targets })),
-  }));
+    }));
+    days.push({
+      name: day.name, place: interview.place,
+      exercises: fillTime(chosen, day.slots.length, interview.minutes)
+        .map(({ exercise: { id }, ...targets }) => ({ exerciseId: id, weightSetOn: known[id]?.setOn ?? null, ...targets })),
+    });
+  }
   const longest = Math.max(...days.map((d) => d.exercises.reduce((sum, e) => sum + minutesFor(exercises.find((x) => x.id === e.exerciseId)!, e.targetSets), 0)));
-  return { plan: { name: frame.name, days }, missing: frame.missing, onlyMinutes: longest < interview.minutes * 0.6 ? Math.round(longest) : null };
+  return { plan: { name: frame.name, days }, missing: frame.missing, onlyMinutes: longest < interview.minutes * 0.75 ? Math.round(longest) : null };
 }

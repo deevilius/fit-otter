@@ -48,6 +48,13 @@ export function enduranceTip(why: Why | null): string | null {
   return null;
 }
 
+/** Ohne Geräte lässt sich Ziehen kaum üben. Kurzhanteln helfen nur, wenn der Ellenbogen Rudern erlaubt. */
+export function pullTip(place: Place | null, joints: Joint[]): string | null {
+  if (place !== 'none') return null;
+  const why = 'Ohne Geräte kommt der obere Rücken zu kurz, denn zum Ziehen und Rudern braucht es Gewicht.';
+  return joints.includes('elbow') ? why : `${why} Mit Kurzhanteln wird dein Plan vollständiger.`;
+}
+
 /** Ort des Plans. Wer an beiden Orten trainiert, bekommt den Studioplan und tauscht zu Hause mit einem Tipp. */
 export const placeFor = (venue: Venue, dumbbells: boolean | null): Place => (venue !== 'home' ? 'gym' : dumbbells ? 'dumbbells' : 'none');
 

@@ -5,7 +5,7 @@ import { getOnboarded, setOnboarded } from '../src/db/repositories/settings';
 import { migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
 import type { Joint, Plan, Venue, Why } from '../src/db/types';
-import { answered, enduranceTip, focusFor, goalFor, interviewFrom, placeFor, profileFrom, startAnswers, type Answers } from '../src/lib/onboarding';
+import { answered, enduranceTip, focusFor, goalFor, interviewFrom, placeFor, profileFrom, pullTip, startAnswers, type Answers } from '../src/lib/onboarding';
 import { proposePlan } from '../src/lib/planRules';
 import { memoryDb } from './memoryDb';
 
@@ -57,6 +57,12 @@ describe('Antworten im Onboarding', () => {
   it('raten nur zu Ausdauer, wenn sie zum Wunsch passt', () => {
     expect((['stairs', 'back', 'stronger', 'lose', 'start'] as Why[]).filter((w) => enduranceTip(w))).toEqual(['stairs', 'lose']);
     expect(enduranceTip(null)).toBeNull();
+  });
+
+  it('nennen Kurzhanteln nur als Lösung, wenn damit gerudert werden kann', () => {
+    expect(pullTip('dumbbells', [])).toBeNull();
+    expect(pullTip('none', ['knee'])).toContain('Kurzhanteln');
+    expect(pullTip('none', ['elbow'])).not.toContain('Kurzhanteln');
   });
 
   it('trainiert auch für die Treppen den Oberkörper mit, an jedem Tag', () => {
