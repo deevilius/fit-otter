@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choices, Section } from '../components/Choices';
-import { Figure } from '../components/Figure';
+import { DumbbellSection } from '../components/DumbbellSection';
+import { ExerciseThumb } from '../components/ExerciseThumb';
 import { REMIND_TEXT } from '../components/ReminderChoice';
 import { Taro } from '../components/Taro';
 import { BigButton, BigRow, Chip, useUsableHeight } from '../components/ui';
 import { GUIDES } from '../content/exercises';
 import type { Exercise } from '../db/types';
+import { toggledKg } from '../lib/dumbbells';
 import { formatKg } from '../lib/format';
 import { JOINT, MUSCLE, PLACE, VENUE, WHY } from '../lib/labels';
 import { targetText } from '../lib/ladders';
@@ -93,7 +95,7 @@ export default function OnboardingScreen() {
     const interview = interviewFrom(answers, profile);
     if (!interview) return setStep('why');
     try {
-      setProposal(await proposePlan(interview, focusFor(answers.whys)));
+      setProposal(await proposePlan(interview, focusFor(answers.whys), answers.dumbbells ? answers.dumbbellKg : []));
       setStep('plan');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -164,6 +166,9 @@ export default function OnboardingScreen() {
                 <Choices options={[{ value: 'yes', label: 'Ja' }, { value: 'no', label: 'Nein' }]} selected={(v) => answers.dumbbells === (v === 'yes')}
                   onPress={(v) => patch({ dumbbells: v === 'yes' })} />
               </Section>
+            )}
+            {answers.venue !== null && answers.venue !== 'gym' && answers.dumbbells && (
+              <DumbbellSection selected={answers.dumbbellKg} onToggle={(kg) => setAnswers((now) => ({ ...now, dumbbellKg: toggledKg(now.dumbbellKg, kg) }))} />
             )}
             {answers.venue === 'both' && <Text style={s.support}>Dein Plan gilt fürs Studio. Bist du zu Hause, tauschst du die Übungen für den Tag mit einem Tipp.</Text>}
           </>
@@ -249,10 +254,9 @@ function PlanPreview({ proposal: { plan, missing, onlyMinutes }, exercises, tip,
         <Text style={s.day}>{first.name}</Text>
         {first.exercises.map((e) => {
           const name = exercises.find((x) => x.id === e.exerciseId)?.name ?? '';
-          const guide = GUIDES[e.exerciseId];
           return (
             <View key={e.exerciseId} style={s.item}>
-              <View style={s.figure}>{guide && <Figure still move={guide.move} label={`Figur zeigt: ${name}`} height={64} />}</View>
+              <ExerciseThumb id={e.exerciseId} height={64} />
               <View style={s.flex}>
                 <Text style={s.name}>{name}</Text>
                 <Text style={s.small}>{e.targetWeightKg > 0 ? `${formatKg(e.targetWeightKg)} kg, ` : ''}{targetText(e.exerciseId, e)}</Text>
@@ -302,7 +306,6 @@ const s = StyleSheet.create({
   card: { paddingHorizontal: 16, paddingTop: 16, borderRadius: R.surface, backgroundColor: C.surface },
   day: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26, paddingBottom: 12 },
   item: { minHeight: 80, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.rule },
-  figure: { width: 77, alignItems: 'center' },
   name: { color: C.ink, fontFamily: F.semi, fontSize: 17, lineHeight: 23 },
   footer: { gap: 8, paddingHorizontal: 16, paddingTop: 12 },
 });

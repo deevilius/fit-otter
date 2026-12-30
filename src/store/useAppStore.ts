@@ -15,12 +15,13 @@ import * as settings from '../db/repositories/settings';
 import * as suggestions from '../db/repositories/suggestions';
 import type { Activity, BodyWeight, Cardio, CardioLog, DayChange, DaySetup, Db, Eased, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, Movement, MuscleGroup, NewPlan, PastWorkout, Plan, PlanDay, PlanExercise, Profile, Suggestion, Targets, Why } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
-import { arrangeDay, chooseExercise, setupOf, sharedOf, type DayInput } from '../lib/daySetup';
+import { arrangeDay, chooseExercise, placeToday, setupOf, sharedOf, type DayInput } from '../lib/daySetup';
 import { daysBefore, localDate, weekOf } from '../lib/format';
 import { introEdits, reached, type AfterIntro } from '../lib/ladders';
 import type { TodayState } from '../lib/modules';
 import { changeWhy } from '../lib/onboarding';
 import { dailyNeeds, MOVEMENT_WEEKS } from '../lib/nutrition';
+import { equipDay, equipItems, ownDumbbells, toggledKg, withDumbbells } from '../lib/dumbbells';
 import { NO_WISHES, proposePlan, type Interview, type Proposal } from '../lib/planRules';
 import { planReminders } from '../lib/reminders';
 import type { Shared } from '../lib/shareCode';
@@ -107,6 +108,8 @@ interface AppState {
   saveProfile: (patch: Partial<Profile>) => Promise<void>;
   toggleJoint: (joint: Joint) => Promise<void>;
   toggleWhy: (why: Why) => Promise<void>;
+  /** Kreuzt ein Hantelgewicht für zu Hause an oder ab. */
+  toggleDumbbell: (kg: number) => Promise<void>;
   deleteBodyWeight: (date: string) => Promise<void>;
   /** Trägt das Gewicht für heute ein. */
   saveBodyWeight: (kg: number) => Promise<void>;
@@ -138,7 +141,7 @@ interface AppState {
   /** Bekannte Gewichte für einen neuen Plan: im jetzigen Plan später gesetzt, sonst zuletzt trainiert. */
   knownWeights: () => Promise<Record<string, KnownWeight>>;
   /** Plan aus den Antworten im Onboarding, mit bekannten Gewichten und erreichten Stufen. */
-  proposePlan: (interview: Interview, focus: MuscleGroup[]) => Promise<Proposal>;
+  proposePlan: (interview: Interview, focus: MuscleGroup[], dumbbellKg: number[]) => Promise<Proposal>;
   /** Übernimmt den Plan und schließt das Onboarding ab. `answers` sind Antworten fürs Profil. */
   adoptPlan: (plan: NewPlan, answers: Partial<Profile>) => Promise<void>;
   /** Fragt erst beim nächsten Start wieder. */
@@ -229,9 +232,10 @@ export const useAppStore = create<AppState>((set, get) => {
       if (!plan) return;
       const last = await logs.getLastWeights(db);
       const lastKg = Object.fromEntries(Object.entries(last).map(([id, { kg }]) => [id, kg]));
+      const profile = await profiles.getProfile(db);
       const open = planSuggestions(
         plan, await getExercises(db), await logs.getPlanLogs(db, plan.id), await suggestions.getDecided(db, plan.id), lastKg, get().today,
-        (await profiles.getProfile(db)).joints ?? []);
+        profile.joints ?? [], ownDumbbells(profile));
       set({ suggestions: await suggestions.replacePending(db, open, get().today) });
     }).catch((e) => console.warn('Vorschläge konnten nicht berechnet werden.', e));
   }
@@ -307,7 +311,7 @@ export const useAppStore = create<AppState>((set, get) => {
     const planned = plan.days.find((d) => d.dayIndex === dayIndex);
     if (!planned) return null;
     return {
-      plan, planned, changes, exercises, sets: await logs.getSets(db, today, plan.id, dayIndex),
+      plan, planned, changes, exercises, dumbbells: ownDumbbells(profile), sets: await logs.getSets(db, today, plan.id, dayIndex),
       kg: Object.fromEntries(Object.entries(weightsFrom(plan, await logs.getLastWeights(db))).map(([id, { kg }]) => [id, kg])), trained: reached(await logs.getTrained(db), plan),
       experience: profile.experience ?? 'beginner', joints: [...profile.joints ?? [], ...Object.values(pain).flatMap((j) => j ?? [])],
     };
@@ -396,6 +400,12 @@ export const useAppStore = create<AppState>((set, get) => {
       await profiles.updateProfile(db, changeWhy(await profiles.getProfile(db), why));
       set({ profile: await profiles.getProfile(db) });
     }),
+
+    toggleDumbbell: (kg) => enqueue(async () => {
+      const db = await getDb();
+      await profiles.updateProfile(db, { dumbbellKg: toggledKg((await profiles.getProfile(db)).dumbbellKg ?? [], kg) });
+      set({ profile: await profiles.getProfile(db) });
+    }).then(() => { void evaluate(); }),
 
     deleteBodyWeight: (date) => enqueue(async () => {
       const db = await getDb();
@@ -560,9 +570,10 @@ export const useAppStore = create<AppState>((set, get) => {
       return weightsFrom(get().plan, await logs.getLastWeights(await getDb()));
     },
 
-    proposePlan: async (interview, focus) => {
+    proposePlan: async (interview, focus, dumbbellKg) => {
       const last = await logs.getLastWeights(await getDb());
-      return proposePlan(get().exercises, interview, { ...NO_WISHES, focus }, weightsFrom(get().plan, last), reached(await logs.getTrained(await getDb()), get().plan));
+      const exercises = withDumbbells(get().exercises, interview.place, dumbbellKg);
+      return proposePlan(exercises, interview, { ...NO_WISHES, focus }, weightsFrom(get().plan, last), reached(await logs.getTrained(await getDb()), get().plan));
     },
 
     adoptPlan: async (newPlan, answers) => {
@@ -671,7 +682,12 @@ export const useAppStore = create<AppState>((set, get) => {
         plan, exercises, joints, known: weightsFrom(plan, await logs.getLastWeights(db)), trained: reached(await logs.getTrained(db), plan),
         experience: profile.experience ?? 'beginner' as const,
       };
-      if (shared.kind === 'plan') return { kind: 'plan', ...adaptPlan(shared, person) };
+      // Die Vorschau nennt die Gewichte, die danach im Training stehen.
+      const equipped = (d: OwnDay): OwnDay => ({ ...d, items: equipItems(d.items, d.place, ownDumbbells(profile)) });
+      if (shared.kind === 'plan') {
+        const own = adaptPlan(shared, person);
+        return { kind: 'plan', ...own, days: own.days.map(equipped) };
+      }
       const target = dayFor(plan, shared.day, dayIndex, sets.length > 0);
       const planned = plan.days.find((d) => d.dayIndex === target)!;
       const me = { ...person, joints: [...joints, ...Object.values(pain).flatMap((j) => j ?? [])] };
@@ -682,7 +698,7 @@ export const useAppStore = create<AppState>((set, get) => {
       // Wer etwas schont oder es heute ruhiger angehen will, tut das auch gemeinsam. Ort und Dauer kommen aus dem Code.
       const { lighter, joints: spared } = setupOf(current);
       const changes = lighter || spared.length > 0 ? await arranged(db, plan, target, adopted, { lighter, joints: spared }) : adopted;
-      return { kind: 'day', dayIndex: target, day: finalDay(day, planned, changes, me), changes };
+      return { kind: 'day', dayIndex: target, day: equipped(finalDay(day, planned, changes, me)), changes };
     },
 
     adoptDay: async (dayIndex, changes) => {
@@ -733,12 +749,13 @@ export const useStorePart = <K extends keyof AppState>(...keys: K[]) =>
 /** Der gewählte Trainingstag, wie er heute gilt: mit Anpassungen und allen schon gemachten Sätzen. */
 export function useToday() {
   const { plan, dayIndex, changes, sets, exercises } = useStorePart('plan', 'dayIndex', 'changes', 'sets', 'exercises');
+  const dumbbells = useAppStore((st) => ownDumbbells(st.profile));
   return useMemo(() => {
     const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
-    if (!planned) return null;
+    if (!plan || !planned) return null;
     const day = applyDayChanges(planned, changes, exercises);
-    return { ...day, exercises: withLogged(day.exercises, sets, exercises) };
-  }, [plan, dayIndex, changes, sets, exercises]);
+    return equipDay({ ...day, exercises: withLogged(day.exercises, sets, exercises) }, placeToday(plan, dayIndex, changes), dumbbells);
+  }, [plan, dayIndex, changes, sets, exercises, dumbbells]);
 }
 
 /** Wie weit das heutige Training ist. */

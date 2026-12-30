@@ -11,7 +11,7 @@ import { Taro } from '../components/Taro';
 import { TogetherSheet } from '../components/TogetherSheet';
 import { OverviewSheet } from '../components/OverviewSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
-import { RestView } from '../components/RestView';
+import { RestBuzz, RestView } from '../components/RestView';
 import { SwapKey, SwapSheet } from '../components/SwapSheet';
 import { SetView } from '../components/SetView';
 import { KeepAwake } from '../components/Sheet';
@@ -215,6 +215,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
 
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom, backgroundColor: groundFor(moment) }]}>
+      {rest && <RestBuzz endsAt={rest.endsAt} />}
       {rest && <KeepAwake tag="pause" until={rest.endsAt} />}
       <View style={s.header}>
         <BackKey />

@@ -170,6 +170,8 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE profile ADD COLUMN whys TEXT;
   UPDATE profile SET whys = '["' || why || '"]' WHERE why IS NOT NULL;
   `,
+  // Kurzhanteln zu Hause, je Hand in kg als JSON-Liste. NULL heißt: nicht gefragt.
+  `ALTER TABLE profile ADD COLUMN dumbbell_kg TEXT;`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

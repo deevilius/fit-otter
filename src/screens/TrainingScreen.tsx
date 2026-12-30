@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
+import { ExerciseThumb } from '../components/ExerciseThumb';
 import { Taro } from '../components/Taro';
 import { SwapSheet } from '../components/SwapSheet';
 import { ActivitySheet, JointsSheet, PlaceSheet } from '../components/TodaySheets';
@@ -115,14 +116,16 @@ export default function TrainingScreen() {
               return (
                 <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${item.exercise.name}. Tauschen`} onPress={() => setSwapping(item.id)}
                   style={({ pressed }) => [s.item, pressed && s.pressed]}>
-                  <Text style={s.name}>{item.exercise.name}</Text>
+                  <ExerciseThumb id={item.exercise.id} />
+                  <Text style={[s.name, s.flex]}>{item.exercise.name}</Text>
                   <Ionicons name="swap-horizontal" size={22} color={C.accent} />
                 </Pressable>
               );
             }
             return (
               <View key={item.id} style={s.item} accessible accessibilityLabel={ready ? `${item.exercise.name}, erledigt` : item.exercise.name}>
-                <Text style={[s.name, ready && { color: C.muted }]}>{item.exercise.name}</Text>
+                <ExerciseThumb id={item.exercise.id} />
+                <Text style={[s.name, s.flex, ready && { color: C.muted }]}>{item.exercise.name}</Text>
                 {ready && <Check size={20} color={C.accent} />}
               </View>
             );

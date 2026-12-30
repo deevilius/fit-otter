@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LoggedSet, PlanExercise } from '../db/types';
 import { formatKg, parseNumber } from '../lib/format';
 import { isHold, unitOf } from '../lib/ladders';
-import { repsBeforeMore } from '../lib/progression';
+import { repsBeforeMore, stepKg } from '../lib/progression';
 import { moodFor, setFigure, setLayout } from '../lib/taro';
 import { C, F } from '../lib/theme';
 import { Figure } from './Figure';
@@ -94,7 +94,7 @@ export function SetView({ item, setNumber, count, logged, last, start, draft, on
           })}
         </View>
         {withWeight ? (
-          <BigStepper compact={compact} tight={tight} name="Gewicht" unit="kg" value={weight} onChange={(v) => { setWeight(v); onDraft(v, reps); }} step={exercise.equipment === 'dumbbell' ? 1 : 2.5} valid={kg !== null} />
+          <BigStepper compact={compact} tight={tight} name="Gewicht" unit="kg" value={weight} onChange={(v) => { setWeight(v); onDraft(v, reps); }} step={(now, up) => stepKg(exercise, now, up)} valid={kg !== null} />
         ) : <View style={s.center}><IconAction label="Zusatzgewicht" icon="add" onPress={() => setWithWeight(true)} /></View>}
         <BigStepper compact={compact} tight={tight} name={hold ? 'Sekunden' : 'Wiederholungen'} unit={hold ? 'Sekunden' : 'Mal'} value={reps}
           onChange={(v) => { setReps(v); onDraft(weight, v); }} step={hold ? 5 : 1} min={1} valid={repsOk} />

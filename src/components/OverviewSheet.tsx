@@ -2,6 +2,7 @@ import { StyleSheet, Text } from 'react-native';
 import type { Exercise, LoggedSet, Plan, PlanDay, PlanExercise } from '../db/types';
 import { C, F } from '../lib/theme';
 import { exerciseDone } from '../lib/workout';
+import { ExerciseThumb } from './ExerciseThumb';
 import { Sheet } from './Sheet';
 import { BigRow, IconAction, LinkRow } from './ui';
 
@@ -18,7 +19,7 @@ export function OverviewSheet({ plan, day, sets, current, swapped, together, onE
   return (
     <Sheet caption="Übersicht" title={day.name} onBack={onClose} onClose={onClose}>
       {day.exercises.map((e) => (
-        <BigRow key={`${e.id}-${e.exercise.id}`} label={e.exercise.name} note={swapped?.has(e.id) ? `Heute statt ${swapped.get(e.id)!.name}` : undefined} done={exerciseDone(e, sets)} selected={e === current} onPress={() => onExercise(e)} />
+        <BigRow key={`${e.id}-${e.exercise.id}`} picture={<ExerciseThumb id={e.exercise.id} />} label={e.exercise.name} note={swapped?.has(e.id) ? `Heute statt ${swapped.get(e.id)!.name}` : undefined} done={exerciseDone(e, sets)} selected={e === current} onPress={() => onExercise(e)} />
       ))}
       {current && !current.replaced && <IconAction label={`Noch ein Satz ${current.exercise.name}`} icon="add" onPress={() => onAddSet(current)} />}
       {together && <LinkRow icon="people-outline" label="Zusammen trainieren" support={together.support} onPress={together.onPress} />}

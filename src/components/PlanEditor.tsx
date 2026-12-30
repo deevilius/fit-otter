@@ -9,6 +9,7 @@ import { isHold, sameCount, usualReps } from '../lib/ladders';
 import { fitsPlace, strengthPlace } from '../lib/planRules';
 import { C, F, R } from '../lib/theme';
 import { useStorePart } from '../store/useAppStore';
+import { ExerciseThumb } from './ExerciseThumb';
 import { Button, NumberWell } from './ui';
 
 const whole = (n: number | null): n is number => n !== null && Number.isInteger(n) && n > 0;
@@ -61,8 +62,11 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
         setExercise(e);
         setPicking(false);
       }}>
-      <Text style={s.name}>{e.name}</Text>
-      <Text style={s.small}>{MUSCLE[e.muscleGroup]} · {EQUIPMENT[e.equipment]}</Text>
+      <ExerciseThumb id={e.id} />
+      <View style={s.flex}>
+        <Text style={s.name}>{e.name}</Text>
+        <Text style={s.small}>{MUSCLE[e.muscleGroup]} · {EQUIPMENT[e.equipment]}</Text>
+      </View>
     </Pressable>
   );
 
@@ -140,7 +144,7 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: 16, gap: 16 },
   section: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
   list: { backgroundColor: C.surface, borderRadius: R.surface, overflow: 'hidden' },
-  option: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.rule },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.rule },
   exercise: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: R.surface, paddingLeft: 16, padding: 8 },
   swap: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: R.control, backgroundColor: C.well },
   swapText: { color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },

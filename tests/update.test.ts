@@ -53,6 +53,8 @@ describe('Update der App', () => {
   it('darf Android um die Installation bitten', () => {
     const { expo } = JSON.parse(readFileSync('app.json', 'utf8'));
     expect(expo.android.permissions).toContain('android.permission.REQUEST_INSTALL_PACKAGES');
+    // Ohne diese Erlaubnis stürzt `Vibration.vibrate` am Ende der Pause ab.
+    expect(expo.android.permissions).toContain('android.permission.VIBRATE');
   });
 });
 

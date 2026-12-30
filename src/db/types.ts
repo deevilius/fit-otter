@@ -30,6 +30,8 @@ export interface Profile {
   venue: Venue | null;
   /** Gibt es zu Hause Kurzhanteln? */
   dumbbells: boolean | null;
+  /** Welche Gewichte es je Hand gibt, aufsteigend. Ohne Angabe schlägt die App frei vor. */
+  dumbbellKg: number[] | null;
   /** Gewünschte Dauer eines Trainings. */
   minutes: number | null;
   heightCm: number | null;
@@ -63,6 +65,8 @@ export interface Exercise {
   jointStress: Joint[];
   alternatives: string[];
   avgDurationMin: number;
+  /** Nur diese Gewichte gibt es am Trainingsort, aufsteigend. Steht nicht in der Datenbank, siehe `withDumbbells`. */
+  weights?: number[];
 }
 
 export interface Targets {

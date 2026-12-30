@@ -7,6 +7,8 @@ export interface Answers {
   venue: Venue | null;
   /** Nur gefragt, wenn auch zu Hause trainiert wird. */
   dumbbells: boolean | null;
+  /** Vorhandene Gewichte. Leer heißt: nicht angegeben. */
+  dumbbellKg: number[];
   joints: Joint[];
   days: StrengthDays;
   minutes: Minutes;
@@ -20,7 +22,7 @@ export const MINUTES: Minutes[] = [10, 20, 30, 45];
 /** Vorbelegt ist, was die Person schon einmal gesagt hat, sonst zwei Trainings zu 20 Minuten. */
 export function startAnswers(profile: Profile, plan: Plan | null, onboarded: boolean): Answers {
   return {
-    whys: profile.whys ?? [], venue: profile.venue, dumbbells: profile.dumbbells, joints: profile.joints ?? [],
+    whys: profile.whys ?? [], venue: profile.venue, dumbbells: profile.dumbbells, dumbbellKg: profile.dumbbellKg ?? [], joints: profile.joints ?? [],
     // Vor dem ersten Onboarding war das Wochenziel nur die Zahl der Trainingstage im Plan.
     days: (onboarded ? DAYS.find((n) => n === plan?.targetDaysPerWeek) : undefined) ?? 2,
     minutes: MINUTES.find((n) => n === profile.minutes) ?? 20,
@@ -78,8 +80,8 @@ export function interviewFrom(answers: Answers, before: { goal: Goal | null; exp
 }
 
 /** Was davon ins Profil kommt. */
-export function profileFrom({ whys, venue, dumbbells, joints, minutes }: Answers, before: { goal: Goal | null }): Partial<Profile> {
+export function profileFrom({ whys, venue, dumbbells, dumbbellKg, joints, minutes }: Answers, before: { goal: Goal | null }): Partial<Profile> {
   return {
-    ...(whys.length > 0 && { whys, goal: goalFor(whys, before.goal) }), ...(venue && { venue }), ...(venue !== 'gym' && dumbbells !== null && { dumbbells }), joints, minutes,
+    ...(whys.length > 0 && { whys, goal: goalFor(whys, before.goal) }), ...(venue && { venue }), ...(venue !== 'gym' && dumbbells !== null && { dumbbells, ...(dumbbells && { dumbbellKg }) }), joints, minutes,
   };
 }

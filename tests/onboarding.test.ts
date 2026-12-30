@@ -9,14 +9,14 @@ import { answered, changeWhy, enduranceTip, focusFor, goalFor, interviewFrom, pl
 import { proposePlan } from '../src/lib/planRules';
 import { memoryDb } from './memoryDb';
 
-const answers: Answers = { whys: ['start'], venue: 'home', dumbbells: false, joints: [], days: 2, minutes: 20 };
+const answers: Answers = { whys: ['start'], venue: 'home', dumbbells: false, dumbbellKg: [], joints: [], days: 2, minutes: 20 };
 /** Alle Auswahlen aus den fünf Wünschen, mindestens einer. */
 const COMBINATIONS = Array.from({ length: 31 }, (_, i) => (['stairs', 'back', 'stronger', 'lose', 'start'] as Why[]).filter((_w, bit) => (i + 1) & (1 << bit)));
 const nobody = { goal: null, experience: null };
 
 describe('Antworten im Onboarding', () => {
   it('beginnen mit zwei Trainings zu 20 Minuten', () => {
-    expect(startAnswers(EMPTY_PROFILE, null, false)).toEqual({ whys: [], venue: null, dumbbells: null, joints: [], days: 2, minutes: 20 });
+    expect(startAnswers(EMPTY_PROFILE, null, false)).toEqual({ whys: [], venue: null, dumbbells: null, dumbbellKg: [], joints: [], days: 2, minutes: 20 });
   });
 
   it('übernehmen, was schon bekannt ist, das Wochenziel erst nach dem ersten Onboarding', () => {

@@ -5,6 +5,8 @@ import {
   applyDayChanges, dayMeaningsFor, describeRequest, findMinutes, proposeDay, readClearly, readDayNote, soundsIll, soundsSerious, soundsTired, unknownPain,
   type DayMeaning, type DayProposal, type DayReading, type DayRequest,
 } from '../lib/dayRules';
+import { placeToday } from '../lib/daySetup';
+import { ownDumbbells, withDumbbells } from '../lib/dumbbells';
 import { C, F, R } from '../lib/theme';
 import { useStorePart } from '../store/useAppStore';
 import { Sheet } from './Sheet';
@@ -108,7 +110,7 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
 
   const unknown = unknownPain(note, request.readings);
   const today = applyDayChanges(planned, changes, exercises);
-  const proposals = plan ? proposeDay(plan, today, sets, exercises, request, lastKg, settled, profile.joints ?? []) : [];
+  const proposals = plan ? proposeDay(plan, today, sets, withDumbbells(exercises, placeToday(plan, planned.dayIndex, changes), ownDumbbells(profile)), request, lastKg, settled, profile.joints ?? []) : [];
   const understood = describeRequest(request);
   const decide = async (decided: DayProposal[], accept: boolean) => {
     if (busy.current) return;

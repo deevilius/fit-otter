@@ -1,6 +1,6 @@
 import type { Exercise, LoggedSet, PlanExercise } from '../db/types';
 import { isHold } from './ladders';
-import { repsBeforeMore } from './progression';
+import { fitKg, repsBeforeMore } from './progression';
 
 export interface SetRef {
   exerciseId: string;
@@ -119,7 +119,10 @@ export function suggestSet(item: PlanExercise, setNumber: number, logged: Logged
   const last = previous.find((p) => p.setNumber === setNumber) ?? previous.at(-1);
   if (!last) return { weightKg: item.targetWeightKg, reps: item.targetRepsMin };
 
-  return newTarget(last) ? { weightKg: item.targetWeightKg, reps: item.targetRepsMin } : { weightKg: last.weightKg, reps: nextReps(item, last) };
+  if (newTarget(last)) return { weightKg: item.targetWeightKg, reps: item.targetRepsMin };
+  // Im Studio war es vielleicht eine Hantel, die es zu Hause nicht gibt.
+  const weightKg = fitKg(item.exercise, last.weightKg);
+  return { weightKg, reps: weightKg > last.weightKg ? item.targetRepsMin : nextReps(item, last) };
 }
 
 /** Nächster offener Satz, bevorzugt in der gerade trainierten Übung. */

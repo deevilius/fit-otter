@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DaySheet } from '../components/DaySheet';
+import { ExerciseThumb } from '../components/ExerciseThumb';
 import { PlanEditor } from '../components/PlanEditor';
 import { SuggestionCard } from '../components/SuggestionCard';
 import { IconAction, ScreenHeader } from '../components/ui';
@@ -42,6 +43,7 @@ export default function PlanScreen() {
             {day.exercises.map((item) => (
               <Pressable key={item.id} accessibilityRole="button" onPress={() => setEditing({ day, item })}
                 style={({ pressed }) => [s.item, pressed && { opacity: 0.6 }]}>
+                <ExerciseThumb id={item.exercise.id} />
                 <View style={s.flex}>
                   <Text style={s.name}>{item.exercise.name}</Text>
                   <Text style={s.small}>{MUSCLE[item.exercise.muscleGroup]}</Text>
