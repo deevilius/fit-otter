@@ -4,29 +4,28 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
-import { DayTaro, Taro } from '../components/Taro';
+import { Taro } from '../components/Taro';
 import { SwapSheet } from '../components/SwapSheet';
-import { ActivitySheet, GoalSheet, JointsSheet, PlaceSheet } from '../components/TodaySheets';
+import { ActivitySheet, JointsSheet, PlaceSheet } from '../components/TodaySheets';
 import { TogetherSheet } from '../components/TogetherSheet';
 import { BackKey, BigButton, Check, Chip, IconAction, LinkGroup, LinkRow, useGuardedPress } from '../components/ui';
+import { WeekStrip } from '../components/WeekStrip';
 import type { DaySetup } from '../db/types';
 import { canChoose, placeToday, setupOf, sharedOf, usualPlace } from '../lib/daySetup';
-import { longDate, pastDay, weekOf } from '../lib/format';
+import { longDate, pastDay } from '../lib/format';
 import { ACTIVITY, JOINT, MINI_NAME, PLACE } from '../lib/labels';
 import { startAction } from '../lib/modules';
 import { longBreak } from '../lib/reminders';
 import { moodFor } from '../lib/taro';
 import { enduranceTip } from '../lib/onboarding';
 import { C, F, R } from '../lib/theme';
-import { minutesOf, weekGoal } from '../lib/week';
+import { minutesOf } from '../lib/week';
 import { dayProgress, exerciseDone } from '../lib/workout';
 import { useToday, useTodayState, useStorePart } from '../store/useAppStore';
 
-const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-
 export default function TrainingScreen() {
   const { plan, today, dayIndex, suggestedDay, sets, trainedDates, movement, lastWorkout, lastTrained, suggestions, changes, pain, cardio, selectToday, arrangeToday, resetDay,
-    addActivity, deleteActivity, setWeekGoal, profile } = useStorePart('plan', 'today', 'dayIndex', 'suggestedDay', 'sets', 'trainedDates', 'movement', 'lastWorkout', 'lastTrained', 'suggestions', 'changes', 'pain', 'cardio', 'selectToday', 'arrangeToday', 'resetDay', 'addActivity', 'deleteActivity', 'setWeekGoal', 'profile');
+    addActivity, deleteActivity, profile } = useStorePart('plan', 'today', 'dayIndex', 'suggestedDay', 'sets', 'trainedDates', 'movement', 'lastWorkout', 'lastTrained', 'suggestions', 'changes', 'pain', 'cardio', 'selectToday', 'arrangeToday', 'resetDay', 'addActivity', 'deleteActivity', 'profile');
   const insets = useSafeAreaInsets();
   const [sheet, setSheet] = useState<'coach' | 'place' | 'joints' | 'activity' | 'goal' | 'together' | null>(null);
   const [swapping, setSwapping] = useState<number | null>(null);
@@ -50,7 +49,6 @@ export default function TrainingScreen() {
   const elsewhere = !begun && dayIndex !== suggestedDay;
   const firstTime = !lastWorkout && trainedDates.length === 0;
   const lastDay = plan.days.find((d) => d.dayIndex === lastWorkout?.dayIndex);
-  const week = weekGoal(plan, trainedDates);
   const movedToday = movement.flatMap((m) => (m.date === today && m.id !== null ? [{ ...m, id: m.id }] : []));
 
   const comeback = !begun && longBreak(lastTrained, today);
@@ -162,26 +160,7 @@ export default function TrainingScreen() {
           )}
         </View>
 
-        <Pressable accessibilityRole="button" onPress={() => setSheet('goal')} accessibilityLabel={`Diese Woche: ${week.done} von ${week.goal} Tagen. Wochenziel ändern`}
-          style={({ pressed }) => [s.goal, pressed && s.pressed]}>
-          <Text style={[s.strong, s.flex]}>{week.reached ? 'Wochenziel geschafft!' : 'Diese Woche'}</Text>
-          <Text style={s.count}>{week.done} von {week.goal}</Text>
-          <Ionicons name="chevron-forward" size={20} color={C.muted} />
-        </Pressable>
-        <View style={s.dates}>
-          {weekOf(today).map((date, i) => {
-            const trained = trainedDates.includes(date);
-            const isToday = date === today;
-            return (
-              <View key={date} style={s.date} accessible accessibilityLabel={`${longDate(date)}${isToday ? ', heute' : ''}${trained ? ', trainiert' : ''}`}>
-                <DayTaro size={44} trained={trained} />
-                <View style={[s.weekday, isToday && s.weekdayToday]}>
-                  <Text style={[s.weekdayText, isToday && { color: C.onAccent }]}>{WEEKDAYS[i]}</Text>
-                </View>
-              </View>
-            );
-          })}
-        </View>
+        <WeekStrip open={sheet === 'goal'} onOpen={(open) => setSheet(open ? 'goal' : null)} />
 
         {movedToday.map((m) => (
           <View key={m.id} style={s.moved}>
@@ -215,7 +194,6 @@ export default function TrainingScreen() {
         onToggle={(j) => arrange(({ joints }) => ({ joints: joints.includes(j) ? joints.filter((x) => x !== j) : [...joints, j] }))} onOther={() => setSheet('coach')} onClose={close} />}
       {sheet === 'together' && <TogetherSheet planned={planned} onAdopted={close} onClose={close} />}
       {sheet === 'activity' && <ActivitySheet onSave={addActivity} onClose={close} />}
-      {sheet === 'goal' && <GoalSheet goal={plan.targetDaysPerWeek} onPick={setWeekGoal} onClose={close} />}
       <View style={[s.action, { paddingBottom: insets.bottom + 16 }]}>
         {/* Liegt unter den Fenstern an derselben Stelle wie deren Taste. Der neue Schlüssel sperrt sie nach dem Schließen gegen den zweiten Tipp. */}
         <BigButton key={sheet ?? swapping ?? 'frei'} label={action} onPress={() => router.navigate(empty ? '/plan' : '/workout')} />
@@ -238,13 +216,6 @@ const s = StyleSheet.create({
   support: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 21 },
   strong: { color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
   pressed: { opacity: 0.6 },
-  goal: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: -8 },
-  count: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
-  dates: { flexDirection: 'row', gap: 8 },
-  date: { flex: 1, alignItems: 'center', gap: 4 },
-  weekday: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: R.pill },
-  weekdayToday: { backgroundColor: C.accent },
-  weekdayText: { color: C.ink, fontFamily: F.semi, fontSize: 14, lineHeight: 18 },
   card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },
   day: { flexShrink: 1, color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },

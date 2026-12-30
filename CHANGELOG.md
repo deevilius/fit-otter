@@ -5,6 +5,9 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 ## Unveröffentlicht
 
 - Startknopf auf der Startseite: Mit einem Tipp bist du im heutigen Training. Anpassen kannst du es wie bisher unter „Training“
+- Die Startseite zeigt deine Woche, wie lange das heutige Training dauert und wo es stattfindet. „Nur 5 Minuten“ steht gleich unter dem Startknopf
+- Am Ruhetag bietet die Startseite an, Bewegung einzutragen. Nach dem Training siehst du, was als Nächstes kommt
+- Profil und Einstellungen sind jetzt zwei kleine Tasten oben auf der Startseite
 - Gewicht und Wiederholungen schneller einstellen: Halt Plus oder Minus gedrückt, dann läuft die Zahl weiter
 - Die App reagiert flotter: Große Tasten nehmen den nächsten Tipp früher an, und jede Taste zeigt sofort, dass du sie getroffen hast
 - Neue Übungen lernst du mit einem Tipp weniger kennen: Beide Fragen im Selbst-Check stehen jetzt zusammen auf einem Bildschirm

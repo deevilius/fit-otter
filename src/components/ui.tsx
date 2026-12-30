@@ -134,20 +134,28 @@ export const BackKey = () => (
 );
 
 /** Kachel der Startseite mit einer Zeile zum Stand des Moduls. */
-export function ModuleTile({ label, status, icon, onPress, large = false }: {
-  label: string; status: string; icon: ComponentProps<typeof Ionicons>['name']; onPress: () => void; large?: boolean;
+export function ModuleTile({ label, status, icon, onPress }: {
+  label: string; status: string; icon: ComponentProps<typeof Ionicons>['name']; onPress: () => void;
 }) {
+  const small = useUsableHeight() < 760;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${status}`} onPress={onPress}
-      style={({ pressed }) => [s.tile, large && s.tileLarge, pressed && s.pressed]}>
-      <Ionicons name={icon} size={large ? 40 : 28} color={C.accent} />
+      style={({ pressed }) => [s.tile, small && s.tileSmall, pressed && s.pressed]}>
+      <Ionicons name={icon} size={28} color={C.accent} />
       <View>
-        <Text style={large ? s.tileTitleLarge : s.tileTitle}>{label}</Text>
-        <Text style={large ? s.tileStatusLarge : s.caption}>{status}</Text>
+        <Text style={s.tileTitle}>{label}</Text>
+        <Text style={s.caption}>{status}</Text>
       </View>
     </Pressable>
   );
 }
+
+/** Kleine Taste mit Symbol für einen eigenen Bildschirm. */
+export const IconKey = ({ label, icon, onPress }: { label: string; icon: ComponentProps<typeof Ionicons>['name']; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [s.back, pressed && s.pressed]}>
+    <Ionicons name={icon} size={24} color={C.ink} />
+  </Pressable>
+);
 
 /** Kräftiger Haken wie im Entwurf. Die Ionicons-Variante ist zu dünn. */
 export const Check = ({ size, color }: { size: number; color: string }) => (
@@ -228,10 +236,8 @@ const s = StyleSheet.create({
   caption: { color: C.muted, fontFamily: F.regular, fontSize: 14, lineHeight: 20 },
   back: { width: 48, height: 48, borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
   tile: { flexGrow: 1, flexBasis: '40%', minHeight: 132, gap: 20, padding: 16, borderRadius: R.surface, backgroundColor: C.surface },
-  tileLarge: { flexBasis: 'auto', minHeight: 176, justifyContent: 'space-between' },
+  tileSmall: { minHeight: 104, gap: 8, paddingVertical: 12 },
   tileTitle: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },
-  tileTitleLarge: { color: C.ink, fontFamily: F.semi, fontSize: 28, lineHeight: 34 },
-  tileStatusLarge: { color: C.muted, fontFamily: F.regular, fontSize: 18, lineHeight: 24 },
   action: { color: C.ink, fontFamily: F.semi, fontSize: 15, lineHeight: 20 },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.4 },
