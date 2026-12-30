@@ -30,7 +30,7 @@ import { restSuggested, suggestDay, weekGoal } from '../lib/week';
 import { EFFORT, nextOpenSet, REST_SECONDS, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
 import { askPermission, canRemind, isAllowed, replaceReminders } from '../reminders/notifier';
 import { cleanUp, fetchLatest, installedCode } from '../update/updater';
-import { findGermanVoice, hush } from '../voice/speaker';
+import { hush } from '../voice/speaker';
 
 export interface SetInput {
   exerciseId: string;
@@ -88,8 +88,6 @@ interface AppState {
   restSeconds: number;
   /** Stimme im Training eingeschaltet. */
   voice: boolean;
-  /** Gibt es eine deutsche Stimme? Null, solange niemand nachgesehen hat. */
-  voiceFound: boolean | 'broken' | null;
   /** Ans Wochenziel erinnern. Null, solange niemand gefragt wurde. */
   remind: boolean | null;
   /** Das Handy erlaubt Benachrichtigungen. Null, solange das nicht bekannt ist. */
@@ -111,8 +109,6 @@ interface AppState {
   saveBodyWeight: (kg: number) => Promise<void>;
   setRestSeconds: (seconds: number) => Promise<void>;
   setVoice: (on: boolean) => Promise<void>;
-  /** Sieht nach, ob es eine deutsche Stimme gibt. */
-  checkVoice: () => Promise<void>;
   /** Schaltet Erinnerungen ein oder aus und fragt dafür um Erlaubnis. */
   setRemind: (on: boolean) => Promise<void>;
   setUpdateCheck: (check: boolean) => Promise<void>;
@@ -350,7 +346,6 @@ export const useAppStore = create<AppState>((set, get) => {
     bodyWeights: [],
     restSeconds: REST_SECONDS,
     voice: true,
-    voiceFound: null,
     remind: null,
     remindAllowed: null,
     update: null,
@@ -401,7 +396,6 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ voice: on });
     }),
 
-    checkVoice: async () => set({ voiceFound: await findGermanVoice() }),
 
     setRemind: async (on) => {
       const tap = ++remindTaps;

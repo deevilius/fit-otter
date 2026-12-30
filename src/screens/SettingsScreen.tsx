@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choices, Section } from '../components/Choices';
 import { ReminderSection } from '../components/ReminderChoice';
 import { ScreenHeader } from '../components/ui';
 import { UpdateSection } from '../components/UpdateSection';
 import { C, F } from '../lib/theme';
+import { PHRASES } from '../lib/voice';
 import { REST_CHOICES } from '../lib/workout';
 import { useAppStore } from '../store/useAppStore';
-import { say } from '../voice/speaker';
+import { hush, say } from '../voice/speaker';
 
 export default function SettingsScreen() {
   const restSeconds = useAppStore((st) => st.restSeconds);
@@ -32,22 +33,18 @@ export default function SettingsScreen() {
   );
 }
 
-/** Ansagen im Training. Ohne deutsche Stimme steht hier, woher man eine bekommt. */
+/** Ansagen im Training. */
 function VoiceSection() {
-  const { voice, voiceFound, setVoice, checkVoice } = useAppStore();
-  useEffect(() => { void checkVoice(); }, [checkVoice]);
+  const { voice, setVoice } = useAppStore();
+  useEffect(() => hush, []);
   const choose = async (on: boolean) => {
     await setVoice(on);
-    if (on && voiceFound === true) await say('Hallo! So klinge ich im Training.');
+    if (on) await say([PHRASES.hello]);
   };
   return (
     <Section title="Stimme im Training" support="Nennt Übung und Merksatz, zählt beim Halten mit und meldet das Ende der Pause.">
       <Choices options={[{ value: 'on', label: 'An' }, { value: 'off', label: 'Aus' }]} selected={(v) => (v === 'on') === voice}
         onPress={(v) => { choose(v === 'on').catch((e) => console.warn('Die Stimme konnte nicht umgeschaltet werden.', e)); }} />
-      {voice && voiceFound === 'broken' && <Text style={s.text}>Die Sprachausgabe antwortet nicht. Schließ Fitaroo ganz und öffne es noch einmal.</Text>}
-      {voice && voiceFound === false && (
-        <Text style={s.text}>Auf diesem Gerät fehlt eine deutsche Stimme, deshalb bleibt es still. Auf dem Handy lädst du sie in den Android-Einstellungen unter „Sprachausgabe“.</Text>
-      )}
     </Section>
   );
 }

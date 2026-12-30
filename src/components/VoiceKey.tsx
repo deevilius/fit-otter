@@ -6,17 +6,15 @@ import { afterRest, introLine, setLine } from '../lib/voice';
 import { useAppStore } from '../store/useAppStore';
 import { hush, say } from '../voice/speaker';
 
-const useVoiceOn = () => useAppStore((st) => st.voice && st.voiceFound === true);
-
-/** Sagt `line` einmal an, sobald sie sich ändert. */
-export function useAnnounce(line: string | null) {
-  const on = useVoiceOn();
-  useEffect(() => { if (on && line) void say(line); }, [on, line]);
+/** Sagt `piece` einmal an, sobald es sich ändert. */
+export function useAnnounce(piece: string | null) {
+  const on = useAppStore((st) => st.voice);
+  useEffect(() => { if (on && piece) void say([piece]); }, [on, piece]);
 }
 
 /** Sagt an, welcher Satz dran ist. `setNumber` 0 heißt: Die Übung ist neu. Ohne `exerciseId` bleibt es still. */
 export function useAnnounceSet({ resting, exerciseId, name, setNumber, cue }: { resting: boolean; exerciseId?: string; name?: string; setNumber?: number; cue?: string }) {
-  const on = useVoiceOn();
+  const on = useAppStore((st) => st.voice);
   const rested = useRef(false);
   const named = useRef<string>(undefined);
   useEffect(() => {
@@ -33,14 +31,10 @@ export function useAnnounceSet({ resting, exerciseId, name, setNumber, cue }: { 
   }, [on, resting, exerciseId, name, setNumber, cue]);
 }
 
-/** Schaltet die Stimme mitten im Training aus und wieder ein. Ohne deutsche Stimme gibt es nichts zu schalten. */
+/** Schaltet die Stimme mitten im Training aus und wieder ein. */
 export function VoiceKey() {
-  const { voice, voiceFound, setVoice, checkVoice } = useAppStore();
-  useEffect(() => {
-    void checkVoice();
-    return hush;
-  }, [checkVoice]);
-  if (voiceFound !== true) return null;
+  const { voice, setVoice } = useAppStore();
+  useEffect(() => hush, []);
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel="Stimme" aria-checked={voice}
       onPress={() => { setVoice(!voice).catch((e) => console.warn('Die Stimme konnte nicht umgeschaltet werden.', e)); }}
