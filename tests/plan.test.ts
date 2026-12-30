@@ -129,6 +129,12 @@ describe('Planregeln', () => {
     expect((proposePlan(EXERCISES, interview({ joints: ['knee'], experience: 'beginner' }), NO_WISHES, {})).missing).toEqual(['quads']);
   });
 
+  it('nennen Drücken als fehlend, wenn es wegen der Beschwerden ganz ausfällt', () => {
+    const pressesHurt = EXERCISES.map((e) => (e.muscleGroup === 'chest' ? { ...e, jointStress: ['elbow' as const] } : e));
+    const { missing } = proposePlan(pressesHurt, interview({ joints: ['elbow'], experience: 'beginner' }), NO_WISHES, {});
+    expect(missing).toEqual(expect.arrayContaining(['chest', 'shoulders']));
+  });
+
   it('weichen auf Ganzkörpertage aus, bevor ein Tag fast leer bleibt', () => {
     const { plan } = proposePlan(EXERCISES, interview({ place: 'dumbbells', days: 5, joints: ['shoulder'] }), NO_WISHES, {});
     expect(plan.days.map((d) => d.name)).toEqual(['A', 'B', 'C', 'D', 'E'].map((x) => `Ganzkörper ${x}`));

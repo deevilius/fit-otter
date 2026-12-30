@@ -135,11 +135,15 @@ export function exercisePool(
 function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes, steps: string[]): PlanFrame {
   // Wer anfängt, bekommt nur Übungen, die die App erklären kann.
   const doable = exercisePool(exercises, interview, wishes, undefined, steps);
-  const possible = doable.filter((e) => interview.experience !== 'beginner' || GUIDES[e.id] || wishes.exercises.includes(e.id));
+  const explained = (e: Exercise) => interview.experience !== 'beginner' || !!GUIDES[e.id] || wishes.exercises.includes(e.id);
+  const possible = doable.filter(explained);
   // Rückenstrecker am Boden ersetzen kein Rudern. Sie kommen nur, wenn sonst nichts geht.
   const onlyFloor = (e: Exercise) => e.muscleGroup === 'back' && MAKESHIFT.has(e.id) && !wishes.exercises.includes(e.id);
   const canPull = possible.some((e) => e.muscleGroup === 'back' && !MAKESHIFT.has(e.id));
   const pool = possible.filter((e) => !canPull || !onlyFloor(e));
+  // Fehlt nur eine Anleitung, liegt es nicht an den Angaben. Gäbe es ohne Beschwerden eine Übung, dagegen schon.
+  const healthy = new Set(exercisePool(exercises, { ...interview, joints: [] }, wishes, undefined, steps).filter(explained).map((e) => e.muscleGroup));
+  const impossible = (m: MuscleGroup) => available(m) === 0 && (healthy.has(m) || !doable.some((e) => e.muscleGroup === m));
   const available = (m: MuscleGroup) => pool.filter((e) => e.muscleGroup === m).length;
   const fill = (split: Split): DayFrame[] => split.days.map(([name, muscles]) => {
     const ordered = [...wishes.focus.flatMap((f) => muscles.filter((m) => m === f)), ...muscles.filter((m) => !wishes.focus.includes(m))];
@@ -164,8 +168,8 @@ function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes, 
   return {
     name: split.name, pool,
     days: days.filter((d) => d.slots.length > 0),
-    // Was in der gewählten Zeit ohnehin nicht drankäme oder nur noch keine Anleitung hat, muss niemand vermissen.
-    missing: [...new Set([...wishes.focus, ...split.days.flatMap(([, muscles]) => muscles.slice(0, SLOTS[interview.minutes]))])].filter((m) => !doable.some((e) => e.muscleGroup === m)),
+    // Was in der gewählten Zeit ohnehin nicht drankäme muss niemand vermissen.
+    missing: [...new Set([...wishes.focus, ...split.days.flatMap(([, muscles]) => muscles.slice(0, SLOTS[interview.minutes]))])].filter(impossible),
   };
 }
 
