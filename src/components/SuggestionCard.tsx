@@ -3,7 +3,7 @@ import type { Exercise, Suggestion } from '../db/types';
 import { formatKg } from '../lib/format';
 import { stepFrom, targetText } from '../lib/ladders';
 import { C, F, R } from '../lib/theme';
-import { useAppStore } from '../store/useAppStore';
+import { useStorePart } from '../store/useAppStore';
 import { Button } from './ui';
 
 function changeText({ change, exerciseId }: Suggestion, exercises: Exercise[]): string {
@@ -18,7 +18,7 @@ const titleOf = ({ change, exerciseId }: Suggestion) => (change.type !== 'swap_e
   : change.toExerciseId === stepFrom(exerciseId, 1) ? 'Nächste Stufe' : change.toExerciseId === stepFrom(exerciseId, -1) ? 'Eine Stufe leichter' : TITLE.swap_exercise);
 
 export function SuggestionCard({ suggestion }: { suggestion: Suggestion }) {
-  const { exercises, plan, decideSuggestion } = useAppStore();
+  const { exercises, plan, decideSuggestion } = useStorePart('exercises', 'plan', 'decideSuggestion');
   const name = exercises.find((e) => e.id === suggestion.exerciseId)?.name;
 
   return (

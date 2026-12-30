@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
@@ -222,7 +222,7 @@ function Figure({ mood, closed }: { mood: Mood; closed: boolean }) {
 }
 
 /** Taro, das Känguru. Reine Zierde, deshalb für Screenreader unsichtbar. */
-export function Taro({ mood, height }: { mood: Mood; height: number }) {
+export const Taro = memo(function Taro({ mood, height }: { mood: Mood; height: number }) {
   const reduced = useReducedMotion();
   // Besuchte Tabs bleiben im Hintergrund bestehen. Dort soll sich nichts bewegen.
   const calm = !useIsFocused() || reduced;
@@ -267,7 +267,7 @@ export function Taro({ mood, height }: { mood: Mood; height: number }) {
       </Animated.View>
     </View>
   );
-}
+});
 
 /** Nur Taros Kopf, ohne Bewegung. Für kleine Flächen wie Antworttasten. */
 export const TaroHead = ({ mood, height }: { mood: Mood; height: number }) => (

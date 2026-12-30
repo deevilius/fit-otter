@@ -10,7 +10,7 @@ import { decodeShared, encodeShared, type CodeProblem } from '../lib/shareCode';
 import { C, F, R } from '../lib/theme';
 import { shareDay, sharePlan, type OwnDay, type OwnItem } from '../lib/together';
 import { dayMinutes } from '../lib/workout';
-import { useAppStore, type Scanned } from '../store/useAppStore';
+import { type Scanned, useStorePart } from '../store/useAppStore';
 import { CodeScanner, type ScanNote } from './CodeScanner';
 import { QrCode } from './QrCode';
 import { KeepAwake, Sheet } from './Sheet';
@@ -29,7 +29,7 @@ const exerciseCount = (n: number) => (n === 1 ? '1 Übung' : `${n} Übungen`);
 export function TogetherSheet({ planned, onAdopted, onClose }: { planned: PlanDay; onAdopted: (kind: Scanned['kind']) => void; onClose: () => void }) {
   const [scanning, setScanning] = useState(false);
   const [found, setFound] = useState<Scanned | null>(null);
-  const { exercises, readScan } = useAppStore();
+  const { exercises, readScan } = useStorePart('exercises', 'readScan');
   const back = () => { setScanning(false); setFound(null); };
 
   if (found) return <Preview found={found} onAdopted={onAdopted} onBack={back} onClose={onClose} />;
@@ -52,7 +52,7 @@ export function TogetherSheet({ planned, onAdopted, onClose }: { planned: PlanDa
 }
 
 function ShowCode({ planned, onScan, onClose }: { planned: PlanDay; onScan: () => void; onClose: () => void }) {
-  const { plan, changes, exercises, markTogether } = useAppStore();
+  const { plan, changes, exercises, markTogether } = useStorePart('plan', 'changes', 'exercises', 'markTogether');
   useEffect(markTogether, [markTogether]);
   const { width } = useWindowDimensions();
   const day = plan && shareDay(plan, planned, changes, exercises);
@@ -88,7 +88,7 @@ function ShowCode({ planned, onScan, onClose }: { planned: PlanDay; onScan: () =
 }
 
 function Preview({ found, onAdopted, onBack, onClose }: { found: Scanned; onAdopted: (kind: Scanned['kind']) => void; onBack: () => void; onClose: () => void }) {
-  const { adoptDay, adoptPlan, sets } = useAppStore();
+  const { adoptDay, adoptPlan, sets } = useStorePart('adoptDay', 'adoptPlan', 'sets');
   const [failed, setFailed] = useState(false);
   const days = found.kind === 'day' ? [found.day] : found.days;
   const items = days.flatMap((d) => d.items);

@@ -10,11 +10,14 @@ import { useNeeds } from '../store/useAppStore';
 
 const FIELD: Record<MissingField, string> = { heightCm: 'Größe', weight: 'Gewicht', birthYear: 'Geburtsjahr', sex: 'Geschlecht', everyday: 'Alltag' };
 
+/** Im Profil stehen dann die Angaben für die Ernährung oben. */
+const toBody = () => router.navigate({ pathname: '/profile', params: { first: 'body' } });
+
 export default function NutritionScreen() {
   const needs = useNeeds();
   const insets = useSafeAreaInsets();
   if (!needs) return <Redirect href="/onboarding" />;
-  const toProfile = (label: string) => <Button label={label} onPress={() => router.navigate('/profile')} />;
+  const toProfile = (label: string) => <Button label={label} onPress={toBody} />;
   return (
     <View style={s.screen}>
       <ScreenHeader title="Ernährung" />
@@ -46,7 +49,7 @@ export default function NutritionScreen() {
                 {needs.deficitKcal > 0 ? `Weil du abnehmen möchtest, sind rund ${formatCount(needs.deficitKcal)} kcal abgezogen.` : 'Mit dieser Menge bleibt dein Gewicht ungefähr gleich.'}
                 {needs.strength ? ' Beim Eiweiß ist dein Krafttraining berücksichtigt.' : ''}
               </Text>
-              <Button kind="text" label="Angaben ändern" onPress={() => router.navigate('/profile')} />
+              <Button kind="text" label="Angaben ändern" onPress={toBody} />
             </Section>
             <Text style={s.note}>
               Das sind grobe Schätzungen für gesunde Erwachsene, keine Beratung. Sie gelten nicht in Schwangerschaft und Stillzeit, bei Krankheiten wie Nierenschwäche oder Diabetes und nicht bei einer Essstörung. Frag dann in deiner Arztpraxis.

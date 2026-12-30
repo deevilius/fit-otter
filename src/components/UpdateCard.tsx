@@ -2,12 +2,12 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { showHint } from '../lib/update';
 import { C, F, R } from '../lib/theme';
-import { useAppStore } from '../store/useAppStore';
+import { useStorePart } from '../store/useAppStore';
 import { Button } from './ui';
 
 /** Hinweis auf eine neue Version. Geladen wird sie in den Einstellungen. */
 export function UpdateCard() {
-  const { update, updateCheck, updateDismissed, dismissUpdate } = useAppStore();
+  const { update, updateCheck, updateDismissed, dismissUpdate } = useStorePart('update', 'updateCheck', 'updateDismissed', 'dismissUpdate');
   if (!update || !showHint(update, updateCheck, updateDismissed)) return null;
   return (
     <View style={s.card}>

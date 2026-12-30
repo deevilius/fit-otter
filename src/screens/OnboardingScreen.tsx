@@ -18,7 +18,7 @@ import type { Proposal } from '../lib/planRules';
 import type { Mood } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
 import { canRemind } from '../reminders/notifier';
-import { useAppStore } from '../store/useAppStore';
+import { useAppStore, useStorePart } from '../store/useAppStore';
 
 const entries = <K extends string>(labels: Record<K, string>) => (Object.keys(labels) as K[]).map((value) => ({ value, label: labels[value] }));
 
@@ -35,7 +35,7 @@ const TARO: Partial<Record<Step, Mood>> = { why: 'ask', place: 'ready', goal: 't
 
 /** Kennenlernen beim ersten Start und Fragen für einen neuen Plan. Endet mit dem persönlichen Plan. */
 export default function OnboardingScreen() {
-  const { plan: activePlan, profile, exercises, onboarded, sets, lastTrained, proposePlan, adoptPlan, postponeOnboarding } = useAppStore();
+  const { plan: activePlan, profile, exercises, onboarded, sets, lastTrained, proposePlan, adoptPlan, postponeOnboarding } = useStorePart('plan', 'profile', 'exercises', 'onboarded', 'sets', 'lastTrained', 'proposePlan', 'adoptPlan', 'postponeOnboarding');
   const insets = useSafeAreaInsets();
   const usable = useUsableHeight();
   // Beim Übernehmen ändert sich der Stand, diese Ansicht soll dabei bleiben, wie sie ist.

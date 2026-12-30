@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,13 +8,15 @@ import { formatKg, pastDay } from '../lib/format';
 import { EVERYDAY, EXPERIENCE, JOINT, SEX, WHY } from '../lib/labels';
 import { birthYears, HEIGHT_CM, readWithin, WEIGHT_KG } from '../lib/profile';
 import { C, F, R } from '../lib/theme';
-import { useAppStore } from '../store/useAppStore';
+import { useStorePart } from '../store/useAppStore';
 
 const entries = <K extends string>(labels: Record<K, string>) => (Object.keys(labels) as K[]).map((value) => ({ value, label: labels[value] }));
 
 export default function ProfileScreen() {
-  const { profile, bodyWeights, today, saveProfile, saveBodyWeight, deleteBodyWeight, toggleJoint, toggleWhy } = useAppStore();
+  const { profile, bodyWeights, today, saveProfile, saveBodyWeight, deleteBodyWeight, toggleJoint, toggleWhy } = useStorePart('profile', 'bodyWeights', 'today', 'saveProfile', 'saveBodyWeight', 'deleteBodyWeight', 'toggleJoint', 'toggleWhy');
   const insets = useSafeAreaInsets();
+  // Von der Ernährung aus fehlen die Angaben zum Körper, die sollen dann nicht unter allem anderen stehen.
+  const bodyFirst = useLocalSearchParams<{ first?: string }>().first === 'body';
   const [removing, setRemoving] = useState(false);
   const [failed, setFailed] = useState(false);
   const save = (task: Promise<void>) => {
@@ -29,37 +32,47 @@ export default function ProfileScreen() {
   const joints = profile.joints ?? [];
   const weight = bodyWeights.at(-1);
 
+  const wants = (
+    <>
+      <Section title="Deine Ziele" support="Du kannst mehrere auswählen.">
+        <Choices options={entries(WHY)} selected={(why) => !!profile.whys?.includes(why)} onPress={(why) => save(toggleWhy(why))} />
+      </Section>
+      <Section title="Erfahrung mit Krafttraining"><Choices options={entries(EXPERIENCE)} {...choose('experience')} /></Section>
+      <Section title="Beschwerden">
+        <View style={s.chips}>
+          <Chip label="Keine" selected={profile.joints?.length === 0} onPress={() => save(saveProfile({ joints: [] }))} />
+          {entries(JOINT).map(({ value, label }) => <Chip key={value} label={label} selected={joints.includes(value)} onPress={() => save(toggleJoint(value))} />)}
+        </View>
+      </Section>
+    </>
+  );
+  const body = (
+    <>
+      <Section title="Körper" support="Für die Richtwerte unter Ernährung.">
+        <NumberField label="Größe" unit="cm" range={HEIGHT_CM} initial={profile.heightCm} onSave={(heightCm) => save(saveProfile({ heightCm }))} />
+        <NumberField key={`${weight?.date}-${weight?.kg}`} label="Gewicht" unit="kg" range={WEIGHT_KG} initial={weight?.kg ?? null} required={!!weight}
+          onSave={(kg) => { setRemoving(false); if (kg !== null) save(saveBodyWeight(kg)); }}
+          note={weight && weight.date < today ? `Zuletzt eingetragen ${pastDay(weight.date, today)}` : undefined} />
+        {weight && (
+          <View style={s.remove}>
+            <Button kind="text" label={removing ? `Eintrag ${formatKg(weight.kg)} kg wirklich löschen` : 'Letztes Gewicht löschen'}
+              onPress={() => { if (removing) save(deleteBodyWeight(weight.date)); setRemoving(!removing); }} />
+          </View>
+        )}
+        <NumberField label="Geburtsjahr" range={birthYears(today)} whole initial={profile.birthYear} onSave={(birthYear) => save(saveProfile({ birthYear }))} />
+      </Section>
+      <Section title="Geschlecht" support="Der Energiebedarf wird für Frauen und Männer verschieden berechnet."><Choices options={entries(SEX)} {...choose('sex')} /></Section>
+      <Section title="Alltag ohne Training"><Choices options={entries(EVERYDAY)} {...choose('everyday')} /></Section>
+    </>
+  );
+
   return (
     <KeyboardAvoidingView behavior="padding" style={s.screen}>
       <ScreenHeader title="Profil" />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 24 }]}>
         <Text style={s.intro}>Alles ist freiwillig und wird von selbst gespeichert. Ziele, Erfahrung und Beschwerden gelten für den nächsten Plan, dein jetziger ändert sich nicht.</Text>
         {failed && <Text style={[s.intro, { color: C.problem }]}>Das konnte nicht gespeichert werden. Versuch es noch einmal.</Text>}
-        <Section title="Deine Ziele" support="Du kannst mehrere auswählen.">
-          <Choices options={entries(WHY)} selected={(why) => !!profile.whys?.includes(why)} onPress={(why) => save(toggleWhy(why))} />
-        </Section>
-        <Section title="Erfahrung mit Krafttraining"><Choices options={entries(EXPERIENCE)} {...choose('experience')} /></Section>
-        <Section title="Beschwerden">
-          <View style={s.chips}>
-            <Chip label="Keine" selected={profile.joints?.length === 0} onPress={() => save(saveProfile({ joints: [] }))} />
-            {entries(JOINT).map(({ value, label }) => <Chip key={value} label={label} selected={joints.includes(value)} onPress={() => save(toggleJoint(value))} />)}
-          </View>
-        </Section>
-        <Section title="Körper" support="Für die Richtwerte unter Ernährung.">
-          <NumberField label="Größe" unit="cm" range={HEIGHT_CM} initial={profile.heightCm} onSave={(heightCm) => save(saveProfile({ heightCm }))} />
-          <NumberField key={`${weight?.date}-${weight?.kg}`} label="Gewicht" unit="kg" range={WEIGHT_KG} initial={weight?.kg ?? null} required={!!weight}
-            onSave={(kg) => { setRemoving(false); if (kg !== null) save(saveBodyWeight(kg)); }}
-            note={weight && weight.date < today ? `Zuletzt eingetragen ${pastDay(weight.date, today)}` : undefined} />
-          {weight && (
-            <View style={s.remove}>
-              <Button kind="text" label={removing ? `Eintrag ${formatKg(weight.kg)} kg wirklich löschen` : 'Letztes Gewicht löschen'}
-                onPress={() => { if (removing) save(deleteBodyWeight(weight.date)); setRemoving(!removing); }} />
-            </View>
-          )}
-          <NumberField label="Geburtsjahr" range={birthYears(today)} whole initial={profile.birthYear} onSave={(birthYear) => save(saveProfile({ birthYear }))} />
-        </Section>
-        <Section title="Geschlecht" support="Der Energiebedarf wird für Frauen und Männer verschieden berechnet."><Choices options={entries(SEX)} {...choose('sex')} /></Section>
-        <Section title="Alltag ohne Training"><Choices options={entries(EVERYDAY)} {...choose('everyday')} /></Section>
+        {bodyFirst ? <>{body}{wants}</> : <>{wants}{body}</>}
       </ScrollView>
     </KeyboardAvoidingView>
   );

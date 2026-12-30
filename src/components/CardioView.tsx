@@ -8,14 +8,14 @@ import { PLACE } from '../lib/labels';
 import { C, F } from '../lib/theme';
 import { elapsedSeconds, minutesOf } from '../lib/week';
 import { viewFor, type WorkoutView } from '../lib/workout';
-import { useAppStore } from '../store/useAppStore';
+import { useAppStore, useStorePart } from '../store/useAppStore';
 import { Clock } from './Clock';
 import { Taro } from './Taro';
 import { BigButton, BigStepper, useUsableHeight } from './ui';
 
 /** Ausdauertraining: Start, Uhr, Eintragen, Abschluss. Der Stand der Uhr liegt in der Datenbank. */
 export function CardioView({ viewKey, day, target, log }: { viewKey: string; day: PlanDay; target: Cardio; log: CardioLog | null }) {
-  const { startCardio, pauseCardio, finishCardio, discardCardio, changeWorkoutView } = useAppStore();
+  const { startCardio, pauseCardio, finishCardio, discardCardio, changeWorkoutView } = useStorePart('startCardio', 'pauseCardio', 'finishCardio', 'discardCardio', 'changeWorkoutView');
   const taro = finishedTaro(useUsableHeight());
   // Liegt im Store, damit Eingetipptes beim Verlassen des Bildschirms stehen bleibt.
   const form = viewFor(useAppStore((st) => st.workoutView), viewKey).cardioForm;
@@ -45,7 +45,7 @@ export function CardioView({ viewKey, day, target, log }: { viewKey: string; day
 
   const enter = (minutes: number) => setForm({ minutes: String(minutes), km: log?.distanceKm ? formatKg(log.distanceKm) : '' });
   const discard = (label: string) => (
-    <BigButton key={discarding ? 'wirklich' : 'verwerfen'} kind="text" label={discarding ? `Wirklich ${label.toLowerCase()}?` : label}
+    <BigButton key={discarding ? 'wirklich' : 'verwerfen'} careful={discarding} kind="text" label={discarding ? `Wirklich ${label.toLowerCase()}?` : label}
       onPress={async () => { if (discarding) await attempt(discardCardio); else setDiscarding(true); }} />
   );
   const error = failed && <Text style={[s.support, { color: C.problem }]}>Das konnte nicht gespeichert werden. Versuch es noch einmal.</Text>;

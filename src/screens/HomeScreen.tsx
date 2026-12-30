@@ -8,10 +8,10 @@ import { longDate } from '../lib/format';
 import { moodFor } from '../lib/taro';
 import { nutritionStatus, profileStatus, progressStatus, trainingStatus } from '../lib/modules';
 import { C, F } from '../lib/theme';
-import { useAppStore, useNeeds, useTodayState } from '../store/useAppStore';
+import { useNeeds, useTodayState, useStorePart } from '../store/useAppStore';
 
 export default function HomeScreen() {
-  const { onboarded, postponed, today, lastTrained, pain, profile, restSeconds } = useAppStore();
+  const { onboarded, postponed, today, lastTrained, pain, profile, restSeconds } = useStorePart('onboarded', 'postponed', 'today', 'lastTrained', 'pain', 'profile', 'restSeconds');
   const insets = useSafeAreaInsets();
   const state = useTodayState();
   const needs = useNeeds();

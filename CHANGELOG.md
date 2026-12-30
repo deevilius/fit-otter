@@ -4,6 +4,11 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Gewicht und Wiederholungen schneller einstellen: Halt Plus oder Minus gedrückt, dann läuft die Zahl weiter
+- Die App reagiert flotter: Große Tasten nehmen den nächsten Tipp früher an, und jede Taste zeigt sofort, dass du sie getroffen hast
+- Neue Übungen lernst du mit einem Tipp weniger kennen: Beide Fragen im Selbst-Check stehen jetzt zusammen auf einem Bildschirm
+- Trainingsseite aufgeräumt: „Nur 5 Minuten“ steht jetzt bei „Kürzer“ und „Leichter“, das Wochenziel direkt unter dem Training und alles Weitere in einer Karte
+- Aus „Ernährung“ kommst du im Profil direkt zu den Angaben, die dafür fehlen
 - Mehrere Ziele: Bei „Was wünschst du dir?“ und im Profil kannst du jetzt mehr als eine Antwort auswählen, etwa Rücken stärken und Abnehmen. Dein bisheriges Ziel bleibt gewählt
 - 16 neue Übungen mit Figur und Anleitung. Ohne Geräte: Wandsitz, Stufensteigen, Ausfallschritt auf der Stelle, Beinheben im Vierfüßlerstand, umgekehrte Crunches und Bärenstütz. Mit Kurzhanteln: Drücken am Boden, vorgebeugtes Rudern, Beckenheben, Hammercurls, Frontheben, Trizeps-Kickbacks und Wadenheben. Im Studio: Latziehen mit gestreckten Armen, Wadenheben im Sitzen und Rückenstrecker
 - Auch Bizepscurls, Trizepsübungen, Crunches und Wadenheben ohne Gerät macht die Figur jetzt vor. Damit kommen Arme und Waden auch in neue Pläne für den Einstieg

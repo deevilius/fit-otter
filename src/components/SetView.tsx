@@ -86,7 +86,7 @@ export function SetView({ item, setNumber, count, logged, last, start, draft, on
             const selected = n === setNumber;
             return (
               <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Satz ${n}${checked ? ', erledigt' : ''}`} accessibilityState={{ selected }}
-                onPress={() => onSelect(n)} style={[s.dot, checked && s.dotDone, selected && s.dotOn]}>
+                onPress={() => onSelect(n)} style={({ pressed }) => [s.dot, checked && s.dotDone, selected && s.dotOn, pressed && { opacity: 0.6 }]}>
                 {checked ? <Check size={20} color={selected ? C.onAccent : C.ink} />
                   : <Text style={[s.dotText, selected && { color: C.onAccent }]} maxFontSizeMultiplier={1.2}>{n}</Text>}
               </Pressable>

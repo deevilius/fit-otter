@@ -8,14 +8,14 @@ import { EQUIPMENT, MUSCLE } from '../lib/labels';
 import { isHold, sameCount, usualReps } from '../lib/ladders';
 import { fitsPlace, strengthPlace } from '../lib/planRules';
 import { C, F, R } from '../lib/theme';
-import { useAppStore } from '../store/useAppStore';
+import { useStorePart } from '../store/useAppStore';
 import { Button, NumberWell } from './ui';
 
 const whole = (n: number | null): n is number => n !== null && Number.isInteger(n) && n > 0;
 
 /** Bearbeitet eine geplante Übung oder legt eine neue an (item = null). */
 export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExercise | null; onClose: () => void }) {
-  const { exercises, savePlanExercise, addPlanExercise, removePlanExercise } = useAppStore();
+  const { exercises, savePlanExercise, addPlanExercise, removePlanExercise } = useStorePart('exercises', 'savePlanExercise', 'addPlanExercise', 'removePlanExercise');
   const insets = useSafeAreaInsets();
   const [exercise, setExercise] = useState<Exercise | null>(item?.exercise ?? null);
   const [picking, setPicking] = useState(item === null);

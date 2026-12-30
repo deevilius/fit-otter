@@ -46,7 +46,7 @@ Die Erfahrung wird nicht gefragt. Alle starten leicht, vorhandene Angaben und Ge
 
 ### 3. Übungen lernen
 - **Kennenlernen** vor dem ersten Satz: Figur ansehen, drei Schritte, häufigster Fehler, ein paar Proben.
-- **Selbst-Check** danach: zwei Ja/Nein-Fragen („Bleiben die Fersen am Boden?“), bei Nein ein Tipp. Dann „zu leicht / passt / zu schwer“, die Stufe ändert sich sofort.
+- **Selbst-Check** danach: zwei Fragen auf einem Bildschirm („Blieben die Fersen am Boden?“), bei „Nicht ganz“ kommen die Tipps dazu. Dann „zu leicht / passt / zu schwer“, die Stufe ändert sich sofort.
 - Ab dem zweiten Mal läuft nur die Figur mit einem Merksatz. „Wie geht das?“ öffnet alles wieder.
 - **Leitern:** z. B. Liegestütz an der Wand, am Tisch, auf Knien, am Boden. Zweimal das obere Ziel geschafft und nicht „schwer“: Taro schlägt die nächste Stufe vor, du entscheidest. An Geräten steigt wie bisher das Gewicht.
 - **Halteübungen** wie der Unterarmstütz laufen auf Zeit.

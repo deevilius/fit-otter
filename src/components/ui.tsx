@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatKg, parseNumber } from '../lib/format';
 import { C, F, R } from '../lib/theme';
@@ -14,7 +14,7 @@ export function useUsableHeight() {
 
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[s.chip, selected && s.chipOn]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [s.chip, selected && s.chipOn, pressed && s.pressed]}>
       <Text style={[s.action, selected && { color: C.onAccent }]}>{label}</Text>
     </Pressable>
   );
@@ -32,16 +32,18 @@ export function Button({ label, onPress, kind = 'primary', disabled = false, com
 }
 
 /** So lange reagiert eine große Taste nach dem Erscheinen nicht, in ms. */
-const GUARD_MS = 600;
+const GUARD_MS = 350;
+/** Länger, wo ein versehentlicher Tipp etwas löscht oder eine Antwort einträgt, die man noch gar nicht gelesen hat. */
+const CAREFUL_MS = 600;
 
 /**
  * Sperrt eine Taste kurz nach dem Erscheinen und während des Speicherns. Im Training wechselt nach jedem Tipp die Ansicht,
  * und ein doppelter Tipp soll nicht die Taste treffen, die dort gerade erst erscheint.
  */
-export function useGuardedPress(onPress: () => void | Promise<void>) {
+export function useGuardedPress(onPress: () => void | Promise<void>, careful = false) {
   const readyAt = useRef(Infinity);
   const busy = useRef(false);
-  useEffect(() => { readyAt.current = Date.now() + GUARD_MS; }, []);
+  useEffect(() => { readyAt.current = Date.now() + (careful ? CAREFUL_MS : GUARD_MS); }, [careful]);
   return async () => {
     if (busy.current || Date.now() < readyAt.current) return;
     busy.current = true;
@@ -54,10 +56,10 @@ export function useGuardedPress(onPress: () => void | Promise<void>) {
 }
 
 /** Große Taste fürs Training, gegen Doppeltipps gesperrt. */
-export function BigButton({ label, onPress, kind = 'primary', disabled = false, picture }: {
-  label: string; onPress: () => void | Promise<void>; kind?: 'primary' | 'plain' | 'text'; disabled?: boolean; picture?: ReactNode;
+export function BigButton({ label, onPress, kind = 'primary', disabled = false, picture, careful }: {
+  label: string; onPress: () => void | Promise<void>; kind?: 'primary' | 'plain' | 'text'; disabled?: boolean; picture?: ReactNode; careful?: boolean;
 }) {
-  const press = useGuardedPress(onPress);
+  const press = useGuardedPress(onPress, careful);
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={press}
       style={({ pressed }) => [kind === 'text' ? s.text : s.big, kind === 'plain' && s.bigPlain, picture != null && s.bigPictured, disabled && s.disabled, pressed && s.pressed]}>
@@ -67,10 +69,12 @@ export function BigButton({ label, onPress, kind = 'primary', disabled = false, 
   );
 }
 
-/** Karte mit Symbol, die zu etwas Weiterem führt. */
-export function LinkRow({ icon, label, support, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; support?: string; onPress: () => void }) {
+/** Karte mit Symbol, die zu etwas Weiterem führt. In einer `LinkGroup` ist sie mit `grouped` eine Zeile der gemeinsamen Karte. */
+export function LinkRow({ icon, label, support, onPress, grouped = false }: {
+  icon: ComponentProps<typeof Ionicons>['name']; label: string; support?: string; onPress: () => void; grouped?: boolean;
+}) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.linkRow, pressed && s.pressed]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.linkRow, grouped && s.linkGrouped, pressed && s.pressed]}>
       <Ionicons name={icon} size={22} color={C.accent} />
       <View style={s.rowText}>
         <Text style={s.action}>{label}</Text>
@@ -80,6 +84,9 @@ export function LinkRow({ icon, label, support, onPress }: { icon: ComponentProp
     </Pressable>
   );
 }
+
+/** Mehrere `LinkRow` in einer Karte, für alles, was neben der Hauptsache steht. */
+export const LinkGroup = ({ children }: { children: ReactNode }) => <View style={s.linkGroup}>{children}</View>;
 
 /** Zeile zum Antippen in einer Auswahl, mit Haken für Erledigtes. `note` nennt, was daran geändert ist. Bei `multi` lassen sich mehrere anhaken. */
 export function BigRow({ label, note, onPress, selected = false, done = false, multi = false }: { label: string; note?: string; onPress: () => void; selected?: boolean; done?: boolean; multi?: boolean }) {
@@ -150,6 +157,30 @@ export const Check = ({ size, color }: { size: number; color: string }) => (
   }} />
 );
 
+/** Wartezeit bis zum Wiederholen beim Gedrückthalten und Abstand der Schritte danach, in ms. */
+const HOLD_MS = 500;
+const REPEAT_MS = 110;
+
+/** Minus oder Plus. Ein Tipp ist ein Schritt, gedrückt halten läuft weiter. */
+function StepKey({ label, icon, size, style, onStep }: { label: string; icon: 'remove' | 'add'; size: number; style: StyleProp<ViewStyle>; onStep: () => void }) {
+  const step = useRef(onStep);
+  useEffect(() => { step.current = onStep; });
+  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const stop = () => clearInterval(timer.current);
+  useEffect(() => () => clearInterval(timer.current), []);
+  const run = () => {
+    stop();
+    step.current();
+    timer.current = setInterval(() => step.current(), REPEAT_MS);
+  };
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onStep} onLongPress={run} delayLongPress={HOLD_MS} onPressOut={stop}
+      style={({ pressed }) => [style, pressed && s.pressed]}>
+      <Ionicons name={icon} size={size} color={C.ink} />
+    </Pressable>
+  );
+}
+
 const stepped = (value: string, delta: number, min: number) => formatKg(Math.max(min, (parseNumber(value) ?? min) + delta));
 
 /** Zahl zwischen zwei sehr großen Tasten. Tippen auf die Zahl öffnet die Zifferntastatur. */
@@ -157,10 +188,7 @@ export function BigStepper({ name, unit, value, onChange, step, min = 0, valid, 
   placeholder?: string; name: string; unit: string; value: string; onChange: (text: string) => void; step: number; min?: number; valid: boolean; compact?: boolean; tight?: boolean;
 }) {
   const key = (icon: 'remove' | 'add', label: string, delta: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${name} ${label}`} onPress={() => onChange(stepped(value, delta, min))}
-      style={({ pressed }) => [s.bigKey, compact && { height: 72 }, pressed && s.pressed]}>
-      <Ionicons name={icon} size={40} color={C.ink} />
-    </Pressable>
+    <StepKey label={`${name} ${label}`} icon={icon} size={40} style={[s.bigKey, compact && { height: 72 }]} onStep={() => onChange(stepped(value, delta, min))} />
   );
   return (
     <View style={s.stepper}>
@@ -186,14 +214,8 @@ export function NumberWell({ label, value, onChange, step, min = 0, valid }: {
       <TextInput style={[s.wellValue, !valid && { color: C.problem }]} value={value} onChangeText={onChange} inputMode="decimal"
         selectTextOnFocus maxLength={6} maxFontSizeMultiplier={1.1} accessibilityLabel={label} />
       <View style={s.keys}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${label} verringern`} onPress={() => change(-step)}
-          style={({ pressed }) => [s.key, pressed && s.pressed]}>
-          <Ionicons name="remove" size={28} color={C.ink} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${label} erhöhen`} onPress={() => change(step)}
-          style={({ pressed }) => [s.key, pressed && s.pressed]}>
-          <Ionicons name="add" size={28} color={C.ink} />
-        </Pressable>
+        <StepKey label={`${label} verringern`} icon="remove" size={28} style={s.key} onStep={() => change(-step)} />
+        <StepKey label={`${label} erhöhen`} icon="add" size={28} style={s.key} onStep={() => change(step)} />
       </View>
     </View>
   );
@@ -228,6 +250,8 @@ const s = StyleSheet.create({
   bigRowOn: { borderColor: C.accent },
   bigRowNote: { color: C.highlight, fontFamily: F.semi, fontSize: 14, lineHeight: 20 },
   linkRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderRadius: R.surface, backgroundColor: C.surface },
+  linkGroup: { gap: 1, borderRadius: R.surface, overflow: 'hidden', backgroundColor: C.rule },
+  linkGrouped: { borderRadius: 0 },
   rowText: { flex: 1, minWidth: 0 },
   bigRowText: { color: C.ink, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },

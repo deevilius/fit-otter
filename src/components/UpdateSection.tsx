@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { C, F } from '../lib/theme';
 import { noteEntries, type AppUpdate } from '../lib/update';
-import { useAppStore } from '../store/useAppStore';
+import { useStorePart } from '../store/useAppStore';
 import { downloadUpdate, installedCode, installUpdate, isDownloaded } from '../update/updater';
 import { Choices, Section } from './Choices';
 import { DownloadProgress } from './DownloadProgress';
@@ -14,7 +14,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Installierte Version, Suche nach einer neuen und deren Installation. */
 export function UpdateSection() {
-  const { update, updateCheck, setUpdateCheck, checkForUpdate } = useAppStore();
+  const { update, updateCheck, setUpdateCheck, checkForUpdate } = useStorePart('update', 'updateCheck', 'setUpdateCheck', 'checkForUpdate');
   const [searching, setSearching] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

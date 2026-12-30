@@ -92,7 +92,7 @@ Unter 18 Jahren gibt es keine Richtwerte. Bekannt ist nur das Geburtsjahr, desha
 
 ## Training
 
-`src/screens/TodayScreen.tsx` zeigt immer nur eine Ansicht: Satz, „Wie war’s?“, Pause oder Abschluss. Der Hauptknopf liegt überall an derselben Stelle, deshalb reagiert `BigButton` nach jedem Wechsel 600 ms nicht. Die Antwort auf „Wie war’s?“ steht als RIR in `workout_logs` (Leicht 4, Genau richtig 2, Schwer 0). Pause, „Wie war’s?“ und zusätzliche Sätze liegen als `workoutView` im Store, damit sie beim Verlassen des Bildschirms erhalten bleiben. Sie leben nur im Speicher. Die Länge der Pause steht in den Einstellungen, ohne Auswahl gilt `REST_SECONDS`.
+`src/screens/TodayScreen.tsx` zeigt immer nur eine Ansicht: Satz, „Wie war’s?“, Pause oder Abschluss. Der Hauptknopf liegt überall an derselben Stelle, deshalb reagiert `BigButton` nach jedem Wechsel 350 ms nicht, mit `careful` 600 ms (Antworten auf „Wie war’s?“ und endgültiges Löschen). Bildschirme lesen den Store mit `useStorePart(…)` und nennen ihre Felder. Ohne Auswahl zeichnen bei jedem Tipp auf Plus oder Minus auch alle verdeckten Bildschirme neu. Die Antwort auf „Wie war’s?“ steht als RIR in `workout_logs` (Leicht 4, Genau richtig 2, Schwer 0). Pause, „Wie war’s?“ und zusätzliche Sätze liegen als `workoutView` im Store, damit sie beim Verlassen des Bildschirms erhalten bleiben. Sie leben nur im Speicher. Die Länge der Pause steht in den Einstellungen, ohne Auswahl gilt `REST_SECONDS`.
 
 ## Aussehen
 

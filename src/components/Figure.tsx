@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedProps, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
@@ -307,7 +307,7 @@ const HANDLE = shape('M0 -1L0 10');
  * Eine Menschfigur, die eine Übung in Schleife vormacht. Mit `still` und ohne Animationen im System steht sie in der
  * Endstellung.
  */
-export function Figure({ move, label, height, still = false }: { move: FigureMove; label: string; height: number; still?: boolean }) {
+export const Figure = memo(function Figure({ move, label, height, still = false }: { move: FigureMove; label: string; height: number; still?: boolean }) {
   const reduced = useReducedMotion() || still;
   const focused = useIsFocused();
   const progress = useSharedValue(reduced ? 1 : 0);
@@ -350,4 +350,4 @@ export function Figure({ move, label, height, still = false }: { move: FigureMov
       </Svg>
     </View>
   );
-}
+});

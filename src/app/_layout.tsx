@@ -7,10 +7,10 @@ import { useEffect } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/ui';
 import { C, F } from '../lib/theme';
-import { useAppStore } from '../store/useAppStore';
+import { useStorePart } from '../store/useAppStore';
 
 export default function Layout() {
-  const { status, error, init, refreshDate } = useAppStore();
+  const { status, error, init, refreshDate } = useStorePart('status', 'error', 'init', 'refreshDate');
   const [fontsLoaded, fontError] = useFonts({ Fredoka_600SemiBold, PublicSans_400Regular });
 
   useEffect(() => {

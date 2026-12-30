@@ -6,7 +6,7 @@ import type { Exercise, Joint, PlanDay, PlanExercise } from '../db/types';
 import { choicesFor, placeToday, setupOf } from '../lib/daySetup';
 import { EQUIPMENT, JOINT, MUSCLE, PLACE } from '../lib/labels';
 import { C, F, R } from '../lib/theme';
-import { useAppStore } from '../store/useAppStore';
+import { useStorePart } from '../store/useAppStore';
 import { Sheet } from './Sheet';
 import { BigRow } from './ui';
 
@@ -14,7 +14,7 @@ import { BigRow } from './ui';
 export function SwapSheet({ planned, item, onSwapped, onClose }: {
   planned: PlanDay; item: PlanExercise; onSwapped?: (exerciseId: string) => void; onClose: () => void;
 }) {
-  const { plan, exercises, changes, profile, pain, chooseToday } = useAppStore();
+  const { plan, exercises, changes, profile, pain, chooseToday } = useStorePart('plan', 'exercises', 'changes', 'profile', 'pain', 'chooseToday');
   const [failed, setFailed] = useState(false);
   const busy = useRef(false);
   if (!plan) return null;
