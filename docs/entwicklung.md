@@ -70,7 +70,7 @@ Gescannt wird mit `expo-camera`. Den Code liest ML Kit auf dem Gerät. `plugins/
 
 ## Module
 
-Die Startseite (`src/screens/HomeScreen.tsx`) zeigt je Modul eine Kachel mit einer Statuszeile aus `src/lib/modules.ts`. Ein neues Modul braucht eine Route, einen Bildschirm mit `ScreenHeader` und eine Kachel. Es erscheinen nur Module, die funktionieren.
+Die Startseite (`src/screens/HomeScreen.tsx`) zeigt je Modul eine Kachel mit einer Statuszeile aus `src/lib/modules.ts`. Ein neues Modul braucht eine Route, einen Bildschirm mit `ScreenHeader` und eine Kachel. Es erscheinen nur Module, die funktionieren. Darunter führt der Startknopf (`startAction`) direkt ins Training, solange heute noch etwas offen ist.
 
 Taros Weltreise (Postkarten und Outfits) und die Stimme im Training wurden nach 0.6.0 zurückgebaut, der Code steht im Git-Verlauf bei Tag `v0.6.0`. Die Tabelle `reached_weeks` und die Spalten `seen_stops`, `seen_outfits`, `outfit` und `voice` in `settings` bleiben ungenutzt in der Datenbank.
 

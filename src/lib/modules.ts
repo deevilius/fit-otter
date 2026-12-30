@@ -19,6 +19,12 @@ export function trainingStatus({ day, resting, begun, finished }: TodayState): s
   return begun ? `Läuft gerade: ${day.name}` : `Heute: ${day.name}`;
 }
 
+/** Text des Startknopfs. Er fehlt, wenn heute alles geschafft ist oder es nichts zu trainieren gibt. */
+export function startAction({ begun, finished, empty }: { begun: boolean; finished: boolean; empty: boolean }): string | null {
+  if (finished || empty) return null;
+  return begun ? 'Training fortsetzen' : 'Training starten';
+}
+
 export function profileStatus(profile: Profile): string {
   const { whys } = profile;
   if (whys?.length) return whys.length === 1 ? WHY[whys[0]] : `${whys.length} Ziele`;

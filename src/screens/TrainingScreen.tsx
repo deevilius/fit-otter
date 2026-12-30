@@ -13,6 +13,7 @@ import type { DaySetup } from '../db/types';
 import { canChoose, placeToday, setupOf, sharedOf, usualPlace } from '../lib/daySetup';
 import { longDate, pastDay, weekOf } from '../lib/format';
 import { ACTIVITY, JOINT, MINI_NAME, PLACE } from '../lib/labels';
+import { startAction } from '../lib/modules';
 import { longBreak } from '../lib/reminders';
 import { moodFor } from '../lib/taro';
 import { enduranceTip } from '../lib/onboarding';
@@ -56,7 +57,7 @@ export default function TrainingScreen() {
 
   const title = finished ? 'Geschafft für heute!' : begun ? 'Weiter geht’s!' : firstTime ? 'Willkommen!' : comeback ? 'Schön, dass du da bist!' : resting ? 'Heute darf Pause sein'
     : movedToday.length > 0 ? 'Gut gemacht!' : 'Bereit fürs Training?';
-  const action = empty ? 'Plan öffnen' : finished ? 'Training ansehen' : begun ? 'Training fortsetzen' : 'Training starten';
+  const action = empty ? 'Plan öffnen' : startAction({ begun, finished, empty }) ?? 'Training ansehen';
 
   const attempt = async (task: () => Promise<void>) => {
     try {

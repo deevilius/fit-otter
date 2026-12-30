@@ -737,13 +737,13 @@ export function useToday() {
 }
 
 /** Wie weit das heutige Training ist. */
-export function useTodayState(): TodayState | null {
+export function useTodayState(): (TodayState & { empty: boolean }) | null {
   const { sets, cardio, today, lastStrength, trainedDates } = useStorePart('sets', 'cardio', 'today', 'lastStrength', 'trainedDates');
   const day = useToday();
   if (!day) return null;
   const begun = sets.length > 0 || cardio !== null;
   return {
-    day, begun, resting: !begun && restSuggested(today, lastStrength, trainedDates),
+    day, begun, empty: !day.cardio && day.exercises.length === 0, resting: !begun && restSuggested(today, lastStrength, trainedDates),
     finished: day.cardio ? !!cardio?.finished : day.exercises.length > 0 && !nextOpenSet(day.exercises, sets, {}),
   };
 }

@@ -21,7 +21,7 @@ Fitaroo soll normalen Leuten die Unsicherheit nehmen, die ohne Vorwissen anfange
 | Motivation | Taro als Trainingspartner und das Wochenziel. Weltreise und Outfits sind zurückgebaut, frühestens später |
 | Ablauf | Geführt, ein Tipp pro Satz, ohne Sprachansagen |
 | Erinnerung | Nur mit Zustimmung, wenn die Woche knapp wird |
-| Bestand | Kacheln, Weg über „Training“ und Ernährung bleiben. KI raus, Essensfotos geparkt |
+| Bestand | Kacheln, Weg über „Training“ und Ernährung bleiben. Seit 30.12.2026 führt zusätzlich ein Startknopf auf der Startseite direkt ins Training. KI raus, Essensfotos geparkt |
 
 ## So funktioniert die App
 
