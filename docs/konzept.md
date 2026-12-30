@@ -90,7 +90,7 @@ Der Neustart erscheint als **ein** Release mit Paket 1. Entwickelt wird in Pull 
 6. **Taros Weltreise.** (in 0.6.0 umgesetzt, danach zurückgebaut) Route, Bildschirm und Kachel. `src/lib/journey.ts` berechnet den Ort aus dem Verlauf, bisherige Trainings zählen mit. Outfits als Ebene in `Taro.tsx`.
 7. **Erinnerungen.** (umgesetzt) `expo-notifications`, nur lokal, mit Schalter in den Einstellungen. Die Stimme im Training kam in 0.6.0 dazu und ist wieder ausgebaut, weil sie störte.
 8. **Zusammen trainieren.** (umgesetzt) Gleiches Training auf zwei Handys per QR-Code, für heute oder als ganzer Plan. Gewichte und Stufen bleiben bei der Person.
-9. **Release** erst, wenn Deevi es ausdrücklich verlangt. Im selben Schritt fallen in `scripts/downloadPage.mjs` der KI-Abschnitt und der Hinweis auf den Beispielplan weg. Beim nächsten Release außerdem das Bild `start.webp` samt Bildtext neu aufnehmen (zeigt noch die Weltreise) und „30 Übungen“ anpassen. Früher nicht: Die Seite geht mit jedem Merge online und muss zur veröffentlichten Version passen.
+9. **Release** erst, wenn Deevi es ausdrücklich verlangt. Im selben Schritt fallen in `scripts/downloadPage.mjs` der KI-Abschnitt und der Hinweis auf den Beispielplan weg. Bilder und Zahlen der Seite passt du erst beim Release an: Die Seite geht mit jedem Merge online und muss zur veröffentlichten Version passen.
 
 **Datenbank** (Skill `db-migration`, nur anhängen): Wiederholungen oder Sekunden je Übung, aktuelle Stufe je Leiter, Kennenlernen erledigt, Warum, Orte und Minuten im Profil, freie Bewegung, erreichte Wochenziele mit Outfit, Onboarding erledigt, Stimme und Erinnerung.
 

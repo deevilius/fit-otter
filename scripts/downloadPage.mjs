@@ -15,14 +15,14 @@ const list = (notes) =>
 
 /** Bilder aus der App, sie liegen in assets/web. */
 const SHOTS = [
-  ['start', 'Startseite mit Training, Weltreise, Fortschritt, Ernährung, Profil und Einstellungen', 'Alles auf einen Blick'],
+  ['start', 'Startseite mit dem heutigen Training, der Woche und einem großen Startknopf', 'Alles auf einen Blick'],
   ['uebung', 'Eine Figur zeigt die Übung „Arme heben in Bauchlage“, darunter drei Schritte', 'So geht die Übung'],
   ['satz', 'Ein Satz mit großen Tasten für die Wiederholungen', 'Immer nur eine Übung'],
 ];
 
 const FEATURES = [
   ['Für den Anfang gemacht', 'Vier kurze Fragen, und dein Plan steht: im Studio, zu Hause oder beides, auch ganz ohne Geräte. Vorwissen brauchst du nicht.'],
-  ['Übungen verstehen', 'Eine bewegte Figur macht 30 Übungen vor, dazu drei Schritte und der häufigste Fehler. Ist eine Übung zu leicht oder zu schwer, wechselst du die Stufe.'],
+  ['Übungen verstehen', 'Eine bewegte Figur macht alle 73 Übungen vor, dazu drei Schritte und der häufigste Fehler. Ist eine Übung zu leicht oder zu schwer, wechselst du die Stufe.'],
   ['Passt zu deinem Tag', 'Kürzer, leichter, woanders oder etwas zwickt? Ein Tipp genügt. An schlechten Tagen reichen fünf Minuten.'],
   ['Ein Ziel für die Woche', 'Du legst fest, an wie vielen Tagen du dich bewegst. Welche das sind, ist egal, und auch ein Spaziergang zählt.'],
   ['Fortschritt und Ernährung', 'Dein Verlauf entsteht von selbst. Dazu gibt es grobe Richtwerte für Kalorien und Eiweiß, nur für Erwachsene.'],
