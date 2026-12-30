@@ -25,11 +25,15 @@ export function hush(): void {
   Speech.stop().catch(() => {});
 }
 
-export async function findGermanVoice(): Promise<boolean> {
+/**
+ * Sucht eine deutsche Stimme. 'broken', wenn die Sprachausgabe nicht antwortet: Baut Android die Ansicht neu auf, beendet
+ * expo-speech sie und startet sie erst mit der App wieder.
+ */
+export async function findGermanVoice(): Promise<boolean | 'broken'> {
   try {
     return hasGermanVoice(await Speech.getAvailableVoicesAsync());
   } catch (e) {
     console.warn('Die Stimmen konnten nicht gelesen werden.', e);
-    return false;
+    return 'broken';
   }
 }

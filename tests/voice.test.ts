@@ -3,9 +3,10 @@ import { afterRest, hasGermanVoice, holdLine, introLine, setLine } from '../src/
 
 describe('Ansagen', () => {
   it('nennt Übung und Merksatz nur beim ersten Satz', () => {
-    expect(setLine('Liegestütz', 1, 'Mach dich steif wie ein Brett.')).toBe('Liegestütz. Mach dich steif wie ein Brett.');
-    expect(setLine('Bankdrücken', 1)).toBe('Bankdrücken.');
-    expect(afterRest(setLine('Liegestütz', 2, 'Mach dich steif wie ein Brett.'))).toBe('Weiter geht’s. Satz 2.');
+    expect(setLine('Liegestütz', 1, 'Mach dich steif wie ein Brett.', false)).toBe('Liegestütz. Mach dich steif wie ein Brett.');
+    expect(setLine('Bankdrücken', 1, undefined, false)).toBe('Bankdrücken.');
+    expect(setLine('Liegestütz', 2, 'Mach dich steif wie ein Brett.', false)).toBe('Liegestütz, Satz 2.');
+    expect(afterRest(setLine('Liegestütz', 2, 'Mach dich steif wie ein Brett.', true))).toBe('Weiter geht’s. Satz 2.');
     expect(introLine('Kniebeuge')).toBe('Neu für dich: Kniebeuge.');
   });
 

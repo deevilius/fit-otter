@@ -89,11 +89,11 @@ interface AppState {
   /** Stimme im Training eingeschaltet. */
   voice: boolean;
   /** Gibt es eine deutsche Stimme? Null, solange niemand nachgesehen hat. */
-  voiceFound: boolean | null;
+  voiceFound: boolean | 'broken' | null;
   /** Ans Wochenziel erinnern. Null, solange niemand gefragt wurde. */
   remind: boolean | null;
-  /** Das Handy erlaubt Benachrichtigungen. */
-  remindAllowed: boolean;
+  /** Das Handy erlaubt Benachrichtigungen. Null, solange das nicht bekannt ist. */
+  remindAllowed: boolean | null;
 
   /** Neuere Version der App, falls eine gefunden wurde. */
   update: AppUpdate | null;
@@ -270,6 +270,9 @@ export const useAppStore = create<AppState>((set, get) => {
     await isAllowed().then((remindAllowed) => set({ remindAllowed })).catch((e) => console.warn('Die Erlaubnis für Erinnerungen ist unbekannt.', e));
   }
 
+  /** Zählt die Tipps auf Erinnerungen. Die Frage nach Erlaubnis dauert, danach gilt nur der letzte. */
+  let remindTaps = 0;
+
   async function reloadSets() {
     const { plan, today, dayIndex } = get();
     if (!plan) return;
@@ -349,7 +352,7 @@ export const useAppStore = create<AppState>((set, get) => {
     voice: true,
     voiceFound: null,
     remind: null,
-    remindAllowed: false,
+    remindAllowed: null,
     update: null,
     updateCheck: true,
     updateDismissed: null,
@@ -401,7 +404,9 @@ export const useAppStore = create<AppState>((set, get) => {
     checkVoice: async () => set({ voiceFound: await findGermanVoice() }),
 
     setRemind: async (on) => {
-      const remindAllowed = on && await askPermission();
+      const tap = ++remindTaps;
+      const remindAllowed = on ? await askPermission() : null;
+      if (tap !== remindTaps) return;
       await enqueue(async () => settings.setRemind(await getDb(), on));
       set({ remind: on, remindAllowed });
     },
@@ -661,14 +666,19 @@ let planned: string | null = null;
 let planning: Promise<unknown> = Promise.resolve();
 useAppStore.subscribe(({ status, remind, remindAllowed, plan, today, trainedDates, lastTrained }) => {
   if (!canRemind || status !== 'ready') return;
-  const on = !!remind && remindAllowed && plan !== null;
+  // Was schon geplant ist, bleibt stehen, bis die Erlaubnis bekannt ist.
+  if (remind && remindAllowed === null) return;
+  const on = remind && remindAllowed && plan !== null;
   const basis = on ? { today, goal: plan.targetDaysPerWeek, trainedDates, lastTrained, planCreatedOn: plan.createdOn } : null;
   const key = JSON.stringify(basis);
   if (key === planned) return;
   planned = key;
   // Nacheinander, sonst löscht ein Lauf, was der andere gerade geplant hat.
   planning = planning.then(() => replaceReminders(basis ? planReminders({ ...basis, hour: new Date().getHours() }) : []))
-    .catch((e) => console.warn('Die Erinnerungen konnten nicht geplant werden.', e));
+    .catch((e) => {
+      console.warn('Die Erinnerungen konnten nicht geplant werden.', e);
+      planned = null; // Bei der nächsten Änderung noch einmal versuchen.
+    });
 });
 
 /** Der gewählte Trainingstag, wie er heute gilt: mit Anpassungen und allen schon gemachten Sätzen. */

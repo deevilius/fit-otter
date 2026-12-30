@@ -2,9 +2,11 @@
 export const hasGermanVoice = (voices: { identifier: string; language: string }[]) =>
   voices.some((v) => /^(de|deu|ger)([-_]|$)/i.test(v.language) && !v.identifier.endsWith('-network'));
 
-/** Ansage, wenn ein Satz dran ist. Den Merksatz gibt es nur beim ersten Satz einer Übung. */
-export const setLine = (name: string, setNumber: number, cue?: string) =>
-  (setNumber > 1 ? `Satz ${setNumber}.` : cue ? `${name}. ${cue}` : `${name}.`);
+/** Ansage, wenn ein Satz dran ist. Den Merksatz gibt es nur beim ersten Satz. `same`: Die Übung wurde gerade schon genannt. */
+export function setLine(name: string, setNumber: number, cue: string | undefined, same: boolean): string {
+  if (setNumber > 1) return same ? `Satz ${setNumber}.` : `${name}, Satz ${setNumber}.`;
+  return cue ? `${name}. ${cue}` : `${name}.`;
+}
 
 /** Ansage, wenn eine Übung zum ersten Mal kommt. */
 export const introLine = (name: string) => `Neu für dich: ${name}.`;

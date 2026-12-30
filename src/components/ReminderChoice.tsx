@@ -26,7 +26,7 @@ export function ReminderSection() {
   return (
     <Section title="Ans Wochenziel erinnern" support={REMIND_TEXT}>
       <Choices options={[{ value: 'on', label: 'An' }, { value: 'off', label: 'Aus' }]} selected={(v) => (v === 'on') === !!remind} onPress={(v) => void choose(v === 'on')} />
-      {remind && !remindAllowed && (
+      {remind && remindAllowed === false && (
         <View>
           <Text style={s.problem} accessibilityLiveRegion="polite">Dein Handy erlaubt Fitaroo keine Benachrichtigungen. Solange kommt keine Erinnerung.</Text>
           <Button kind="text" label="Einstellungen des Handys öffnen" onPress={() => { Linking.openSettings().catch(() => setFailed(true)); }} />

@@ -38,12 +38,13 @@ function VoiceSection() {
   useEffect(() => { void checkVoice(); }, [checkVoice]);
   const choose = async (on: boolean) => {
     await setVoice(on);
-    if (on && voiceFound) await say('Hallo! So klinge ich im Training.');
+    if (on && voiceFound === true) await say('Hallo! So klinge ich im Training.');
   };
   return (
     <Section title="Stimme im Training" support="Nennt Übung und Merksatz, zählt beim Halten mit und meldet das Ende der Pause.">
       <Choices options={[{ value: 'on', label: 'An' }, { value: 'off', label: 'Aus' }]} selected={(v) => (v === 'on') === voice}
         onPress={(v) => { choose(v === 'on').catch((e) => console.warn('Die Stimme konnte nicht umgeschaltet werden.', e)); }} />
+      {voice && voiceFound === 'broken' && <Text style={s.text}>Die Sprachausgabe antwortet nicht. Schließ Fitaroo ganz und öffne es noch einmal.</Text>}
       {voice && voiceFound === false && (
         <Text style={s.text}>Auf diesem Gerät fehlt eine deutsche Stimme, deshalb bleibt es still. Auf dem Handy lädst du sie in den Android-Einstellungen unter „Sprachausgabe“.</Text>
       )}
