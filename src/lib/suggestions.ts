@@ -176,9 +176,9 @@ function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, p
   const allAtTop = atTop(last) && (!wasHard(last) || (!!before && before.sets.every((l) => l.weightKg === kg) && atTop(before)));
   const allEasy = wasEasy(last);
   const up = step(1);
-  // Zweimal geschafft, aber beide Male am Limit: Vor der nächsten Stufe hilft erst ein Satz mehr.
-  const steady = !!before && wasHard(before) && wasHard(last) && targetSets < MAX_SETS;
-  if (up && !(steady && allAtTop)) {
+  // Zweimal geschafft, aber mindestens einmal am Limit: Vor der nächsten Stufe hilft erst ein Satz mehr.
+  const steady = !!before && atTop(before) && atTop(last) && (wasHard(before) || wasHard(last)) && targetSets < MAX_SETS;
+  if (up && !steady) {
     // Eine Stufe höher geht es erst nach zwei guten Einheiten. Bis dahin bleibt das Ziel, wie es ist.
     const strong = (s: Session) => (atTop(s) && (!wasHard(s) || targetSets >= MAX_SETS)) || wasEasy(s);
     if (before && strong(before) && strong(last)) {

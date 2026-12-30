@@ -113,7 +113,10 @@ describe('Stufen', () => {
 
   it('gehen erst nach zwei guten Einheiten hoch, nicht nach einer und nicht, wenn es schwer war', () => {
     expect(suggest(wall, good('2026-12-21'))).toEqual([]);
-    expect(suggest(wall, [...good('2026-12-19'), ...good('2026-12-21', { rir: EFFORT.hard })])).toEqual([]);
+    expect(suggest(wall, good('2026-12-21', { rir: EFFORT.hard }))).toEqual([]);
+    for (const [a, b] of [[EFFORT.right, EFFORT.hard], [EFFORT.hard, EFFORT.right]]) {
+      expect(suggest(wall, [...good('2026-12-19', { rir: a }), ...good('2026-12-21', { rir: b })])).toMatchObject([{ change: { type: 'adjust_volume', targetSets: 4 } }]);
+    }
     expect(suggest(wall, [...good('2026-12-19'), ...good('2026-12-21', { rir: EFFORT.right })])).toMatchObject([
       { rule: 'progress', change: { type: 'swap_exercise', toExerciseId: 'table_push_up', targets: { targetSets: 3, targetRepsMin: 8, targetRepsMax: 15, targetWeightKg: 0 } } }]);
   });
