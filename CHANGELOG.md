@@ -4,6 +4,8 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+## 0.6.0 (2026-12-30)
+
 - Übungen selbst tauschen: Tipp vor dem Training auf eine Übung oder währenddessen oben auf die Pfeile und such dir eine andere aus. Der Tausch gilt nur heute, schon gemachte Sätze zählen mit
 - Steigerung überarbeitet: Beim nächsten Training schlägt die App je Satz eine Wiederholung mehr vor, nach „Leicht“ zwei. Nach „Schwer“ oder Schmerz bleibt es gleich
 - Behoben: Wer immer nur „Geschafft“ tippte, sollte nach einer Weile leichter trainieren, obwohl es gut lief. Weniger Gewicht kommt jetzt nur, wenn du dein Ziel nicht mehr schaffst
