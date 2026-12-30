@@ -7,14 +7,14 @@ const MOVES = Object.fromEntries(Object.entries(GUIDES).map(([id, g]) => [id, g!
 const STEPS = Array.from({ length: 21 }, (_, i) => i / 20);
 
 describe.each(Object.entries(MOVES))('Figur bei %s', (_id, move) => {
-  const frames = STEPS.map((t) => jointsOf(poseAt(move.poses, t)));
+  const frames = STEPS.map((t) => jointsOf(poseAt(move.poses, t), move.front));
 
   it('behält in jeder Stellung gleich lange Arme und Beine', () => {
     for (const j of frames) {
-      for (const [elbow, hand, knee, foot] of [[j.elbow, j.hand, j.knee, j.foot], [j.farElbow, j.farHand, j.farKnee, j.farFoot]]) {
-        expect(distance(j.shoulder, elbow)).toBeCloseTo(BONE.upperArm, 1);
+      for (const [shoulder, elbow, hand, hip, knee, foot] of [[j.shoulder, j.elbow, j.hand, j.hip, j.knee, j.foot], [j.farShoulder, j.farElbow, j.farHand, j.farHip, j.farKnee, j.farFoot]]) {
+        expect(distance(shoulder, elbow)).toBeCloseTo(BONE.upperArm, 1);
         expect(distance(elbow, hand)).toBeCloseTo(BONE.forearm, 1);
-        expect(distance(j.hip, knee)).toBeCloseTo(BONE.thigh, 1);
+        expect(distance(hip, knee)).toBeCloseTo(BONE.thigh, 1);
         expect(distance(knee, foot)).toBeCloseTo(BONE.shank, 1);
       }
     }
@@ -23,10 +23,14 @@ describe.each(Object.entries(MOVES))('Figur bei %s', (_id, move) => {
   it('bleibt über dem Boden und im Bild', () => {
     for (const p of frames.flatMap((j) => Object.values(j))) {
       expect(p.y).toBeLessThanOrEqual(FLOOR);
-      expect(p.y).toBeGreaterThan(10);
+      expect(p.y).toBeGreaterThan(10 - (move.headroom ?? 0));
       expect(p.x).toBeGreaterThan(10);
       expect(p.x).toBeLessThan(230);
     }
+  });
+
+  it('hält Hanteln über dem Boden', () => {
+    if (move.barbell) for (const j of frames) expect(j.hand.y + 5 * direction(j.elbow, j.hand, 0).y + move.barbell).toBeLessThanOrEqual(FLOOR + 1);
   });
 
   it('bewegt sich ohne Sprünge', () => {

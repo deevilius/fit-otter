@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { GUIDES } from '../content/exercises';
 import type { Exercise, Joint, PlanDay, PlanExercise } from '../db/types';
 import { choicesFor, placeToday, setupOf } from '../lib/daySetup';
 import { EQUIPMENT, JOINT, MUSCLE, PLACE } from '../lib/labels';
@@ -40,7 +39,7 @@ export function SwapSheet({ planned, item, onSwapped, onClose }: {
     }
   };
   const row = (e: Exercise) => (
-    <BigRow key={e.id} picture={<ExerciseThumb id={e.id} />} label={e.name} note={[MUSCLE[e.muscleGroup], EQUIPMENT[e.equipment], !GUIDES[e.id] && 'ohne Anleitung'].filter(Boolean).join(' · ')} onPress={() => pick(e)} />
+    <BigRow key={e.id} picture={<ExerciseThumb id={e.id} />} label={e.name} note={[MUSCLE[e.muscleGroup], EQUIPMENT[e.equipment]].filter(Boolean).join(' · ')} onPress={() => pick(e)} />
   );
 
   return (

@@ -72,9 +72,9 @@ Paket 1 (30 Übungen):
 | Ziehen/Rücken | Arme heben in Bauchlage, Vierfüßler diagonal, Rückenstrecker | Latzug, Rudern am Kabel, Rudern KH |
 | Rumpf | Dead Bug leicht und voll, Unterarmstütz auf Knien und Füßen | Bauchmaschine |
 
-Danach kamen 16 neue Übungen und Anleitungen für sechs vorhandene dazu, erklärt sind damit 52. Beispiele: Wandsitz, Stufensteigen und Bärenstütz ohne Geräte, Drücken am Boden und vorgebeugtes Rudern mit Kurzhanteln, Rückenstrecker im Studio.
+Danach kamen 16 neue Übungen und Anleitungen für sechs vorhandene dazu, erklärt waren damit 52. Inzwischen haben alle 73 Übungen eine Figur und eine Anleitung. Beispiele: Wandsitz, Stufensteigen und Bärenstütz ohne Geräte, Drücken am Boden und vorgebeugtes Rudern mit Kurzhanteln, Rückenstrecker im Studio.
 
-Die übrigen vorhandenen Übungen bleiben wählbar, kommen aber erst in neue Pläne, wenn sie erklärt sind. Paket 2 bringt das Trainingsband, denn Ziehen lässt sich zu Hause ohne Gerät kaum trainieren. Danach folgen weitere Pakete bis 80+.
+Übungen, die Erfahrung brauchen, bleiben für alle wählbar. Einsteigern schlägt die App sie nicht von sich aus vor (`suitsBeginners`). Paket 2 bringt das Trainingsband, denn Ziehen lässt sich zu Hause ohne Gerät kaum trainieren. Danach folgen weitere Pakete bis 80+.
 
 Zu jeder Übung gehören Posen, drei Schritte, ein Merksatz, ein Fehler, zwei Checks mit Tipp und eine Quelle. **Risiko:** Die Anleitungen stützen sich nur auf Quellen. Das reicht für den Freundeskreis, vor dem Play Store sollte eine Fachperson prüfen.
 

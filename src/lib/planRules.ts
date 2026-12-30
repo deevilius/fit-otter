@@ -1,5 +1,4 @@
 import type { CardioPlace, Exercise, Experience, Goal, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
-import { GUIDES } from '../content/exercises';
 import { aboveStep, currentSteps, movementOf, oneStepEach, usualReps } from './ladders';
 import { fitKg, tooHeavy } from './progression';
 import { minutesFor } from './workout';
@@ -82,6 +81,13 @@ const STAND_IN: Partial<Record<MuscleGroup, MuscleGroup>> = { shoulders: 'chest'
 
 // Technisch anspruchsvoll. Einsteiger bekommen sie nur auf Wunsch.
 const DEMANDING = new Set(['deadlift', 'squat', 'barbell_row', 'overhead_press', 'romanian_deadlift', 'pull_up', 'pike_push_up', 'db_bent_row']);
+// Brauchen Erfahrung mit Hanteln, Geräten oder dem eigenen Gewicht. Einsteigern schlägt die App lieber andere vor.
+const EXPERIENCED = new Set([
+  ...DEMANDING, 'bench_press', 'db_bench_press', 'incline_db_press', 'cable_fly', 'row_machine', 'lateral_raise', 'face_pull', 'hip_thrust',
+  'calf_raise', 'cable_crunch', 'lunge', 'leg_curl_slide', 'narrow_push_up', 'leg_raise',
+]);
+EXPERIENCED.delete('db_bent_row');
+export const suitsBeginners = (id: string) => !EXPERIENCED.has(id);
 // Notlösungen ohne Geräte. Im Studio kommen sie nur, wenn sonst nichts passt.
 const MAKESHIFT = new Set([
   'push_up', 'narrow_push_up', 'pike_push_up', 'bw_squat', 'leg_curl_slide', 'glute_bridge', 'superman', 'calf_raise_bw', 'crunch',
@@ -118,7 +124,7 @@ export const fitsPlace = (e: Exercise, place: Place) => place === 'gym'
 
 /**
  * Übungen, die zu Ort, Beschwerden, Wünschen und Erfahrung passen, Grundübungen zuerst. Mit `easyStart` beginnen Leitern
- * unten, und erklärte Übungen kommen vor unerklärten. `steps` sind die Stufen, die jemand auf den Leitern schon erreicht hat.
+ * unten, und Übungen für Einsteiger kommen vor den anderen. `steps` sind die Stufen, die jemand auf den Leitern schon erreicht hat.
  */
 export function exercisePool(
   exercises: Exercise[], interview: Pick<Interview, 'joints' | 'experience'> & { place: Place }, wishes: Wishes,
@@ -131,23 +137,23 @@ export function exercisePool(
   const lastResort = (e: Exercise) =>
     !wishes.exercises.includes(e.id)
     && ((interview.place === 'gym' && MAKESHIFT.has(e.id))
-      || SPARE.has(e.id) || (!easyStart && BASICS.has(e.id)) || (easyStart && !GUIDES[e.id]));
+      || SPARE.has(e.id) || (!easyStart && BASICS.has(e.id)) || (easyStart && !suitsBeginners(e.id)));
   return fits.filter((e) => !lastResort(e) || !fits.some((o) => o.muscleGroup === e.muscleGroup && !lastResort(o)))
-    .sort((a, b) => (easyStart ? Number(!GUIDES[a.id]) - Number(!GUIDES[b.id]) : 0) || rank(a) - rank(b));
+    .sort((a, b) => (easyStart ? Number(!suitsBeginners(a.id)) - Number(!suitsBeginners(b.id)) : 0) || rank(a) - rank(b));
 }
 
 /** Verteilt die Muskelgruppen auf die Trainingstage. Schwerpunkte rücken an jedem Tag, an dem sie vorkommen, nach vorn. */
 function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes, steps: string[]): PlanFrame {
-  // Wer anfängt, bekommt nur Übungen, die die App erklären kann.
+  // Wer anfängt, bekommt nur Übungen, die ohne Erfahrung gehen.
   const doable = exercisePool(exercises, interview, wishes, undefined, steps);
-  const explained = (e: Exercise) => interview.experience !== 'beginner' || !!GUIDES[e.id] || wishes.exercises.includes(e.id);
-  const possible = doable.filter(explained);
+  const suits = (e: Exercise) => interview.experience !== 'beginner' || suitsBeginners(e.id) || wishes.exercises.includes(e.id);
+  const possible = doable.filter(suits);
   // Rückenstrecker ersetzen kein Rudern. Sie kommen nur, wenn sonst nichts geht.
   const noPull = (e: Exercise) => e.muscleGroup === 'back' && (MAKESHIFT.has(e.id) || e.id === 'back_extension');
   const canPull = possible.some((e) => e.muscleGroup === 'back' && !noPull(e));
   const pool = possible.filter((e) => !canPull || !noPull(e) || wishes.exercises.includes(e.id));
-  // Fehlt nur eine Anleitung, liegt es nicht an den Angaben. Gäbe es ohne Beschwerden eine Übung, dagegen schon.
-  const healthy = new Set(exercisePool(exercises, { ...interview, joints: [] }, wishes, undefined, steps).filter(explained).map((e) => e.muscleGroup));
+  // Fehlt nur die Erfahrung, liegt es nicht an den Angaben. Gäbe es ohne Beschwerden eine Übung, dagegen schon.
+  const healthy = new Set(exercisePool(exercises, { ...interview, joints: [] }, wishes, undefined, steps).filter(suits).map((e) => e.muscleGroup));
   const impossible = (m: MuscleGroup) => available(m) === 0 && (healthy.has(m) || !doable.some((e) => e.muscleGroup === m));
   const available = (m: MuscleGroup) => pool.filter((e) => e.muscleGroup === m).length;
   const fill = (split: Split): DayFrame[] => split.days.map(([name, muscles]) => {

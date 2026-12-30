@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDES } from '../src/content/exercises';
 import { EXERCISES } from '../src/db/seed';
 import type { Joint, Place, Plan, Why } from '../src/db/types';
 import { findTerms } from '../src/lib/noteTerms';
-import { exercisePool, fitsPlace, NO_WISHES, proposePlan, type Interview, type Minutes, type StrengthDays } from '../src/lib/planRules';
+import { exercisePool, fitsPlace, NO_WISHES, proposePlan, type Interview, type Minutes, type StrengthDays, suitsBeginners } from '../src/lib/planRules';
 import { focusFor } from '../src/lib/onboarding';
 import { currentSteps, reached } from '../src/lib/ladders';
 import { minutesFor } from '../src/lib/workout';
@@ -103,12 +102,12 @@ describe('Planregeln', () => {
     });
   });
 
-  it('geben Einsteigern nur erklärte Übungen, solange es welche gibt', () => {
+  it('geben Einsteigern nur Übungen ohne Vorerfahrung, solange es welche gibt', () => {
     for (const place of ['gym', 'none'] as Place[]) {
       const { plan } = proposePlan(EXERCISES, interview({ place, experience: 'beginner', days: 2, minutes: 20 }), NO_WISHES, {});
       for (const e of plan.days.flatMap((d) => d.exercises)) {
         const group = EXERCISES.filter((x) => x.muscleGroup === find(e.exerciseId).muscleGroup && fitsPlace(x, place));
-        expect(!!GUIDES[e.exerciseId] || !group.some((x) => GUIDES[x.id]), e.exerciseId).toBe(true);
+        expect(suitsBeginners(e.exerciseId) || !group.some((x) => suitsBeginners(x.id)), e.exerciseId).toBe(true);
       }
     }
   });
@@ -143,7 +142,7 @@ describe('Planregeln', () => {
       for (const e of plan.days.flatMap((d) => d.exercises)) expect(find(e.exerciseId).jointStress).not.toContain(joint);
     }
     expect((proposePlan(EXERCISES, interview({ joints: ['knee'] }), NO_WISHES, {})).missing).toEqual(['quads']);
-    // Für Bizeps, Trizeps und Waden fehlt nur eine Anleitung, das liegt nicht am Knie.
+    // Für Bizeps, Trizeps und Waden fehlt nur die Erfahrung, das liegt nicht am Knie.
     expect((proposePlan(EXERCISES, interview({ joints: ['knee'], experience: 'beginner' }), NO_WISHES, {})).missing).toEqual(['quads']);
   });
 
@@ -186,12 +185,12 @@ describe('Planregeln', () => {
 });
 
 describe('Schon Erreichtes', () => {
-  it('enthält für Einsteiger nur erklärte Übungen, an jedem Ort und mit jeder Beschwerde', () => {
+  it('enthält für Einsteiger nur Übungen ohne Vorerfahrung, an jedem Ort und mit jeder Beschwerde', () => {
     const joints: Joint[] = ['shoulder', 'elbow', 'wrist', 'lower_back', 'hip', 'knee', 'ankle'];
     for (const place of ['gym', 'dumbbells', 'none'] as const) for (const days of [1, 2, 3, 4, 5] as const) for (const minutes of [10, 20, 30, 45] as const) {
       for (const j of [[], joints, ...joints.map((x) => [x])]) {
         const { plan } = proposePlan(EXERCISES, interview({ place, days, minutes, joints: j, experience: 'beginner' }), NO_WISHES, {});
-        expect(plan.days.flatMap((d) => d.exercises).filter((e) => !GUIDES[e.exerciseId]).map((e) => e.exerciseId)).toEqual([]);
+        expect(plan.days.flatMap((d) => d.exercises).filter((e) => !suitsBeginners(e.exerciseId)).map((e) => e.exerciseId)).toEqual([]);
       }
     }
     const few = proposePlan(EXERCISES, interview({ place: 'none', days: 5, minutes: 45, joints, experience: 'beginner' }), NO_WISHES, {});

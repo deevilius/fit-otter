@@ -60,8 +60,8 @@ Gescannt wird mit `expo-camera`. Den Code liest ML Kit auf dem Gerät. `plugins/
 
 ## Übungen erklären
 
-- `src/content/exercises` enthält je Übung Posen, drei Schritte, Merksatz, häufigsten Fehler, zwei Fragen zum Selbst-Check und die Quelle. `related` steht an Quellen, die nur eine ähnliche Variante beschreiben. Übungen ohne Eintrag laufen wie bisher ohne Anleitung.
-- Eine Pose nennt Hüfte, Rumpf, Hand und Fuß, `src/lib/figure.ts` berechnet Ellenbogen und Knie. Ohne `farHand` und `farFoot` bewegen sich beide Seiten gleich. `tests/figure.test.ts` prüft jede Übung auf gleich lange Gliedmaßen und Sprünge, das Aussehen prüfst du im Browser.
+- `src/content/exercises` enthält je Übung Posen, drei Schritte, Merksatz, häufigsten Fehler, zwei Fragen zum Selbst-Check und die Quelle. `related` steht an Quellen, die nur eine ähnliche Variante beschreiben. Jede Übung im Katalog hat einen Eintrag, `tests/ladders.test.ts` prüft das. Was Einsteiger von sich aus vorgeschlagen bekommen, regelt davon unabhängig `suitsBeginners` in `planRules.ts`.
+- Eine Pose nennt Hüfte, Rumpf, Hand und Fuß, `src/lib/figure.ts` berechnet Ellenbogen und Knie. Ohne `farHand` und `farFoot` bewegen sich beide Seiten gleich. Mit `front` sieht man die Figur von vorn, die linke Bildhälfte ist dann gespiegelt. `tests/figure.test.ts` prüft jede Übung auf gleich lange Gliedmaßen und Sprünge, das Aussehen prüfst du im Browser.
 - `src/lib/ladders.ts` ordnet Übungen von leicht nach schwer. Alle Stufen einer Leiter belasten dieselben Gelenke.
 - Eine neue Übung kommt hinten in den Katalog in `src/db/seed.ts`. Prüf dazu in `planRules.ts` Startgewicht, `COMPOUND`, `MAKESHIFT` und `SPARE` und in `ladders.ts`, ob sie gehalten oder je Seite gezählt wird und ob sie erst ab einer Stufe passt (`NEEDS`).
 - `jointStress` in `src/db/seed.ts` nennt die Gelenke, die eine Übung deutlich belastet. Danach lässt die App bei Beschwerden Übungen weg und sucht Ersatz. Gleiche Bewegungen tragen gleiche Angaben, `tests/joints.test.ts` prüft das. Die Angaben sind eigene Einschätzungen ohne Quelle. Vor dem Play Store soll sie eine Fachperson prüfen.

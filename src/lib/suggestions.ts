@@ -1,9 +1,8 @@
-import { GUIDES } from '../content/exercises';
 import type { Exercise, Joint, LoggedSet, NewSuggestion, Place, Plan, PlanExercise, Suggestion, SuggestionChange, Targets } from '../db/types';
 import { formatKg } from './format';
 import { JOINT } from './labels';
 import { aboveStep, isHold, ladderOf, neighbour, sameCount, stepTargets, usualReps } from './ladders';
-import { exercisePool, liftable, NO_WISHES, startKg, strengthPlace } from './planRules';
+import { exercisePool, liftable, NO_WISHES, startKg, strengthPlace, suitsBeginners } from './planRules';
 import { equipDay, withDumbbells } from './dumbbells';
 import { fitKg, lighter, repsBeforeMore, weightStep } from './progression';
 import { EFFORT } from './workout';
@@ -89,9 +88,9 @@ export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, pai
   const free = exercisePool(liftable(exercises, (id) => lastKg[id]), { place, joints: painful, experience: 'beginner' }, NO_WISHES, false)
     .filter((e) => e.muscleGroup === old.muscleGroup && LOWER_BACK.has(e.id) === LOWER_BACK.has(old.id)
       && !aboveStep(e.id, [...planned.map((p) => p.id), old.id], false) && !sameDay.has(e.id) && (!ladderOf(old.id) || ladderOf(e.id) !== ladderOf(old.id)) && e.jointStress.every((j) => loaded.has(j)));
-  // Was die App erklären kann, geht vor.
+  // Was ohne Erfahrung geht, geht vor.
   const rank = (e: Exercise) =>
-    (GUIDES[e.id] ? 0 : 200) + (planned.some((p) => p.id === e.id) ? 100 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50);
+    (suitsBeginners(e.id) ? 0 : 200) + (planned.some((p) => p.id === e.id) ? 100 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50);
   return free.sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 

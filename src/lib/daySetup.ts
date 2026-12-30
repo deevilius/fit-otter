@@ -1,10 +1,9 @@
-import { GUIDES } from '../content/exercises';
 import type { DayChange, DaySetup, Exercise, Experience, Joint, LoggedSet, Place, Plan, PlanDay, PlanExercise, Targets } from '../db/types';
 import { applyDayChanges, proposeDay } from './dayRules';
 import { JOINT, MUSCLE } from './labels';
 import { currentSteps, movementOf, neighbour, stepTargets } from './ladders';
 import { equipItems, withDumbbells } from './dumbbells';
-import { exercisePool, fitsPlace, liftable, NO_WISHES } from './planRules';
+import { exercisePool, fitsPlace, liftable, NO_WISHES, suitsBeginners } from './planRules';
 import { fitKg, lighter } from './progression';
 import { placeOf, swapTargets } from './suggestions';
 import { exerciseDone, setsOf } from './workout';
@@ -47,10 +46,10 @@ export function miniFor(exercises: Exercise[], joints: Joint[]): { exerciseId: s
 
 /** Dieselbe Bewegung an einem anderen Ort, möglichst für dieselbe Muskelgruppe. `others` sind die übrigen Übungen des Tages. */
 function counterpart(old: Exercise, pool: Exercise[], others: Exercise[], beginner: boolean): Exercise | null {
-  const order = (e: Exercise) => (beginner && !GUIDES[e.id] ? 2 : 0) + (e.muscleGroup === old.muscleGroup ? 0 : 1);
+  const order = (e: Exercise) => (beginner && !suitsBeginners(e.id) ? 2 : 0) + (e.muscleGroup === old.muscleGroup ? 0 : 1);
   const best = pool.filter((e) => movementOf(e) === movementOf(old) && !others.some((o) => o.id === e.id)).sort((a, b) => order(a) - order(b))[0];
-  // Eine unerklärte Übung mutet die App Einsteigern nur zu, wenn die Bewegung sonst ganz fehlte.
-  if (best && beginner && !GUIDES[best.id] && others.some((o) => movementOf(o) === movementOf(old))) return null;
+  // Eine anspruchsvollere Übung mutet die App Einsteigern nur zu, wenn die Bewegung sonst ganz fehlte.
+  if (best && beginner && !suitsBeginners(best.id) && others.some((o) => movementOf(o) === movementOf(old))) return null;
   return best ?? null;
 }
 
@@ -213,7 +212,7 @@ export function choicesFor(
   const used = [...rows.filter((i) => i.id !== item.id), ...applyDayChanges(planned, changes, exercises).exercises];
   const free = exercises.filter((e) => !used.some((i) => i.exercise.id === e.id) && fitsPlace(e, place) && !e.jointStress.some((j) => joints.includes(j)));
   const old = item.exercise;
-  const rank = (e: Exercise) => (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50) + (GUIDES[e.id] ? 0 : 100);
+  const rank = (e: Exercise) => (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50) + (suitsBeginners(e.id) ? 0 : 100);
   const matches = (e: Exercise) => e.muscleGroup === old.muscleGroup || old.alternatives.includes(e.id);
   const muscles = Object.keys(MUSCLE);
   return {

@@ -3,8 +3,8 @@ import { GUIDES } from '../src/content/exercises';
 import { EXERCISES } from '../src/db/seed';
 import type { Plan, PlanExercise } from '../src/db/types';
 import { applyDayChanges } from '../src/lib/dayRules';
-import { afterIntro, introEdits, isHold, ladderOf, neighbour, oneStepEach, stepFrom, targetText, unitOf, usualReps } from '../src/lib/ladders';
-import { exercisePool, NO_WISHES } from '../src/lib/planRules';
+import { afterIntro, introEdits, ladderOf, neighbour, oneStepEach, stepFrom, targetText, unitOf, usualReps } from '../src/lib/ladders';
+import { exercisePool, NO_WISHES, suitsBeginners } from '../src/lib/planRules';
 import { introFigure, setFigure } from '../src/lib/taro';
 import { holdAt } from '../src/lib/workout';
 
@@ -22,15 +22,15 @@ describe('Anleitungen', () => {
     expect(source.url).toMatch(/^https:\/\//);
   });
 
-  it('gibt es für jede Stufe jeder Leiter und jede Halteübung', () => {
-    for (const { id } of EXERCISES.filter((e) => ladderOf(e.id) || isHold(e.id))) expect(GUIDES[id], id).toBeDefined();
+  it('gibt es für jede Übung', () => {
+    for (const { id } of EXERCISES) expect(GUIDES[id], id).toBeDefined();
   });
 });
 
-it('Im Studio sind für Einsteiger die großen Muskelgruppen erklärt', () => {
+it('Im Studio sind für Einsteiger die großen Muskelgruppen abgedeckt', () => {
   const pool = exercisePool(EXERCISES, { place: 'gym', joints: [], experience: 'beginner' }, NO_WISHES);
   for (const muscle of ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'core']) {
-    expect(pool.some((e) => e.muscleGroup === muscle && GUIDES[e.id]), muscle).toBe(true);
+    expect(pool.some((e) => e.muscleGroup === muscle && suitsBeginners(e.id)), muscle).toBe(true);
   }
 });
 
@@ -68,12 +68,12 @@ describe('Leitern', () => {
     expect(ids(true, all)).toEqual(['wall_push_up']);
   });
 
-  it('lassen Einsteiger ohne Geräte mit erklärten Übungen anfangen, wo es welche gibt', () => {
+  it('lassen Einsteiger ohne Geräte mit leichten Übungen anfangen, wo es welche gibt', () => {
     const pool = exercisePool(EXERCISES, { place: 'none', joints: [], experience: 'beginner' }, NO_WISHES);
     for (const muscle of ['chest', 'quads', 'glutes', 'hamstrings', 'back', 'core']) {
       const group = pool.filter((e) => e.muscleGroup === muscle);
       expect(group.length, muscle).toBeGreaterThan(0);
-      for (const e of group) expect(GUIDES[e.id], e.id).toBeDefined();
+      for (const e of group) expect(suitsBeginners(e.id), e.id).toBe(true);
     }
   });
 });
