@@ -29,3 +29,10 @@ export async function replaceDayChanges(db: Db, date: string, planId: string, da
 export async function clearDayChanges(db: Db, date: string, planId: string, dayIndex: number): Promise<void> {
   await db.runAsync('DELETE FROM day_changes WHERE date = ? AND plan_id = ? AND day_index = ?', [date, planId, dayIndex]);
 }
+
+/** Der Trainingstag, für den heute zuletzt ein gemeinsames Training übernommen wurde. */
+export async function getSharedDay(db: Db, date: string, planId: string): Promise<number | null> {
+  const rows = await db.getAllAsync<{ day_index: number; change_json: string }>(
+    'SELECT day_index, change_json FROM day_changes WHERE date = ? AND plan_id = ? ORDER BY id DESC', [date, planId]);
+  return rows.find((r) => (JSON.parse(r.change_json) as DayChange).type === 'shared')?.day_index ?? null;
+}

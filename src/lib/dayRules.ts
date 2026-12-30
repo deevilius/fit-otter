@@ -136,6 +136,8 @@ export const soundsSerious = (note: string) =>
 
 /** Zeilennummern der Übungen im Mini, weit weg von echten Zeilen und von `withLogged`. */
 const MINI_ID = -100;
+/** Dasselbe für ein gescanntes Training. */
+export const SHARED_ID = -1000;
 
 /** Wendet die Anpassungen eines Tages der Reihe nach an. Der Plan selbst bleibt unverändert. */
 export function applyDayChanges(day: PlanDay, changes: DayChange[], exercises: Exercise[]): PlanDay {
@@ -151,6 +153,15 @@ function applyChange(day: PlanDay, c: DayChange, exercises: Exercise[]): PlanDay
       exercises: c.items.flatMap(({ exerciseId, targets }, i) => {
         const exercise = exercises.find((e) => e.id === exerciseId);
         return exercise ? [{ id: MINI_ID - i, dayIndex: day.dayIndex, orderIndex: i, weightSetOn: null, eased: 'mini' as const, exercise, ...targets }] : [];
+      }),
+    };
+  }
+  if (c.type === 'shared') {
+    return {
+      ...day, name: c.name, place: c.place, cardio: null,
+      exercises: c.items.flatMap(({ exerciseId, targets, weightSetOn, eased }, i) => {
+        const exercise = exercises.find((e) => e.id === exerciseId);
+        return exercise && targets.targetSets > 0 ? [{ id: SHARED_ID - i, dayIndex: day.dayIndex, orderIndex: i, weightSetOn, eased, exercise, ...targets }] : [];
       }),
     };
   }

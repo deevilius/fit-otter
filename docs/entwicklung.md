@@ -35,6 +35,19 @@ Bis 0.4.0 half dabei ein Sprachmodell auf dem Gerät. Die Datei mit 1,1 GB lösc
 - Sätze von einem leichteren Tag oder einem Mini zählen für Verlauf und Wochenziel, aber nicht für Vorschläge und Gewichte (Spalte `eased` in `workout_logs`). Ein Mini rückt die Reihe nicht weiter, das volle Training kommt danach noch dran.
 - `avgDurationMin` im Katalog gilt für drei Sätze, `minutesFor` rechnet um.
 
+## Zusammen trainieren
+
+Zwei Handys gleichen sich über einen QR-Code ab, ohne Netz und ohne Konto. Beide sind gleichberechtigt, es gilt, was zuletzt gescannt wurde.
+
+- `src/lib/shareCode.ts` schreibt und prüft den Code: `FITAROO/<Version>/<JSON>`. Darin stehen Name, Ort, Übungen, Sätze und Wiederholungen. Gewichte, Beschwerden und Verlauf kommen nie hinein. Ändert sich das Format so, dass ältere Apps es falsch läsen, erhöhe `VERSION`. Sie melden dann, dass ein Update fehlt, ebenso bei einer unbekannten Übung. Lösch deshalb keine Übung aus dem Katalog.
+- `src/lib/together.ts` passt das Gescannte an die Person an: eigenes Gewicht oder leichter Startwert, eigene Stufe auf der Leiter, Ersatz bei Beschwerden. Steht die Übung im eigenen Plan, gilt der eigene Wiederholungsbereich.
+- „Nur heute“ ist ein Eintrag `shared` in `day_changes`, der den Trainingstag ersetzt. `from` merkt sich die Übung aus dem Code, damit beim Zurückzeigen nicht die eigene Stufe oder der eigene Ersatz weitergegeben wird. Auch was heute wegen „Etwas zwickt“ getauscht ist oder fehlt, steht im Code wie ursprünglich.
+- „Etwas zwickt“ und „Leichter“ bleiben beim Übernehmen eingeschaltet, Ort und Dauer kommen aus dem Code. `readScan` rechnet das fertig aus, die Vorschau zeigt genau das, was `adoptDay` speichert.
+- Das Training zählt an dem Tag des eigenen Plans, der genauso heißt (`dayFor`). So bleibt die Reihe auf beiden Handys gleich.
+- „Ganzer Plan“ legt einen neuen Plan an. Das eigene Wochenziel bleibt.
+
+Gescannt wird mit `expo-camera`. Den Code liest ML Kit auf dem Gerät. `plugins/withoutScanReports.js` entfernt den Dienst, mit dem ML Kit sonst Nutzungsdaten an Google schickt. Im Browser geht das Scannen auch, lädt dort aber beim ersten Mal einen Baustein aus dem Netz.
+
 ## Übungen erklären
 
 - `src/content/exercises` enthält je Übung Posen, drei Schritte, Merksatz, häufigsten Fehler, zwei Fragen zum Selbst-Check und die Quelle. `related` steht an Quellen, die nur eine ähnliche Variante beschreiben. Übungen ohne Eintrag laufen wie bisher ohne Anleitung.

@@ -59,7 +59,16 @@
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Fitaroo liest mit der Kamera den Code auf dem anderen Handy, wenn ihr zusammen trainiert.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "./plugins/withoutScanReports"
     ]
   }
 }

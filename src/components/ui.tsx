@@ -67,12 +67,29 @@ export function BigButton({ label, onPress, kind = 'primary', disabled = false, 
   );
 }
 
-/** Zeile zum Antippen in einer Auswahl, mit Haken für Erledigtes. */
-export function BigRow({ label, onPress, selected = false, done = false }: { label: string; onPress: () => void; selected?: boolean; done?: boolean }) {
+/** Karte mit Symbol, die zu etwas Weiterem führt. */
+export function LinkRow({ icon, label, support, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; support?: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={done ? `${label}, erledigt` : label} accessibilityState={{ selected }} onPress={onPress}
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.linkRow, pressed && s.pressed]}>
+      <Ionicons name={icon} size={22} color={C.accent} />
+      <View style={s.rowText}>
+        <Text style={s.action}>{label}</Text>
+        {support && <Text style={s.caption}>{support}</Text>}
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={C.muted} />
+    </Pressable>
+  );
+}
+
+/** Zeile zum Antippen in einer Auswahl, mit Haken für Erledigtes. `note` nennt, was daran geändert ist. */
+export function BigRow({ label, note, onPress, selected = false, done = false }: { label: string; note?: string; onPress: () => void; selected?: boolean; done?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={[label, note, done && 'erledigt'].filter(Boolean).join(', ')} accessibilityState={{ selected }} onPress={onPress}
       style={({ pressed }) => [s.bigRow, selected && s.bigRowOn, pressed && s.pressed]}>
-      <Text style={s.bigRowText}>{label}</Text>
+      <View style={s.rowText}>
+        <Text style={s.bigRowText}>{label}</Text>
+        {note && <Text style={s.bigRowNote}>{note}</Text>}
+      </View>
       {done && <Check size={24} color={C.accent} />}
     </Pressable>
   );
@@ -211,7 +228,10 @@ const s = StyleSheet.create({
   bigText: { flexShrink: 1, color: C.onAccent, fontFamily: F.semi, fontSize: 26, lineHeight: 32, textAlign: 'center' },
   bigRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderRadius: R.control, borderWidth: 3, borderColor: C.surface, backgroundColor: C.surface },
   bigRowOn: { borderColor: C.accent },
-  bigRowText: { flex: 1, minWidth: 0, color: C.ink, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
+  bigRowNote: { color: C.highlight, fontFamily: F.semi, fontSize: 14, lineHeight: 20 },
+  linkRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderRadius: R.surface, backgroundColor: C.surface },
+  rowText: { flex: 1, minWidth: 0 },
+  bigRowText: { color: C.ink, fontFamily: F.semi, fontSize: 18, lineHeight: 24 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bigKey: { width: 88, height: 88, borderRadius: R.surface, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
   stepperValue: { flex: 1, minWidth: 0, alignItems: 'center' },

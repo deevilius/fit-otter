@@ -8,6 +8,7 @@ import { EffortView } from '../components/EffortView';
 import { GuideSheet } from '../components/GuideContent';
 import { IntroView } from '../components/IntroView';
 import { Taro } from '../components/Taro';
+import { TogetherSheet } from '../components/TogetherSheet';
 import { JourneyNote } from '../components/JourneyNote';
 import { OverviewSheet } from '../components/OverviewSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
@@ -18,12 +19,14 @@ import { useAnnounceSet, VoiceKey } from '../components/VoiceKey';
 import { BackKey, BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
 import { GUIDES } from '../content/exercises';
 import type { Cardio, DayChange, Joint, Plan, PlanDay, PlanExercise } from '../db/types';
+import { sharedOf } from '../lib/daySetup';
 import { formatKg } from '../lib/format';
 import { JOINT } from '../lib/labels';
 import { afterIntro, type AfterIntro } from '../lib/ladders';
 import { lighter, weightStep } from '../lib/suggestions';
 import { finishedTaro, groundFor, moodFor, type Moment } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
+import { codeChanged, swappedToday } from '../lib/together';
 import {
   exerciseDone, exercisePosition, finishesExercise, nextOpenSet, setCount, setsOf, suggestSet, viewFor, type Effort, type SetRef, type WorkoutView,
 } from '../lib/workout';
@@ -69,14 +72,14 @@ function CardioDay({ plan, day, target }: { plan: Plan; day: PlanDay; target: Ca
 
 /** Zeigt immer nur eines: einen Satz, „Wie war’s?“, die Pause oder den Abschluss. */
 function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
-  const { sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest, exercises, learned, profile, finishIntro } = useAppStore();
+  const { today, sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest, exercises, learned, profile, finishIntro, togetherOn } = useAppStore();
   const insets = useSafeAreaInsets();
   const taro = finishedTaro(useUsableHeight());
   const anyPain = Object.values(pain).some(Boolean);
   // Liegt im Store: Ein Blick auf die Startseite darf Pause, Rückfrage und zusätzliche Sätze nicht vergessen.
   const { chosen, current, extra, asking, rest, draft } = viewFor(useAppStore((st) => st.workoutView), viewKey);
   const change = useCallback((patch: Partial<Omit<WorkoutView, 'key'>>) => changeWorkoutView(viewKey, patch), [changeWorkoutView, viewKey]);
-  const [sheet, setSheet] = useState<'overview' | 'problem' | 'guide' | null>(null);
+  const [sheet, setSheet] = useState<'overview' | 'problem' | 'guide' | 'together' | null>(null);
   const [failed, setFailed] = useState(false);
 
   const find = (id?: string | null) => day.exercises.find((e) => e.exercise.id === id);
@@ -142,6 +145,15 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     const id = after?.type === 'step' ? after.to.id : item.exercise.id;
     changeWorkoutView(workoutKey(plan.id, now.today, now.dayIndex, now.changes), { chosen: null, current: id, extra, asking: null, rest: null, draft: null });
     setSheet(null);
+  };
+
+  const swapped = swappedToday(planned, changes, exercises);
+  const adopted = (kind: 'day' | 'plan') => {
+    setSheet(null);
+    if (kind === 'plan') return router.dismissTo('/training');
+    // Mit den neuen Übungen gilt ein neuer Schlüssel. Pause, Rückfrage und zusätzliche Sätze laufen weiter.
+    const now = useAppStore.getState();
+    changeWorkoutView(workoutKey(plan.id, now.today, now.dayIndex, now.changes), { chosen: null, current, extra, asking, rest, draft: null });
   };
 
   const endRest = useCallback(() => change({ rest: null }), [change]);
@@ -230,7 +242,11 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
       )}
 
       {sheet === 'overview' && (
-        <OverviewSheet plan={plan} day={day} sets={sets} current={subject} onClose={() => setSheet(null)}
+        <OverviewSheet plan={plan} day={day} sets={sets} current={subject} onClose={() => setSheet(null)} swapped={swapped}
+          together={{
+            support: (togetherOn === today || sharedOf(changes)) && codeChanged(plan, planned, changes, exercises) ? 'Du hast getauscht. Zeig den neuen Code.' : 'Gleiches Training auf zwei Handys.',
+            onPress: () => setSheet('together'),
+          }}
           onExercise={(item) => {
             const id = item.exercise.id;
             show(nextOpenSet([item], sets, extra) ?? { exerciseId: id, setNumber: setCount(item, sets, extra[id] ?? 0) }, id);
@@ -242,6 +258,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
           }}
           onDay={(dayIndex) => { setSheet(null); void selectDay(dayIndex); }} />
       )}
+      {sheet === 'together' && <TogetherSheet planned={planned} onAdopted={adopted} onClose={() => setSheet(null)} />}
       {sheet === 'guide' && guide && <GuideSheet name={subject.exercise.name} guide={guide} onClose={() => setSheet(null)} />}
       {sheet === 'problem' && (
         <ProblemSheet exerciseName={subject?.exercise.name} pain={subjectPain} adjusted={changes.some((c) => c.type !== 'spare')} onClose={() => setSheet(null)}

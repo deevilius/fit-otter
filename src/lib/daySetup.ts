@@ -9,6 +9,11 @@ import { setsOf } from './workout';
 
 export const NO_SETUP: DaySetup = { place: null, joints: [], shorter: false, lighter: false, mini: false };
 export const setupOf = (changes: DayChange[]): DaySetup => changes.find((c) => c.type === 'setup')?.setup ?? NO_SETUP;
+/** Das gescannte Training, falls heute gemeinsam trainiert wird. */
+export const sharedOf = (changes: DayChange[]) => changes.find((c) => c.type === 'shared');
+/** Wo der Tag stattfindet, bevor auf der Trainingsseite etwas eingestellt ist. */
+export const usualPlace = (plan: Plan, dayIndex: number, changes: DayChange[]): Place => sharedOf(changes)?.place ?? placeOf(plan, dayIndex);
+export const placeToday = (plan: Plan, dayIndex: number, changes: DayChange[]): Place => setupOf(changes).place ?? usualPlace(plan, dayIndex, changes);
 
 /** Leichte Übungen ohne Geräte fürs Mini. Die ersten drei, die nirgends stören. */
 const MINI = ['sit_to_stand', 'wall_push_up', 'dead_bug_easy', 'glute_bridge', 'prone_arm_raise', 'knee_plank', 'calf_raise_bw'];
@@ -65,7 +70,7 @@ export function arrangeDay({ plan, planned, changes, sets, exercises, kg, traine
   const logged = (i: PlanExercise) => setsOf(sets, i.exercise.id).length;
   // Das Mini ersetzt den Tag nur vorübergehend. Was davor begonnen wurde, steht noch dahinter.
   const beforeMini = changes.map((c): DayChange => (c.type === 'setup' ? { ...c, changes: c.changes.filter((x) => x.type !== 'mini') } : c));
-  const begun = applyDayChanges(planned, beforeMini, exercises).exercises.filter((i) => i.id > 0 && logged(i) > 0);
+  const begun = applyDayChanges(planned, beforeMini, exercises).exercises.filter((i) => i.eased !== 'mini' && logged(i) > 0);
 
   // Was zum Plan passt, gilt vor der Einstellung. Was sich auf eine erst eingetauschte Übung bezieht, danach.
   const early: DayChange[] = [];
@@ -90,7 +95,7 @@ export function arrangeDay({ plan, planned, changes, sets, exercises, kg, traine
     inner.push(...more);
     day = applyDayChanges(day, more, exercises);
   };
-  const place: Place = setup.place ?? placeOf(plan, planned.dayIndex);
+  const place: Place = setup.place ?? usualPlace(plan, planned.dayIndex, changes);
   // Ersatz für Schmerzhaftes muss es am heutigen Ort geben.
   day = { ...day, place: setup.place ?? day.place };
   const avoid = [...new Set([...joints, ...setup.joints, ...changes.flatMap((c) => (c.type === 'spare' ? c.joints : []))])];

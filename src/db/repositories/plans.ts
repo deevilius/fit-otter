@@ -47,7 +47,7 @@ export async function getActivePlan(db: Db): Promise<Plan | null> {
 export async function createPlan(db: Db, planId: string, plan: NewPlan, today: string): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.runAsync('INSERT INTO workout_plans (plan_id, name, target_days_per_week, created_on) VALUES (?, ?, ?, ?)',
-      [planId, plan.name, plan.days.length, today]);
+      [planId, plan.name, plan.weekGoal ?? plan.days.length, today]);
     for (const [dayIndex, day] of plan.days.entries()) {
       await db.runAsync('INSERT INTO plan_days (plan_id, day_index, name, place, activity, target_minutes) VALUES (?, ?, ?, ?, ?, ?)',
         [planId, dayIndex, day.name, day.place ?? null, day.cardio?.activity ?? null, day.cardio?.minutes ?? null]);

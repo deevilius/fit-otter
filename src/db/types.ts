@@ -146,6 +146,8 @@ export interface KnownWeight {
 
 export interface NewPlan {
   name: string;
+  /** Ohne Angabe so viele Tage, wie der Plan hat. */
+  weekGoal?: number;
   days: {
     name: string;
     place?: Place | CardioPlace;
@@ -206,15 +208,20 @@ export interface DaySetup {
   /** Fünf Minuten statt des geplanten Trainings. */
   mini: boolean;
 }
+/** Eine Übung, wie sie zum gemeinsamen Training im Code steht, ohne Gewicht. */
+export interface SharedItem { exerciseId: string; targetSets: number; targetRepsMin: number; targetRepsMax: number }
+export interface SharedDay { name: string; place: Place; items: SharedItem[] }
 /**
  * Eine Anpassung, die nur für einen Tag gilt. `itemId` ist die Zeile in `plan_exercises`, 0 Sätze heißt auslassen.
  * `spare` merkt sich nur, was heute wehtut. `setup` gibt es höchstens einmal, mit allem, was aus der Einstellung folgt.
+ * `shared` ersetzt den Tag durch ein gescanntes Training, `from` ist die Übung aus dem Code. Mit 0 Sätzen fällt sie für diese Person weg.
  */
 export type DayChange =
   | { type: 'swap_exercise'; itemId: number; fromExerciseId: string; toExerciseId: string; targets: Targets; eased?: Eased }
   | { type: 'shorten_workout'; sets: DaySets[] }
   | { type: 'spare'; joints: Joint[] }
   | { type: 'mini'; items: { exerciseId: string; targets: Targets }[] }
+  | { type: 'shared'; name: string; place: Place; items: { exerciseId: string; targets: Targets; weightSetOn: string | null; eased?: Eased; from: SharedItem }[] }
   | { type: 'setup'; setup: DaySetup; changes: DayChange[] };
 
 /** Der Teil von expo-sqlite, den die Repositories brauchen. Tests nutzen node:sqlite dahinter. */
