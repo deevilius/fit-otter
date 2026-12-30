@@ -4,6 +4,10 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Neue Pläne sind ausgewogener: Schon bei zwei Trainings zu 20 Minuten kommen Beine, Hüfte, Drücken, Rücken und Rumpf in jeder Woche dran. Lassen kurze Übungen Zeit übrig, kommen weitere dazu. Wird es eng, fallen zuerst einzelne Sätze weg statt ganzer Übungen
+- Mit Kurzhanteln steht in neuen Plänen Rudern für den Rücken statt Übungen am Boden, solange deine Beschwerden es zulassen
+- Schwere Kniebeugen und Kreuzheben stehen in neuen Plänen nicht mehr am selben Tag
+- Möchtest du leichter Treppen steigen oder abnehmen, rät dir die App zusätzlich zu zügigem Gehen. Ohne Geräte sagt sie dir, dass der obere Rücken zu kurz kommt
 - Zusammen trainieren: Zeig auf einem Handy einen Code und scanne ihn mit dem anderen, ohne Netz und ohne Konto. Danach steht auf beiden dasselbe Training, nur für heute oder als ganzer Plan. Jeder behält eigene Gewichte und eigene Stufen, und was eine geschonte Stelle belastet, tauscht die App aus. Tauscht ihr unterwegs etwas, zeigt ihr einfach den neuen Code. Beim ersten Scannen fragt Android nach der Kamera
 - Die Übersicht im Training zeigt, welche Übung heute eine andere ersetzt
 - Stimme im Training: Sie nennt Übung und Merksatz, zählt beim Halten mit und meldet das Ende der Pause. Ausschalten kannst du sie oben im Training oder in den Einstellungen. Die Stimme steckt in der App, klingt auf jedem Handy gleich und braucht kein Netz

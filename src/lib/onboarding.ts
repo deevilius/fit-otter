@@ -41,6 +41,13 @@ export const goalFor = (why: Why, before: Goal | null): Goal => (why !== 'strong
 const FOCUS: Record<Why, MuscleGroup[]> = { stairs: ['quads'], back: ['back', 'core'], stronger: [], lose: [], start: [] };
 export const focusFor = (why: Why): MuscleGroup[] => FOCUS[why];
 
+/** Für diese Wünsche hilft neben Kraft auch Ausdauer. Der Plan enthält keine, deshalb rät die App dazu. */
+export function enduranceTip(why: Why | null): string | null {
+  if (why === 'stairs') return 'Für mehr Puste hilft an den übrigen Tagen zügiges Gehen.';
+  if (why === 'lose') return 'Beim Abnehmen hilft an den übrigen Tagen zusätzlich zügiges Gehen.';
+  return null;
+}
+
 /** Ort des Plans. Wer an beiden Orten trainiert, bekommt den Studioplan und tauscht zu Hause mit einem Tipp. */
 export const placeFor = (venue: Venue, dumbbells: boolean | null): Place => (venue !== 'home' ? 'gym' : dumbbells ? 'dumbbells' : 'none');
 

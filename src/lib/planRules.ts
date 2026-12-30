@@ -30,6 +30,8 @@ export interface DayFrame {
   name: string;
   /** Je Platz eine Muskelgruppe, wichtigste zuerst. */
   slots: MuscleGroup[];
+  /** Was noch dazukommt, wenn Zeit übrig bleibt. */
+  extra: MuscleGroup[];
 }
 export interface PlanFrame {
   name: string;
@@ -40,13 +42,15 @@ export interface PlanFrame {
   missing: MuscleGroup[];
 }
 
-const FULL_A: MuscleGroup[] = ['quads', 'chest', 'back', 'hamstrings', 'shoulders', 'core', 'biceps', 'triceps', 'glutes', 'calves'];
-const FULL_B: MuscleGroup[] = ['hamstrings', 'back', 'shoulders', 'quads', 'chest', 'core', 'triceps', 'biceps', 'glutes', 'calves'];
-const FULL_C: MuscleGroup[] = ['glutes', 'chest', 'back', 'quads', 'shoulders', 'core', 'calves', 'biceps', 'triceps', 'hamstrings'];
+const FULL_ONLY: MuscleGroup[] = ['quads', 'back', 'chest', 'core', 'hamstrings', 'shoulders', 'biceps', 'triceps', 'glutes', 'calves'];
+// Schon die ersten drei Plätze von A und B decken zusammen Beine, Hüfte, Drücken, Ziehen und Rumpf ab.
+const FULL_A: MuscleGroup[] = ['quads', 'chest', 'core', 'back', 'hamstrings', 'shoulders', 'biceps', 'triceps', 'glutes', 'calves'];
+const FULL_B: MuscleGroup[] = ['hamstrings', 'back', 'shoulders', 'quads', 'core', 'chest', 'triceps', 'biceps', 'glutes', 'calves'];
+const FULL_C: MuscleGroup[] = ['glutes', 'chest', 'back', 'core', 'quads', 'shoulders', 'calves', 'biceps', 'triceps', 'hamstrings'];
 const UPPER_A: MuscleGroup[] = ['chest', 'back', 'shoulders', 'back', 'chest', 'biceps', 'triceps', 'core'];
-const UPPER_B: MuscleGroup[] = ['back', 'chest', 'shoulders', 'back', 'triceps', 'biceps', 'shoulders', 'core'];
-const LOWER_A: MuscleGroup[] = ['quads', 'hamstrings', 'glutes', 'quads', 'calves', 'core', 'hamstrings', 'core'];
-const LOWER_B: MuscleGroup[] = ['hamstrings', 'quads', 'glutes', 'calves', 'core', 'quads', 'hamstrings', 'core'];
+const UPPER_B: MuscleGroup[] = ['back', 'shoulders', 'back', 'chest', 'triceps', 'biceps', 'shoulders', 'core'];
+const LOWER_A: MuscleGroup[] = ['quads', 'hamstrings', 'core', 'glutes', 'calves', 'quads', 'hamstrings', 'core'];
+const LOWER_B: MuscleGroup[] = ['hamstrings', 'quads', 'core', 'glutes', 'calves', 'quads', 'hamstrings', 'core'];
 const PUSH: MuscleGroup[] = ['chest', 'shoulders', 'chest', 'triceps', 'shoulders', 'triceps', 'core', 'chest'];
 const PULL: MuscleGroup[] = ['back', 'back', 'biceps', 'core', 'back', 'biceps', 'core', 'back'];
 
@@ -55,7 +59,7 @@ interface Split {
   days: [string, MuscleGroup[]][];
 }
 const SPLITS: Record<StrengthDays, Split> = {
-  1: { name: 'Ganzkörper', days: [['Ganzkörper', FULL_A]] },
+  1: { name: 'Ganzkörper', days: [['Ganzkörper', FULL_ONLY]] },
   2: { name: 'Ganzkörper', days: [['Ganzkörper A', FULL_A], ['Ganzkörper B', FULL_B]] },
   3: { name: 'Ganzkörper', days: [['Ganzkörper A', FULL_A], ['Ganzkörper B', FULL_B], ['Ganzkörper C', FULL_C]] },
   4: {
@@ -69,6 +73,11 @@ const SPLITS: Record<StrengthDays, Split> = {
 };
 
 const SLOTS: Record<Minutes, number> = { 10: 3, 20: 4, 30: 5, 45: 7 };
+/** So viele Übungen kommen höchstens dazu, wenn kurze Übungen Zeit übrig lassen. */
+const MAX_EXTRA = 3;
+
+/** Gibt es für eine Muskelgruppe keine Übung, übernimmt eine mit derselben Bewegung den Platz. */
+const STAND_IN: Partial<Record<MuscleGroup, MuscleGroup>> = { shoulders: 'chest', chest: 'shoulders', hamstrings: 'glutes', glutes: 'hamstrings' };
 
 // Technisch anspruchsvoll. Einsteiger bekommen sie nur auf Wunsch.
 const DEMANDING = new Set(['deadlift', 'squat', 'barbell_row', 'overhead_press', 'romanian_deadlift', 'pull_up', 'pike_push_up']);
@@ -82,6 +91,9 @@ const MAKESHIFT = new Set([
 const BASICS = new Set(['hip_hinge', 'prone_arm_raise', 'bird_dog']);
 // Brauchen mehr als ein Paar Kurzhanteln.
 const NOT_AT_HOME = new Set(['pull_up', 'incline_db_press']);
+
+// Zusammen an einem Tag ermüden sie den unteren Rücken stark.
+const NOT_TOGETHER = new Set(['squat', 'deadlift']);
 
 // Mehrgelenkübungen, je Muskelgruppe die bewährteste zuerst.
 export const COMPOUND = new Set([
@@ -122,16 +134,22 @@ export function exercisePool(
 /** Verteilt die Muskelgruppen auf die Trainingstage. Schwerpunkte rücken an jedem Tag, an dem sie vorkommen, nach vorn. */
 function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes, steps: string[]): PlanFrame {
   // Wer anfängt, bekommt nur Übungen, die die App erklären kann.
-  const pool = exercisePool(exercises, interview, wishes, undefined, steps)
+  const possible = exercisePool(exercises, interview, wishes, undefined, steps)
     .filter((e) => interview.experience !== 'beginner' || GUIDES[e.id] || wishes.exercises.includes(e.id));
+  // Rückenstrecker am Boden ersetzen kein Rudern. Sie kommen nur, wenn sonst nichts geht.
+  const onlyFloor = (e: Exercise) => e.muscleGroup === 'back' && MAKESHIFT.has(e.id) && !wishes.exercises.includes(e.id);
+  const canPull = possible.some((e) => e.muscleGroup === 'back' && !MAKESHIFT.has(e.id));
+  const pool = possible.filter((e) => !canPull || !onlyFloor(e));
   const available = (m: MuscleGroup) => pool.filter((e) => e.muscleGroup === m).length;
   const fill = (split: Split): DayFrame[] => split.days.map(([name, muscles]) => {
-    const ordered = [...muscles.filter((m) => wishes.focus.includes(m)), ...muscles.filter((m) => !wishes.focus.includes(m))];
+    const ordered = [...wishes.focus.flatMap((f) => muscles.filter((m) => m === f)), ...muscles.filter((m) => !wishes.focus.includes(m))];
     const slots: MuscleGroup[] = [];
-    for (const m of ordered) {
-      if (slots.length < SLOTS[interview.minutes] && slots.filter((x) => x === m).length < available(m)) slots.push(m);
+    for (const wanted of ordered) {
+      const m = available(wanted) === 0 ? STAND_IN[wanted] ?? wanted : wanted;
+      if (slots.filter((x) => x === m).length < available(m)) slots.push(m);
     }
-    return { name, slots };
+    const count = SLOTS[interview.minutes];
+    return { name, slots: slots.slice(0, count), extra: slots.slice(count, count + MAX_EXTRA) };
   });
   let split = SPLITS[interview.days];
   let days = fill(split);
@@ -139,7 +157,7 @@ function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes, 
     // Beschwerden oder fehlende Geräte lassen einzelne Tage fast leer: lieber jeden Tag der ganze Körper.
     split = {
       name: 'Ganzkörper',
-      days: Array.from({ length: interview.days }, (_, i) => [interview.days === 1 ? 'Ganzkörper' : `Ganzkörper ${'ABCDE'[i]}`, [FULL_A, FULL_B, FULL_C][i % 3]]),
+      days: Array.from({ length: interview.days }, (_, i) => [interview.days === 1 ? 'Ganzkörper' : `Ganzkörper ${'ABCDE'[i]}`, interview.days === 1 ? FULL_ONLY : [FULL_A, FULL_B, FULL_C][i % 3]]),
     };
     days = fill(split);
   }
@@ -163,25 +181,49 @@ function candidates(pool: Exercise[], muscle: MuscleGroup, usedOnOtherDays: stri
 /** Wählt je Platz des Tages die erste passende Übung, die dort noch nicht vorkommt. */
 function settleDay(day: DayFrame, pool: Exercise[], usedOnOtherDays: string[], wishes: Wishes): Exercise[] {
   const chosen: Exercise[] = [];
-  day.slots.forEach((muscle) => {
-    const free = (list: Exercise[]) => list.filter((e) => !chosen.includes(e));
+  [...day.slots, ...day.extra].forEach((muscle) => {
+    const clashes = (e: Exercise) => NOT_TOGETHER.has(e.id) && chosen.some((c) => NOT_TOGETHER.has(c.id));
+    const free = (list: Exercise[]) => list.filter((e) => !chosen.includes(e)).sort((a, b) => Number(clashes(a)) - Number(clashes(b)));
     const pick = free(candidates(pool, muscle, usedOnOtherDays, wishes))[0] ?? free(pool.filter((e) => e.muscleGroup === muscle))[0];
     if (pick) chosen.push(pick);
   });
   return chosen;
 }
 
-/** Kürzt, bis der Tag in die Zeit passt: erst ganze Übungen von hinten, ab drei Übungen dann Sätze. */
-export function fitTime<T extends { exercise: Exercise; targetSets: number }>(day: T[], minutes: number): T[] {
-  const kept = [...day];
-  const tooLong = () => kept.reduce((sum, e) => sum + minutesFor(e.exercise, e.targetSets), 0) > minutes + 2;
-  while (kept.length > 3 && tooLong()) kept.pop();
-  for (const least of [2, 1]) {
-    for (let i = kept.length - 1; i >= 0; i--) {
-      if (tooLong()) kept[i] = { ...kept[i], targetSets: Math.min(kept[i].targetSets, least) };
+type Timed = { exercise: Exercise; targetSets: number };
+const duration = (day: Timed[]) => day.reduce((sum, e) => sum + minutesFor(e.exercise, e.targetSets), 0);
+
+/**
+ * Kürzt, bis der Tag in die Zeit passt: erst die Übungen nach den ersten beiden auf zwei Sätze, bei kurzen
+ * Trainings auch die ersten. Reicht das nicht, fallen Übungen von hinten weg, ab drei Übungen dann weitere Sätze. So bleiben
+ * möglichst viele Muskelgruppen dabei.
+ */
+export function fitTime<T extends Timed>(day: T[], minutes: number): T[] {
+  const shorten = (items: T[], least: number, from: number) => {
+    const kept = [...items];
+    for (let i = kept.length - 1; i >= from; i--) {
+      if (duration(kept) > minutes + 2) kept[i] = { ...kept[i], targetSets: Math.min(kept[i].targetSets, least) };
     }
-  }
-  return kept;
+    return kept;
+  };
+  const first = (count: number) => {
+    const kept = shorten(day.slice(0, count), 2, 2);
+    return minutes <= 20 ? shorten(kept, 2, 0) : kept;
+  };
+  let count = day.length;
+  while (count > 3 && duration(first(count)) > minutes + 2) count--;
+  const kept = first(count);
+  return shorten(shorten(kept, 2, 0), 1, 0);
+}
+
+/** Der Tag, passend zur Zeit. Bleibt welche übrig, kommen erst Übungen aus `extra` dazu, dann dritte Sätze. */
+function fillTime<T extends Timed>(day: T[], extra: T[], minutes: number): T[] {
+  const fits = (items: T[]) => duration(items) <= minutes;
+  const filled = extra.reduce((kept, e) => (fits([...kept, e]) ? [...kept, e] : kept), fitTime(day, minutes));
+  return filled.reduce((kept, e, i) => {
+    const more = kept.map((x, j) => (j === i ? { ...e, targetSets: Math.max(e.targetSets, 3) } : x));
+    return fits(more) ? more : kept;
+  }, filled);
 }
 
 // Bewusst leichte Startwerte in kg. Kurzhanteln je Hand. Fehlende Übungen laufen mit Körpergewicht.
@@ -194,6 +236,9 @@ export const START_KG: Record<string, number> = {
   biceps_curl: 7, cable_curl: 12.5, triceps_pushdown: 15, overhead_triceps: 7, crunch_machine: 20, cable_crunch: 20,
 };
 
+// Kurzhanteln und Rumänisches Kreuzheben eignen sich schlecht für sehr schwere Sätze.
+const heavy = (e: Exercise) => e.equipment !== 'dumbbell' && e.id !== 'romanian_deadlift';
+
 /** `main`: eine der ersten beiden Übungen des Tages. Nur sie werden bei „Stärker werden“ schwer trainiert. */
 export function targetsFor(e: Exercise, interview: Interview, main: boolean, focus: boolean, knownKg: number | undefined): Targets {
   const beginner = interview.experience === 'beginner';
@@ -201,7 +246,7 @@ export function targetsFor(e: Exercise, interview: Interview, main: boolean, foc
   if (e.equipment === 'bodyweight') [min, max] = usualReps(e);
   else if (!COMPOUND.has(e.id)) [min, max] = [10, 15];
   else if (interview.goal === 'fitness') [min, max] = [10, 15];
-  else if (interview.goal === 'strength') [sets, min, max] = main ? (beginner ? [3, 6, 8] : [4, 4, 6]) : [3, 6, 10];
+  else if (interview.goal === 'strength') [sets, min, max] = main && heavy(e) ? (beginner ? [3, 6, 8] : [4, 4, 6]) : [3, 6, 10];
   if (beginner && !COMPOUND.has(e.id)) sets = 2;
   if (focus && !beginner) sets = Math.min(sets + 1, 4);
   return { targetSets: sets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: knownKg ?? START_KG[e.id] ?? 0 };
@@ -220,11 +265,12 @@ export function proposePlan(exercises: Exercise[], interview: Interview, wishes:
   if (frame.days.length === 0) throw new Error('Mit diesen Angaben bleibt keine Übung übrig. Gib weniger Beschwerden an.');
   const chosen: Exercise[][] = [];
   for (const day of frame.days) chosen.push(settleDay(day, frame.pool, chosen.flat().map((e) => e.id), wishes));
+  const timed = <T extends Timed>(day: T[], slots: number) => fillTime(day.slice(0, slots), day.slice(slots), interview.minutes);
   const days = frame.days.map(({ name }, i) => ({
     name, place: interview.place,
-    exercises: fitTime(chosen[i].map((exercise, position) => ({
+    exercises: timed(chosen[i].map((exercise, position) => ({
       exercise, ...targetsFor(exercise, interview, position < 2, wishes.focus.includes(exercise.muscleGroup), known[exercise.id]?.kg),
-    })), interview.minutes).map(({ exercise: { id }, ...targets }) => ({ exerciseId: id, weightSetOn: known[id]?.setOn ?? null, ...targets })),
+    })), frame.days[i].slots.length).map(({ exercise: { id }, ...targets }) => ({ exerciseId: id, weightSetOn: known[id]?.setOn ?? null, ...targets })),
   }));
   const longest = Math.max(...days.map((d) => d.exercises.reduce((sum, e) => sum + minutesFor(exercises.find((x) => x.id === e.exerciseId)!, e.targetSets), 0)));
   return { plan: { name: frame.name, days }, missing: frame.missing, onlyMinutes: longest < interview.minutes * 0.6 ? Math.round(longest) : null };
