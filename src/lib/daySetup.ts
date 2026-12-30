@@ -3,8 +3,9 @@ import type { DayChange, DaySetup, Exercise, Experience, Joint, LoggedSet, Place
 import { applyDayChanges, proposeDay } from './dayRules';
 import { JOINT, MUSCLE } from './labels';
 import { currentSteps, movementOf, neighbour, stepTargets } from './ladders';
-import { exercisePool, fitsPlace, NO_WISHES } from './planRules';
-import { lighter } from './progression';
+import { equipItems, withDumbbells } from './dumbbells';
+import { exercisePool, fitsPlace, liftable, NO_WISHES } from './planRules';
+import { fitKg, lighter } from './progression';
 import { placeOf, swapTargets } from './suggestions';
 import { exerciseDone, setsOf } from './workout';
 
@@ -28,6 +29,8 @@ export interface DayInput {
   /** Heute schon gemachte Sätze. */
   sets: LoggedSet[];
   exercises: Exercise[];
+  /** Kurzhanteln zu Hause, je Hand in kg. */
+  dumbbells?: number[] | null;
   /** Bekanntes Gewicht je Übung. */
   kg: Record<string, number>;
   /** Trainierte oder selbst gewählte Übungen, die neuesten am Ende. */
@@ -58,10 +61,11 @@ export const doneBefore = (i: PlanExercise) => Object.entries(i.chosen ?? {}).re
 function ease(item: PlanExercise, day: PlanDay, exercises: Exercise[], joints: Joint[], kg: number): DayChange {
   const targetSets = item.targetSets + doneBefore(item) >= 3 ? Math.max(1, item.targetSets - 1) : item.targetSets;
   const to = item.chosen ? null : neighbour(exercises, item.exercise.id, -1, day, joints);
-  const less = lighter(item.exercise, kg);
+  const now = fitKg(item.exercise, kg);
+  const less = lighter(item.exercise, now);
   const targets: Targets = to ? stepTargets({ targetSets }, to)
     : less > 0 ? { targetSets, targetRepsMin: item.targetRepsMin, targetRepsMax: item.targetRepsMax, targetWeightKg: less }
-      : { targetSets, targetRepsMin: Math.ceil(item.targetRepsMin * 0.7), targetRepsMax: Math.ceil(item.targetRepsMax * 0.7), targetWeightKg: kg };
+      : { targetSets, targetRepsMin: Math.ceil(item.targetRepsMin * 0.7), targetRepsMax: Math.ceil(item.targetRepsMax * 0.7), targetWeightKg: now };
   return { type: 'swap_exercise', itemId: item.id, fromExerciseId: item.exercise.id, toExerciseId: (to ?? item.exercise).id, targets, eased: 'lighter' };
 }
 
@@ -70,7 +74,7 @@ function ease(item: PlanExercise, day: PlanDay, exercises: Exercise[], joints: J
  * deshalb lässt sich jede Einstellung einzeln zurücknehmen. Begonnene Übungen bleiben, wie sie sind, und Anpassungen aus
  * dem Coach oder dem Kennenlernen bleiben erhalten.
  */
-export function arrangeDay({ plan, planned, changes, sets, exercises, kg, trained, experience, joints }: DayInput, setup: DaySetup): DayChange[] {
+export function arrangeDay({ plan, planned, changes, sets, exercises, dumbbells, kg, trained, experience, joints }: DayInput, setup: DaySetup): DayChange[] {
   const logged = (i: PlanExercise) => setsOf(sets, i.exercise.id).length;
   // Das Mini ersetzt den Tag nur vorübergehend. Was davor begonnen wurde, steht noch dahinter.
   const beforeMini = changes.map((c): DayChange => (c.type === 'setup' ? { ...c, changes: c.changes.filter((x) => x.type !== 'mini') } : c));
@@ -105,6 +109,7 @@ export function arrangeDay({ plan, planned, changes, sets, exercises, kg, traine
   const place: Place = setup.place ?? usualPlace(plan, planned.dayIndex, changes);
   // Ersatz für Schmerzhaftes muss es am heutigen Ort geben.
   day = { ...day, place: setup.place ?? day.place };
+  const equipped = withDumbbells(exercises, place, dumbbells);
   const avoid = [...new Set([...joints, ...setup.joints, ...changes.flatMap((c) => (c.type === 'spare' ? c.joints : []))])];
 
   if (setup.mini) {
@@ -123,14 +128,15 @@ export function arrangeDay({ plan, planned, changes, sets, exercises, kg, traine
 
   if (setup.place !== null) {
     const beginner = experience === 'beginner';
-    const pool = exercisePool(exercises, { place, joints: avoid, experience }, { ...NO_WISHES, exercises: currentSteps(trained) });
+    const here = liftable(equipped, (id) => kg[id]);
+    const pool = exercisePool(here, { place, joints: avoid, experience }, { ...NO_WISHES, exercises: currentSteps(trained) });
     const others = (item: PlanExercise) => day.exercises.filter((i) => i.id !== item.id).map((i) => i.exercise);
     // Im Studio kommen Geräte statt der Übungen ohne Gerät dran, falls es für die Bewegung welche gibt.
-    const equipped = pool.filter((e) => e.equipment !== 'bodyweight');
+    const withGear = pool.filter((e) => e.equipment !== 'bodyweight');
     for (const item of day.exercises) {
-      const fits = fitsPlace(item.exercise, place);
+      const fits = fitsPlace(item.exercise, place) && (!!item.chosen || here.some((e) => e.id === item.exercise.id));
       if (isBegun(item) || (fits && (item.chosen || !(place === 'gym' && item.exercise.equipment === 'bodyweight')))) continue;
-      const to = counterpart(item.exercise, fits ? equipped : pool, others(item), beginner);
+      const to = counterpart(item.exercise, fits ? withGear : pool, others(item), beginner);
       if (to) put({ type: 'swap_exercise', itemId: item.id, fromExerciseId: item.exercise.id, toExerciseId: to.id, targets: swapTargets(item, to, kg) });
       else if (!fits) put({ type: 'shorten_workout', sets: [{ itemId: item.id, exerciseIds: [item.exercise.id], targetSets: 0 }] });
     }
@@ -138,11 +144,11 @@ export function arrangeDay({ plan, planned, changes, sets, exercises, kg, traine
 
   if (setup.joints.length > 0) {
     const readings = setup.joints.map((j) => ({ term: { word: JOINT[j], muscles: [], joints: [j], exerciseIds: [], equipment: [] }, meaning: 'pain' as const, sore: false }));
-    put(...proposeDay(plan, day, sets, exercises, { readings, minutes: null, tired: false }, kg, [], avoid).map((p) => p.change));
+    put(...proposeDay(plan, day, sets, equipped, { readings, minutes: null, tired: false }, kg, [], avoid).map((p) => p.change));
   }
 
   if (setup.lighter) {
-    for (const item of day.exercises) if (!isBegun(item)) put(ease(item, day, exercises, avoid, kg[item.exercise.id] ?? item.targetWeightKg));
+    for (const item of equipItems(day.exercises, place, dumbbells)) if (!isBegun(item)) put(ease(item, day, exercises, avoid, kg[item.exercise.id] ?? item.targetWeightKg));
   }
 
   if (setup.shorter) {

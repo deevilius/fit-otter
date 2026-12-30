@@ -1,6 +1,7 @@
 import type { CardioPlace, Exercise, Experience, Goal, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
 import { GUIDES } from '../content/exercises';
 import { aboveStep, currentSteps, movementOf, oneStepEach, usualReps } from './ladders';
+import { fitKg, tooHeavy } from './progression';
 import { minutesFor } from './workout';
 
 export type StrengthDays = 1 | 2 | 3 | 4 | 5;
@@ -264,6 +265,13 @@ export const START_KG: Record<string, number> = {
   straight_arm_pulldown: 10, seated_calf_raise: 20, back_extension: 20,
 };
 
+/** Bekanntes Gewicht oder leichter Startwert, passend zu den vorhandenen Hanteln. */
+export const startKg = (e: Exercise, knownKg: number | undefined): number => fitKg(e, knownKg ?? START_KG[e.id] ?? 0);
+
+/** Übungen, für die es eine Hantel gibt, die nicht viel zu schwer ist. */
+export const liftable = (exercises: Exercise[], known: (id: string) => number | undefined): Exercise[] =>
+  exercises.filter((e) => !tooHeavy(e, known(e.id) ?? START_KG[e.id] ?? 0));
+
 // Kurzhanteln und Rumänisches Kreuzheben eignen sich schlecht für sehr schwere Sätze.
 const heavy = (e: Exercise) => e.equipment !== 'dumbbell' && e.id !== 'romanian_deadlift';
 
@@ -277,7 +285,7 @@ export function targetsFor(e: Exercise, interview: Interview, main: boolean, foc
   else if (interview.goal === 'strength') [sets, min, max] = main && heavy(e) ? (beginner ? [3, 6, 8] : [4, 4, 6]) : [3, 6, 10];
   if (beginner && !COMPOUND.has(e.id)) sets = 2;
   if (focus && !beginner) sets = Math.min(sets + 1, 4);
-  return { targetSets: sets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: knownKg ?? START_KG[e.id] ?? 0 };
+  return { targetSets: sets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: startKg(e, knownKg) };
 }
 
 export interface Proposal {
@@ -288,7 +296,8 @@ export interface Proposal {
 }
 
 /** Erstellt einen Plan aus den Antworten im Onboarding. `trained` sind trainierte oder selbst gewählte Übungen, die neuesten am Ende. */
-export function proposePlan(exercises: Exercise[], interview: Interview, wishes: Wishes, known: Record<string, KnownWeight>, trained: string[] = []): Proposal {
+export function proposePlan(all: Exercise[], interview: Interview, wishes: Wishes, known: Record<string, KnownWeight>, trained: string[] = []): Proposal {
+  const exercises = liftable(all, (id) => known[id]?.kg);
   const frame = planFrame(exercises, interview, wishes, currentSteps(trained));
   if (frame.days.length === 0) throw new Error('Mit diesen Angaben bleibt keine Übung übrig. Gib weniger Beschwerden an.');
   const days: NewPlan['days'] = [];

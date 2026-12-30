@@ -70,6 +70,25 @@ describe('Update einer installierten App', () => {
   });
 });
 
+describe('Hanteln im Profil', () => {
+  it('kommen in eine App mit dem vorigen Stand: Profil, Plan und Sätze bleiben', async () => {
+    const old = memoryDb();
+    const before = MIGRATIONS.length - 1;
+    for (const sql of MIGRATIONS.slice(0, before)) await old.execAsync(sql);
+    await old.execAsync(`PRAGMA user_version = ${before}`);
+    await old.execAsync("UPDATE profile SET dumbbells = 1, whys = '[\"back\"]'");
+    await seedSample(old);
+    await saveOldSet(old, set());
+    await migrate(old);
+    await seed(old);
+    expect(await getProfile(old)).toMatchObject({ dumbbells: true, whys: ['back'], dumbbellKg: null });
+    expect((await getActivePlan(old))!.days).toHaveLength(3);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+    await updateProfile(old, { dumbbellKg: [2.5, 5] });
+    expect((await getProfile(old)).dumbbellKg).toEqual([2.5, 5]);
+  });
+});
+
 describe('Kennengelernte Übungen', () => {
   it('kommen in eine App mit Version 6: Trainiertes gilt als bekannt, Plan und Sätze bleiben', async () => {
     const old = memoryDb();

@@ -304,11 +304,11 @@ function Dumbbell({ joints, angle }: { joints: J; angle: number | 'end' | 'acros
 const HANDLE = shape('M0 -1L0 10');
 
 /**
- * Eine Menschfigur, die eine Übung in Schleife vormacht. Mit `still` und ohne Animationen im System steht sie in der
+ * Eine Menschfigur, die eine Übung in Schleife vormacht. Ohne Animationen im System steht sie in der
  * Endstellung.
  */
-export const Figure = memo(function Figure({ move, label, height, still = false }: { move: FigureMove; label: string; height: number; still?: boolean }) {
-  const reduced = useReducedMotion() || still;
+export const Figure = memo(function Figure({ move, label, height }: { move: FigureMove; label: string; height: number }) {
+  const reduced = useReducedMotion();
   const focused = useIsFocused();
   const progress = useSharedValue(reduced ? 1 : 0);
   const { poses, tempo, grip, farGrip = grip } = move;
@@ -351,3 +351,64 @@ export const Figure = memo(function Figure({ move, label, height, still = false 
     </View>
   );
 });
+
+/** Standbild in der Endstellung für Listen: weniger Teile und nichts Bewegliches, damit auch viele davon sofort da sind. */
+export function StillFigure({ move, height }: { move: FigureMove; height: number }) {
+  const j = jointsOf(poseAt(move.poses, 1));
+  const part = (form: Shape, from: Part, to: Part, color: string, turn = 0, end = false, fixed?: number) => (
+    <Path d={placed(form, end ? j[to] : j[from], fixed === undefined ? direction(j[from], j[to], turn) : along({ x: 0, y: 0 }, fixed, 1))} fill={color} />
+  );
+  const leg = (side: 'near' | 'far', look: Look) => {
+    const { knee, foot, toe } = LEG[side];
+    return (
+      <>
+        {part(ANKLE, knee, foot, look.skin)}
+        {part(SHOE, foot, toe, look.shoe, 90)}
+        {part(SHANK, knee, foot, look.trousers)}
+        {part(THIGH, 'hip', knee, look.trousers)}
+      </>
+    );
+  };
+  const arm = (side: 'near' | 'far', look: Look, grip: Grip) => {
+    const { elbow, hand } = ARM[side];
+    return (
+      <>
+        {part(HANDS[grip.kind].hand, elbow, hand, look.skin, 0, true, grip.kind === 'flat' ? grip.fingers : undefined)}
+        {part(UPPER_ARM, 'shoulder', elbow, look.skin)}
+        {part(FOREARM, elbow, hand, look.skin)}
+        {part(SLEEVE, 'shoulder', elbow, look.shirt)}
+      </>
+    );
+  };
+  const line = (from: Point, to: Point, color: string, width: number) => (
+    <Path d={`M${from.x} ${from.y}L${to.x} ${to.y}`} stroke={color} strokeWidth={width} strokeLinecap="round" />
+  );
+  const { grip, farGrip = grip, cable, lever, dumbbell } = move;
+  // Ausschnitt eng um die Person, sonst wäre sie in der Liste winzig. Der Boden bleibt unten im Bild.
+  const all = Object.values(j);
+  const [left, right, top] = [Math.min(...all.map((p) => p.x)) - 24, Math.max(...all.map((p) => p.x)) + 24, Math.min(...all.map((p) => p.y)) - 22];
+  const tall = Math.max(FLOOR + 8 - top, (right - left) / 1.2);
+  const forward = direction(j.elbow, j.hand, 0);
+  const held = { x: j.hand.x + forward.x * 5, y: j.hand.y + forward.y * 5 };
+  return (
+    <Svg width={height * 1.2} height={height} viewBox={`${(left + right) / 2 - tall * 0.6} ${FLOOR + 8 - tall} ${tall * 1.2} ${tall}`}>
+      <Path d={`M-60 ${FLOOR + 3}H300`} stroke={C.track} strokeWidth={6} />
+      {move.blocks.map((b) => <Prop key={`${b.x}-${b.y}`} {...b} />)}
+      {cable && line(cable, j.hand, C.ink, 3)}
+      {lever?.end === 'back' && line(j.hip, j.shoulder, C.outline, 34)}
+      {(lever?.end === 'grip' || lever?.end === 'shin' || lever?.end === 'calf') && line(lever.pivot, lever.end === 'grip' ? j.hand : j.foot, C.outline, 6)}
+      {lever?.end === 'plate' && line(j.foot, j.toe, C.ink, 14)}
+      {arm('far', FAR, farGrip)}
+      {leg('far', FAR)}
+      {part(NECK, 'head', 'shoulder', FAR.skin)}
+      {part(PELVIS, 'shoulder', 'hip', NEAR.trousers)}
+      {part(TORSO, 'shoulder', 'hip', NEAR.shirt)}
+      {part(FACE, 'head', 'shoulder', NEAR.skin)}
+      {part(HAIR, 'head', 'shoulder', C.furDark)}
+      {leg('near', NEAR)}
+      {dumbbell === 'end' ? <Circle cx={held.x} cy={held.y} r={9} fill={C.ink} />
+        : dumbbell !== undefined && <Path d={placed(BELL, held, typeof dumbbell === 'number' ? along({ x: 0, y: 0 }, dumbbell, 1) : direction(j.elbow, j.hand, 90))} fill={C.ink} />}
+      {arm('near', NEAR, grip)}
+    </Svg>
+  );
+}

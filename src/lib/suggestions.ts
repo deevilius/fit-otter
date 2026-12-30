@@ -3,8 +3,9 @@ import type { Exercise, Joint, LoggedSet, NewSuggestion, Place, Plan, PlanExerci
 import { formatKg } from './format';
 import { JOINT } from './labels';
 import { aboveStep, isHold, ladderOf, neighbour, sameCount, stepTargets, usualReps } from './ladders';
-import { exercisePool, NO_WISHES, START_KG, strengthPlace } from './planRules';
-import { lighter, repsBeforeMore, weightStep } from './progression';
+import { exercisePool, liftable, NO_WISHES, startKg, strengthPlace } from './planRules';
+import { equipDay, withDumbbells } from './dumbbells';
+import { fitKg, lighter, repsBeforeMore, weightStep } from './progression';
 import { EFFORT } from './workout';
 
 /** So viele Einheiten ohne Fortschritt nach einem Ausgangswert gelten als Plateau. */
@@ -79,13 +80,13 @@ export function placeOf(plan: Plan, dayIndex: number): Place {
  * Ersatz für die gleiche Muskelgruppe, der `painful` nicht belastet und am Ort des Trainingstags möglich ist.
  * Belastet der Plan ein Gelenk gar nicht, bleibt es dabei: Es kann im Interview ausgeschlossen worden sein.
  */
-export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, painful: Joint[], dayIndex: number): Exercise | null {
+export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, painful: Joint[], dayIndex: number, lastKg: Record<string, number> = {}): Exercise | null {
   const planned = plan.days.flatMap((d) => d.exercises.map((e) => e.exercise));
   const place = placeOf(plan, dayIndex);
   const loaded = new Set(planned.flatMap((e) => e.jointStress));
   const sameDay = new Set(plan.days.filter((d) => d.exercises.some((e) => e.exercise.id === old.id))
     .flatMap((d) => d.exercises.map((e) => e.exercise.id)));
-  const free = exercisePool(exercises, { place, joints: painful, experience: 'beginner' }, NO_WISHES, false)
+  const free = exercisePool(liftable(exercises, (id) => lastKg[id]), { place, joints: painful, experience: 'beginner' }, NO_WISHES, false)
     .filter((e) => e.muscleGroup === old.muscleGroup && LOWER_BACK.has(e.id) === LOWER_BACK.has(old.id)
       && !aboveStep(e.id, [...planned.map((p) => p.id), old.id], false) && !sameDay.has(e.id) && (!ladderOf(old.id) || ladderOf(e.id) !== ladderOf(old.id)) && e.jointStress.every((j) => loaded.has(j)));
   // Was die App erklären kann, geht vor.
@@ -100,7 +101,7 @@ export function swapTargets(item: Omit<Targets, 'targetWeightKg'> & { exercise: 
   const isBodyweight = to.equipment === 'bodyweight';
   const keeps = wasBodyweight === isBodyweight && (!isBodyweight || sameCount(item.exercise, to));
   const [min, max] = keeps ? [item.targetRepsMin, item.targetRepsMax] : usualReps(to);
-  return { targetSets: item.targetSets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: lastKg[to.id] ?? START_KG[to.id] ?? 0 };
+  return { targetSets: item.targetSets, targetRepsMin: min, targetRepsMax: max, targetWeightKg: startKg(to, lastKg[to.id]) };
 }
 
 const swapTo = (item: PlanExercise, to: Exercise, lastKg: Record<string, number>): SuggestionChange =>
@@ -139,7 +140,7 @@ function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, p
   const joint = latest.sets.find((l) => l.painFlag)?.painFlag;
   if (joint) {
     if (already.some((d) => d.rule === 'pain' && d.basis === latest.date)) return null;
-    const to = substitute(plan, free, exercise, painful, dayIndex);
+    const to = substitute(plan, free, exercise, painful, dayIndex, lastKg);
     if (to) {
       return suggestion('pain', latest.date, swapTo(item, to, lastKg),
         `Du hast Schmerzen gemeldet (${JOINT[joint]}). ${to.name} trainiert dieselbe Muskelgruppe und belastet diese Stelle weniger.`);
@@ -193,20 +194,24 @@ function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, p
     const why = allAtTop
       ? `Du hast in allen ${targetSets} Sätzen mindestens ${goal} ${count} geschafft.`
       : 'Alle Sätze waren leicht.';
-    if (exercise.equipment === 'bodyweight' && kg === 0) {
+    // Fehlt die nächste Hantel, geht es wie ohne Gewicht über Sätze und Wiederholungen weiter.
+    const top = fitKg(exercise, kg);
+    const stuck = fromKg === kg ? weightStep(exercise, kg) === 0 : top <= fromKg;
+    if ((exercise.equipment === 'bodyweight' && kg === 0) || stuck) {
+      const own = stuck ? ' Eine passende schwerere Hantel hast du nicht.' : '';
       // Ein Satz mehr würde das heute fertige Training wieder öffnen.
       if (last.date === today) return null;
       if (targetSets < MAX_SETS) {
-        return suggestion('progress', last.date, { type: 'adjust_volume', targetSets: targetSets + 1, targetRepsMin, targetRepsMax }, `${why} Zeit für einen Satz mehr.`);
+        return suggestion('progress', last.date, { type: 'adjust_volume', targetSets: targetSets + 1, targetRepsMin, targetRepsMax }, `${why}${own} Zeit für einen Satz mehr.`);
       }
       const more = hold ? 10 : 2;
       if (targetRepsMax + more > (hold ? MAX_SECONDS : MAX_REPS)) return null;
       return suggestion('progress', last.date,
-        { type: 'adjust_volume', targetSets, targetRepsMin: targetRepsMin + more, targetRepsMax: targetRepsMax + more }, `${why} Zeit für mehr ${count}.`);
+        { type: 'adjust_volume', targetSets, targetRepsMin: targetRepsMin + more, targetRepsMax: targetRepsMax + more }, `${why}${own} Zeit für mehr ${count}.`);
     }
     return fromKg === kg
       ? suggestion('progress', last.date, { type: 'adjust_weight', fromKg, toKg: kg + weightStep(exercise, kg) }, `${why} Zeit für mehr Gewicht.`)
-      : suggestion('progress', last.date, { type: 'adjust_weight', fromKg, toKg: kg }, `${why} Nimm jetzt für alle Sätze ${formatKg(kg)} kg.`);
+      : suggestion('progress', last.date, { type: 'adjust_weight', fromKg, toKg: top }, `${why} Nimm jetzt für alle Sätze ${formatKg(top)} kg.`);
   }
 
   const tooHeavy = (s: Session) => s.sets.filter((l) => l.reps < targetRepsMin).length * 2 > s.sets.length;
@@ -231,7 +236,7 @@ function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, p
     const why = `Seit ${PLATEAU_SESSIONS} Einheiten geht es hier nicht voran.`;
     // Leichter wird es nur, wenn der Zielbereich nicht mehr gelingt.
     const missed = canReduce && last.sets.some((l) => l.reps < targetRepsMin);
-    const to = plateaus.length > 0 || !missed ? substitute(plan, free, exercise, painful, dayIndex) : null;
+    const to = plateaus.length > 0 || !missed ? substitute(plan, free, exercise, painful, dayIndex, lastKg) : null;
     if (to) return suggestion('plateau', last.date, swapTo(item, to, lastKg), `${why} ${to.name} setzt für dieselbe Muskelgruppe einen neuen Reiz.`);
     if (missed) {
       return suggestion('plateau', last.date, { type: 'adjust_weight', fromKg: kg, toKg: less },
@@ -244,11 +249,13 @@ function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, p
 /**
  * Höchstens ein Vorschlag je geplanter Übung. Steht sie an mehreren Tagen im Plan, wird jeder Tag für sich bewertet.
  * `logs` sind alle Sätze dieses Plans, nach Datum und Satznummer sortiert, `decided` die angenommenen und abgelehnten
- * Vorschläge, `lastKg` das zuletzt benutzte Gewicht je Übung, `spared` die Beschwerden aus dem Profil.
+ * Vorschläge, `lastKg` das zuletzt benutzte Gewicht je Übung, `spared` die Beschwerden aus dem Profil,
+ * `dumbbells` die Kurzhanteln zu Hause.
  */
 export function planSuggestions(
-  plan: Plan, exercises: Exercise[], logs: LoggedSet[], decided: Suggestion[], lastKg: Record<string, number>, today: string, spared: Joint[] = [],
+  saved: Plan, exercises: Exercise[], logs: LoggedSet[], decided: Suggestion[], lastKg: Record<string, number>, today: string, spared: Joint[] = [], dumbbells: number[] | null = null,
 ): NewSuggestion[] {
+  const plan = { ...saved, days: saved.days.map((d) => equipDay(d, placeOf(saved, d.dayIndex), dumbbells)) };
   const painful = currentPain(logs, exercises);
   const taken = new Map<string, number[]>();
   return plan.days.flatMap((d) => d.exercises).flatMap((item) => {
@@ -258,7 +265,7 @@ export function planSuggestions(
     // Abgebrochene und noch laufende Einheiten sagen nichts über die Leistung.
     const sessions = all.filter((s) => s.dayIndex === item.dayIndex && s.sets.length >= item.targetSets)
       .map((s) => ({ ...s, sets: s.sets.slice(0, item.targetSets) }));
-    const s = suggestFor({ plan, exercises, taken, item, sessions, latest, decided, painful, lastKg, today, spared });
+    const s = suggestFor({ plan, exercises: withDumbbells(exercises, placeOf(plan, item.dayIndex), dumbbells), taken, item, sessions, latest, decided, painful, lastKg, today, spared });
     if (s?.change.type === 'swap_exercise') taken.set(s.change.toExerciseId, [...taken.get(s.change.toExerciseId) ?? [], item.dayIndex]);
     return s ? [s] : [];
   });

@@ -88,11 +88,12 @@ export function LinkRow({ icon, label, support, onPress, grouped = false }: {
 /** Mehrere `LinkRow` in einer Karte, für alles, was neben der Hauptsache steht. */
 export const LinkGroup = ({ children }: { children: ReactNode }) => <View style={s.linkGroup}>{children}</View>;
 
-/** Zeile zum Antippen in einer Auswahl, mit Haken für Erledigtes. `note` nennt, was daran geändert ist. Bei `multi` lassen sich mehrere anhaken. */
-export function BigRow({ label, note, onPress, selected = false, done = false, multi = false }: { label: string; note?: string; onPress: () => void; selected?: boolean; done?: boolean; multi?: boolean }) {
+/** Zeile zum Antippen in einer Auswahl, mit Haken für Erledigtes. `note` nennt, was daran geändert ist, `picture` steht davor. Bei `multi` lassen sich mehrere anhaken. */
+export function BigRow({ label, note, onPress, selected = false, done = false, multi = false, picture }: { picture?: ReactNode; label: string; note?: string; onPress: () => void; selected?: boolean; done?: boolean; multi?: boolean }) {
   return (
     <Pressable accessibilityRole={multi ? 'checkbox' : 'button'} accessibilityLabel={[label, note, done && 'erledigt'].filter(Boolean).join(', ')} accessibilityState={multi ? { checked: selected } : { selected }} onPress={onPress}
       style={({ pressed }) => [s.bigRow, selected && s.bigRowOn, pressed && s.pressed]}>
+      {picture}
       <View style={s.rowText}>
         <Text style={s.bigRowText}>{label}</Text>
         {note && <Text style={s.bigRowNote}>{note}</Text>}
@@ -193,20 +194,26 @@ const stepped = (value: string, delta: number, min: number) => formatKg(Math.max
 
 /** Zahl zwischen zwei sehr großen Tasten. Tippen auf die Zahl öffnet die Zifferntastatur. */
 export function BigStepper({ name, unit, value, onChange, step, min = 0, valid, compact = false, tight = false, placeholder }: {
-  placeholder?: string; name: string; unit: string; value: string; onChange: (text: string) => void; step: number; min?: number; valid: boolean; compact?: boolean; tight?: boolean;
+  placeholder?: string; name: string; unit: string; value: string; onChange: (text: string) => void;
+  /** Schrittweite oder der nächste Wert nach oben und unten. */
+  step: number | ((value: number, up: boolean) => number); min?: number; valid: boolean; compact?: boolean; tight?: boolean;
 }) {
-  const key = (icon: 'remove' | 'add', label: string, delta: number) => (
-    <StepKey label={`${name} ${label}`} icon={icon} size={40} style={[s.bigKey, compact && { height: 72 }]} onStep={() => onChange(stepped(value, delta, min))} />
+  const change = (up: boolean) => {
+    const now = parseNumber(value) ?? min;
+    onChange(formatKg(Math.max(min, typeof step === 'function' ? step(now, up) : now + (up ? step : -step))));
+  };
+  const key = (icon: 'remove' | 'add', label: string, up: boolean) => (
+    <StepKey label={`${name} ${label}`} icon={icon} size={40} style={[s.bigKey, compact && { height: 72 }]} onStep={() => change(up)} />
   );
   return (
     <View style={s.stepper}>
-      {key('remove', 'verringern', -step)}
+      {key('remove', 'verringern', false)}
       <View style={s.stepperValue}>
         <TextInput style={[s.stepperNumber, tight && s.stepperTight, !valid && { color: C.problem }]} value={value} onChangeText={onChange} inputMode="decimal"
           selectTextOnFocus maxLength={6} maxFontSizeMultiplier={1.1} accessibilityLabel={name} placeholder={placeholder} placeholderTextColor={C.ghost} />
         <Text style={s.stepperUnit} maxFontSizeMultiplier={1.1}>{unit}</Text>
       </View>
-      {key('add', 'erhöhen', step)}
+      {key('add', 'erhöhen', true)}
     </View>
   );
 }

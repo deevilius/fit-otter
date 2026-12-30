@@ -7,6 +7,7 @@ import { choicesFor, placeToday, setupOf } from '../lib/daySetup';
 import { EQUIPMENT, JOINT, MUSCLE, PLACE } from '../lib/labels';
 import { C, F, R } from '../lib/theme';
 import { useStorePart } from '../store/useAppStore';
+import { ExerciseThumb } from './ExerciseThumb';
 import { Sheet } from './Sheet';
 import { BigRow } from './ui';
 
@@ -39,7 +40,7 @@ export function SwapSheet({ planned, item, onSwapped, onClose }: {
     }
   };
   const row = (e: Exercise) => (
-    <BigRow key={e.id} label={e.name} note={[MUSCLE[e.muscleGroup], EQUIPMENT[e.equipment], !GUIDES[e.id] && 'ohne Anleitung'].filter(Boolean).join(' · ')} onPress={() => pick(e)} />
+    <BigRow key={e.id} picture={<ExerciseThumb id={e.id} />} label={e.name} note={[MUSCLE[e.muscleGroup], EQUIPMENT[e.equipment], !GUIDES[e.id] && 'ohne Anleitung'].filter(Boolean).join(' · ')} onPress={() => pick(e)} />
   );
 
   return (

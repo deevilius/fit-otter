@@ -4,6 +4,9 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Am Ende der Pause vibriert das Handy kurz, du musst nicht mehr hinschauen
+- Sag der App, welche Kurzhanteln du zu Hause hast, beim Einrichten oder im Profil. Dann schlägt sie nur Gewichte vor, die es bei dir gibt, und Plus und Minus springen von Hantel zu Hantel. Fehlt die nächste, kommen erst mehr Sätze und Wiederholungen
+- In den Übungslisten zeigt eine kleine Figur, welche Übung gemeint ist
 - Startknopf auf der Startseite: Mit einem Tipp bist du im heutigen Training. Anpassen kannst du es wie bisher unter „Training“
 - Die Startseite zeigt deine Woche, wie lange das heutige Training dauert und wo es stattfindet. „Nur 5 Minuten“ steht gleich unter dem Startknopf
 - Am Ruhetag bietet die Startseite an, Bewegung einzutragen. Nach dem Training siehst du, was als Nächstes kommt

@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choices, Section } from '../components/Choices';
+import { DumbbellSection } from '../components/DumbbellSection';
 import { Button, Chip, ScreenHeader } from '../components/ui';
+import { asksDumbbells } from '../lib/dumbbells';
 import { formatKg, pastDay } from '../lib/format';
 import { EVERYDAY, EXPERIENCE, JOINT, SEX, WHY } from '../lib/labels';
 import { birthYears, HEIGHT_CM, readWithin, WEIGHT_KG } from '../lib/profile';
@@ -13,7 +15,7 @@ import { useStorePart } from '../store/useAppStore';
 const entries = <K extends string>(labels: Record<K, string>) => (Object.keys(labels) as K[]).map((value) => ({ value, label: labels[value] }));
 
 export default function ProfileScreen() {
-  const { profile, bodyWeights, today, saveProfile, saveBodyWeight, deleteBodyWeight, toggleJoint, toggleWhy } = useStorePart('profile', 'bodyWeights', 'today', 'saveProfile', 'saveBodyWeight', 'deleteBodyWeight', 'toggleJoint', 'toggleWhy');
+  const { profile, bodyWeights, today, saveProfile, saveBodyWeight, deleteBodyWeight, toggleJoint, toggleWhy, toggleDumbbell } = useStorePart('profile', 'bodyWeights', 'today', 'saveProfile', 'saveBodyWeight', 'deleteBodyWeight', 'toggleJoint', 'toggleWhy', 'toggleDumbbell');
   const insets = useSafeAreaInsets();
   // Von der Ernährung aus fehlen die Angaben zum Körper, die sollen dann nicht unter allem anderen stehen.
   const bodyFirst = useLocalSearchParams<{ first?: string }>().first === 'body';
@@ -37,6 +39,7 @@ export default function ProfileScreen() {
       <Section title="Deine Ziele" support="Du kannst mehrere auswählen.">
         <Choices options={entries(WHY)} selected={(why) => !!profile.whys?.includes(why)} onPress={(why) => save(toggleWhy(why))} />
       </Section>
+      {asksDumbbells(profile) && <DumbbellSection now selected={profile.dumbbellKg ?? []} onToggle={(kg) => save(toggleDumbbell(kg))} />}
       <Section title="Erfahrung mit Krafttraining"><Choices options={entries(EXPERIENCE)} {...choose('experience')} /></Section>
       <Section title="Beschwerden">
         <View style={s.chips}>
