@@ -1,4 +1,4 @@
-import type { Activity, CardioPlace, Equipment, Everyday, Experience, Goal, Joint, MuscleGroup, Place, Sex, Venue, Why } from '../db/types';
+import type { Activity, CardioPlace, Equipment, Everyday, Experience, Joint, MuscleGroup, Place, Sex, Venue, Why } from '../db/types';
 
 export const MUSCLE: Record<MuscleGroup, string> = {
   chest: 'Brust', back: 'Rücken', shoulders: 'Schultern', biceps: 'Bizeps', triceps: 'Trizeps', quads: 'Oberschenkel vorn',
@@ -14,7 +14,6 @@ export const JOINT: Record<Joint, string> = {
 export const SPARES: Record<Joint, string> = {
   shoulder: 'die Schulter', elbow: 'den Ellenbogen', wrist: 'das Handgelenk', lower_back: 'den unteren Rücken', hip: 'die Hüfte', knee: 'das Knie', ankle: 'das Sprunggelenk',
 };
-export const GOAL: Record<Goal, string> = { muscle: 'Muskeln aufbauen', strength: 'Stärker werden', fitness: 'Fit werden und abnehmen' };
 export const WHY: Record<Why, string> = {
   stairs: 'Treppen ohne Schnaufen', back: 'Rücken stärken', stronger: 'Kräftiger werden', lose: 'Abnehmen', start: 'Einfach anfangen',
 };

@@ -461,6 +461,10 @@ describe('Protokoll', () => {
     expect(await suggested('2026-12-29')).toBe(1);
     await saveSet(db, set({ date: '2026-12-30', dayIndex: 2, exerciseId: 'squat' }));
     expect(await suggested('2027-01-01')).toBe(0);
+    // Nach einem Mini steht das volle Training am nächsten Tag noch aus.
+    await saveSet(db, set({ date: '2027-01-01', eased: 'mini' }));
+    expect(await suggested('2027-01-01')).toBe(0);
+    expect(await suggested('2027-01-02')).toBe(0);
   });
 });
 

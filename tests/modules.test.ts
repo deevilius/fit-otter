@@ -1,6 +1,5 @@
-import { EMPTY_PROFILE } from '../src/db/repositories/profile';
 import { describe, expect, it } from 'vitest';
-import { nutritionStatus, profileStatus, progressStatus, startAction, trainingStatus } from '../src/lib/modules';
+import { homeMoment, nutritionStatus, progressStatus, startAction, trainingDetail, trainingStatus } from '../src/lib/modules';
 import { birthYears, HEIGHT_CM, readWithin, WEIGHT_KG } from '../src/lib/profile';
 
 describe('Startknopf', () => {
@@ -9,6 +8,31 @@ describe('Startknopf', () => {
     expect(startAction({ begun: true, finished: false, empty: false })).toBe('Training fortsetzen');
     expect(startAction({ begun: true, finished: true, empty: false })).toBeNull();
     expect(startAction({ begun: false, finished: false, empty: true })).toBeNull();
+  });
+});
+
+describe('Startseite', () => {
+  const day = { begun: false, finished: false, empty: false, afterStrength: false, chosen: false, trainedToday: false };
+
+  it('bietet an, was zum Tag passt', () => {
+    expect(homeMoment(day)).toBe('start');
+    expect(homeMoment({ ...day, begun: true, trainedToday: true })).toBe('resume');
+    expect(homeMoment({ ...day, begun: true, finished: true, trainedToday: true })).toBe('done');
+    expect(homeMoment({ ...day, afterStrength: true })).toBe('rest');
+    expect(homeMoment({ ...day, afterStrength: true, trainedToday: true })).toBe('walked');
+    expect(homeMoment({ ...day, afterStrength: true, begun: true, trainedToday: true })).toBe('resume');
+    expect(homeMoment({ ...day, trainedToday: true })).toBe('start');
+    expect(homeMoment({ ...day, afterStrength: true, chosen: true })).toBe('start');
+    expect(homeMoment({ ...day, empty: true, afterStrength: true })).toBe('none');
+  });
+
+  it('sagt, was einen erwartet', () => {
+    const facts = { minutes: 21, place: 'Zu Hause', done: 2, total: 8 };
+    expect(trainingDetail('start', facts)).toBe('ca. 21 Min., Zu Hause');
+    expect(trainingDetail('start', { ...facts, place: null })).toBe('ca. 21 Min.');
+    expect(trainingDetail('resume', facts)).toBe('2 von 8 Sätzen geschafft');
+    expect(trainingDetail('resume', { ...facts, done: 0, total: 0 })).toBeNull();
+    expect(trainingDetail('rest', facts)).toBeNull();
   });
 });
 
@@ -25,15 +49,6 @@ describe('Kacheln der Startseite', () => {
     expect([null, '2026-12-29', '2026-12-28'].map((d) => progressStatus(d, '2026-12-29'))).toEqual(['Noch kein Training', 'Zuletzt heute', 'Zuletzt gestern']);
     expect(nutritionStatus({ status: 'ok', kcal: 2400, proteinG: 130, trainingKcal: 0, deficitKcal: 0, strength: true, underweight: false })).toBe('2.400 kcal, 130 g Eiweiß');
     expect(nutritionStatus({ status: 'missing', fields: ['sex'] })).toBe('Angaben fehlen');
-  });
-
-  it('zeigen das Ziel aus dem Profil', () => {
-    expect(profileStatus(EMPTY_PROFILE)).toBe('Noch leer');
-    expect(profileStatus({ ...EMPTY_PROFILE, joints: [] })).toBe('Ziele fehlen noch');
-    expect(profileStatus({ ...EMPTY_PROFILE, goal: 'muscle' })).toBe('Muskeln aufbauen');
-    expect(profileStatus({ ...EMPTY_PROFILE, goal: 'fitness', whys: ['stairs'] })).toBe('Treppen ohne Schnaufen');
-    expect(profileStatus({ ...EMPTY_PROFILE, goal: 'muscle', whys: ['stairs', 'stronger'] })).toBe('2 Ziele');
-    expect(profileStatus({ ...EMPTY_PROFILE, goal: 'muscle', whys: [] })).toBe('Ziele fehlen noch');
   });
 });
 

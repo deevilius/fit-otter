@@ -55,6 +55,8 @@ interface AppState {
   dayIndex: number;
   /** Trainingstag, der heute dran ist. `dayIndex` kann ein anderer sein, wenn die Person ihn gewählt hat. */
   suggestedDay: number;
+  /** Trainingstag, der morgen dran wäre. */
+  nextDay: number;
   plan: Plan | null;
   exercises: Exercise[];
   sets: LoggedSet[];
@@ -167,11 +169,13 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set, get) => {
-  async function loadWeek(today: string) {
+  async function loadWeek(plan: Plan | null, today: string) {
     const db = await getDb();
     const week = weekOf(today);
     const from = daysBefore(today, MOVEMENT_WEEKS * 7 - 1);
+    const tomorrow = daysBefore(today, -1);
     return {
+      nextDay: plan ? suggestDay(plan, tomorrow, await logs.getLastStarted(db, plan.id, tomorrow)) : 0,
       trainedDates: await logs.getTrainedDates(db, week[0], week[6]), lastTrained: await logs.getLastTrained(db), lastStrength: await logs.getLastStrength(db, today),
       movement: await movements.getMovement(db, from, today), strengthDays: await logs.countStrengthDays(db, from, today),
     };
@@ -191,7 +195,7 @@ export const useAppStore = create<AppState>((set, get) => {
     for (const s of sets) pain[s.exerciseId] = s.painFlag;
     const cardio = await cardioLogs.getCardio(db, today, plan.id, dayIndex);
     const lastWorkout = await logs.getLastWorkout(db, plan.id, today);
-    return { plan, today, dayIndex, changes, sets, previous, pain, cardio, ...await loadWeek(today), lastWorkout };
+    return { plan, today, dayIndex, changes, sets, previous, pain, cardio, ...await loadWeek(plan, today), lastWorkout };
   }
 
   /** Lädt das Training, das heute dran ist. */
@@ -271,7 +275,7 @@ export const useAppStore = create<AppState>((set, get) => {
     const { plan, today, dayIndex } = get();
     if (!plan) return;
     const sets = await logs.getSets(await getDb(), today, plan.id, dayIndex);
-    const week = await loadWeek(today);
+    const week = await loadWeek(plan, today);
     // Wurde inzwischen ein anderer Tag geladen, gehören diese Sätze nicht mehr dazu.
     if (get().today === today && get().dayIndex === dayIndex) set({ sets, ...week });
     void evaluate();
@@ -341,6 +345,7 @@ export const useAppStore = create<AppState>((set, get) => {
     today: localDate(new Date()),
     dayIndex: 0,
     suggestedDay: 0,
+    nextDay: 0,
     plan: null,
     exercises: [],
     sets: [],
@@ -592,12 +597,12 @@ export const useAppStore = create<AppState>((set, get) => {
 
     addActivity: async (activity, minutes) => {
       await enqueue(async () => movements.addActivity(await getDb(), get().today, activity, minutes));
-      set(await loadWeek(get().today));
+      set(await loadWeek(get().plan, get().today));
     },
 
     deleteActivity: async (id) => {
       await enqueue(async () => movements.deleteActivity(await getDb(), id));
-      set(await loadWeek(get().today));
+      set(await loadWeek(get().plan, get().today));
     },
 
     setCardioMinutes: async (dayIndex, minutes) => {
