@@ -11,7 +11,7 @@ const MAX_REPS = 20;
 /** Länger zu halten bringt wenig, dann lieber die nächste Stufe. */
 const MAX_SECONDS = 60;
 /** Rückenstrecker trainieren den unteren Rücken. Sie ersetzen kein Rudern oder Ziehen und umgekehrt. */
-const LOWER_BACK = new Set(['superman', 'bird_dog', 'prone_arm_raise']);
+export const LOWER_BACK = new Set(['superman', 'bird_dog', 'prone_arm_raise']);
 /** So viele Wiederholungen in Reserve heißt: das Gewicht ist zu leicht. */
 const EASY_RIR = 4;
 
@@ -86,7 +86,7 @@ export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, pai
 }
 
 /** Zielwerte für eine Ersatzübung mit dem zuletzt benutzten Gewicht oder einem leichten Startwert. */
-export function swapTargets(item: PlanExercise, to: Exercise, lastKg: Record<string, number>): Targets {
+export function swapTargets(item: Omit<Targets, 'targetWeightKg'> & { exercise: Exercise }, to: Exercise, lastKg: Record<string, number>): Targets {
   const wasBodyweight = item.exercise.equipment === 'bodyweight';
   const isBodyweight = to.equipment === 'bodyweight';
   const keeps = wasBodyweight === isBodyweight && (!isBodyweight || sameCount(item.exercise, to));

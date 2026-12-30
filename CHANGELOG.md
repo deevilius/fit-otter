@@ -4,6 +4,8 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Zusammen trainieren: Zeig auf einem Handy einen Code und scanne ihn mit dem anderen, ohne Netz und ohne Konto. Danach steht auf beiden dasselbe Training, nur für heute oder als ganzer Plan. Jeder behält eigene Gewichte und eigene Stufen, und was eine geschonte Stelle belastet, tauscht die App aus. Tauscht ihr unterwegs etwas, zeigt ihr einfach den neuen Code. Beim ersten Scannen fragt Android nach der Kamera
+- Die Übersicht im Training zeigt, welche Übung heute eine andere ersetzt
 - Stimme im Training: Sie nennt Übung und Merksatz, zählt beim Halten mit und meldet das Ende der Pause. Ausschalten kannst du sie oben im Training oder in den Einstellungen. Die Stimme steckt in der App, klingt auf jedem Handy gleich und braucht kein Netz
 - Erinnerungen, nur wenn du sie einschaltest: Wird es für dein Wochenziel knapp, meldet sich Taro gegen 17 Uhr, höchstens einmal am Tag. Nach zwei Wochen ohne Training hört er auf. Wer die App schon benutzt, findet den Schalter in den Einstellungen
 - Nach einer Pause ab zwei Wochen bietet dir die App mit einem Tipp ein kürzeres, leichteres Training an

@@ -16,7 +16,7 @@ import * as settings from '../db/repositories/settings';
 import * as suggestions from '../db/repositories/suggestions';
 import type { Activity, BodyWeight, Cardio, CardioLog, DayChange, DaySetup, Db, Eased, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, Movement, MuscleGroup, NewPlan, PastWorkout, Plan, PlanDay, PlanExercise, Profile, Suggestion, Targets } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
-import { arrangeDay, setupOf } from '../lib/daySetup';
+import { arrangeDay, setupOf, sharedOf } from '../lib/daySetup';
 import { dayBefore, daysBefore, localDate, weekOf } from '../lib/format';
 import { journeyOf, NO_JOURNEY, outfitsOf, type JourneyRecord } from '../lib/journey';
 import { introEdits, reached, type AfterIntro } from '../lib/ladders';
@@ -24,7 +24,9 @@ import type { TodayState } from '../lib/modules';
 import { dailyNeeds, MOVEMENT_WEEKS } from '../lib/nutrition';
 import { NO_WISHES, proposePlan, type Interview, type Proposal } from '../lib/planRules';
 import { planReminders } from '../lib/reminders';
+import type { Shared } from '../lib/shareCode';
 import { planSuggestions } from '../lib/suggestions';
+import { adaptDay, adaptPlan, adoptedChanges, dayFor, finalDay, type OwnDay } from '../lib/together';
 import { BadAnswer, newerUpdate, parseUpdate, shouldCheck, type AppUpdate } from '../lib/update';
 import { restSuggested, suggestDay, weekGoal } from '../lib/week';
 import { EFFORT, nextOpenSet, REST_SECONDS, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
@@ -41,6 +43,9 @@ export interface SetInput {
   /** Die Übung war heute bewusst leichter. */
   eased?: Eased;
 }
+
+/** Ein gescannter Code, wie er für diese Person aussieht. */
+export type Scanned = { kind: 'day'; dayIndex: number; day: OwnDay; changes: DayChange[] } | { kind: 'plan'; days: OwnDay[]; plan: NewPlan };
 
 interface AppState {
   status: 'loading' | 'ready' | 'error';
@@ -155,6 +160,13 @@ interface AppState {
   /** Ändert die Einstellung für heute (Ort, kürzer, leichter, Beschwerden, Mini) und rechnet das Training neu aus. */
   arrangeToday: (change: (setup: DaySetup) => Partial<DaySetup>) => Promise<void>;
   resetDay: () => Promise<void>;
+  /** An diesem Tag wurde zuletzt ein Code gezeigt oder übernommen. */
+  togetherOn: string | null;
+  markTogether: () => void;
+  /** Passt einen gescannten Code an: eigene Gewichte, eigene Stufen, Ersatz bei Beschwerden. Gespeichert wird noch nichts. */
+  readScan: (shared: Shared) => Promise<Scanned>;
+  /** Übernimmt ein gescanntes Training für heute. */
+  adoptDay: (dayIndex: number, changes: DayChange[]) => Promise<void>;
   wear: (outfit: OutfitId | null) => Promise<void>;
   /** Alle Postkarten und Outfits sind angesehen. */
   markJourneySeen: () => Promise<void>;
@@ -204,7 +216,12 @@ export const useAppStore = create<AppState>((set, get) => {
 
   /** Lädt das Training, das heute dran ist. */
   async function loadToday(plan: Plan, today: string) {
-    const suggestedDay = suggestDay(plan, today, await logs.getLastStarted(await getDb(), plan.id, today));
+    const db = await getDb();
+    const last = await logs.getLastStarted(db, plan.id, today);
+    // Ein übernommenes Training wartet auch nach einem Neustart, außer eine Uhr läuft oder heute ist ein anderes Krafttraining begonnen.
+    const lifted = last?.date === today && !plan.days.find((d) => d.dayIndex === last.dayIndex)?.cardio;
+    const shared = last?.open || lifted ? null : await dayChanges.getSharedDay(db, today, plan.id);
+    const suggestedDay = shared ?? suggestDay(plan, today, last);
     return { ...await loadDay(plan, today, suggestedDay), suggestedDay };
   }
 
@@ -299,6 +316,18 @@ export const useAppStore = create<AppState>((set, get) => {
     if (get().today === today && get().dayIndex === dayIndex) set({ ...loaded, pain: { ...get().pain, ...loaded.pain } });
   }
 
+  /** Rechnet die Anpassungen eines Tages neu aus, nachdem sich die Einstellung um `patch` geändert hat. */
+  async function arranged(db: Db, plan: Plan, dayIndex: number, changes: DayChange[], patch: Partial<DaySetup>): Promise<DayChange[]> {
+    const { today, exercises, profile, pain } = get();
+    const planned = plan.days.find((d) => d.dayIndex === dayIndex);
+    if (!planned) return changes;
+    return arrangeDay({
+      plan, planned, changes, exercises, sets: await logs.getSets(db, today, plan.id, dayIndex),
+      kg: Object.fromEntries(Object.entries(weightsFrom(plan, await logs.getLastWeights(db))).map(([id, { kg }]) => [id, kg])), trained: reached(await logs.getTrained(db), plan),
+      experience: profile.experience ?? 'beginner', joints: [...profile.joints ?? [], ...Object.values(pain).flatMap((j) => j ?? [])],
+    }, { ...setupOf(changes), ...patch });
+  }
+
   async function reloadPlan() {
     await reloadDay();
     await evaluate();
@@ -341,6 +370,7 @@ export const useAppStore = create<AppState>((set, get) => {
     lastTrained: null,
     pain: {},
     changes: [],
+    togetherOn: null,
     workoutView: null,
     profile: profiles.EMPTY_PROFILE,
     bodyWeights: [],
@@ -614,29 +644,64 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     arrangeToday: async (change) => {
-      const { plan, today, dayIndex, exercises, profile, pain } = get();
-      const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
-      if (!plan || !planned) return;
+      const { plan, today, dayIndex } = get();
+      if (!plan) return;
       await enqueue(async () => {
         const db = await getDb();
         // Frisch gelesen, damit zwei schnelle Tipps nacheinander gelten.
         const changes = await dayChanges.getDayChanges(db, today, plan.id, dayIndex);
-        const last = await logs.getLastWeights(db);
-        const next = arrangeDay({
-          plan, planned, changes, exercises, sets: await logs.getSets(db, today, plan.id, dayIndex),
-          kg: Object.fromEntries(Object.entries(weightsFrom(plan, last)).map(([id, { kg }]) => [id, kg])), trained: reached(await logs.getTrained(db), plan),
-          experience: profile.experience ?? 'beginner', joints: [...profile.joints ?? [], ...Object.values(pain).flatMap((j) => j ?? [])],
-        }, { ...setupOf(changes), ...change(setupOf(changes)) });
-        await dayChanges.replaceDayChanges(db, today, plan.id, dayIndex, next);
+        await dayChanges.replaceDayChanges(db, today, plan.id, dayIndex, await arranged(db, plan, dayIndex, changes, change(setupOf(changes))));
       });
       await reloadDay();
     },
 
     resetDay: async () => {
-      const { plan, today, dayIndex } = get();
+      const { plan, today, dayIndex, sets, changes } = get();
       if (!plan) return;
       await enqueue(async () => dayChanges.clearDayChanges(await getDb(), today, plan.id, dayIndex));
-      await reloadDay();
+      // Das gescannte Training kann einen anderen Tag gewählt haben. Ohne begonnenen Satz ist wieder der eigene dran.
+      if (sharedOf(changes) && sets.length === 0) set(await loadToday(plan, today));
+      else await reloadDay();
+    },
+
+    markTogether: () => set({ togetherOn: get().today }),
+
+    readScan: async (shared) => {
+      const { plan, today, dayIndex, sets, changes: current, exercises, profile, pain } = get();
+      if (!plan) throw new Error('Ohne Plan lässt sich kein Code übernehmen.');
+      const db = await getDb();
+      const joints = profile.joints ?? [];
+      const person = {
+        plan, exercises, joints, known: weightsFrom(plan, await logs.getLastWeights(db)), trained: reached(await logs.getTrained(db), plan),
+        experience: profile.experience ?? 'beginner' as const,
+      };
+      if (shared.kind === 'plan') return { kind: 'plan', ...adaptPlan(shared, person) };
+      const target = dayFor(plan, shared.day, dayIndex, sets.length > 0);
+      const planned = plan.days.find((d) => d.dayIndex === target)!;
+      const me = { ...person, joints: [...joints, ...Object.values(pain).flatMap((j) => j ?? [])] };
+      // Zählt das Training an einem anderen Tag, gehen die Angaben von der Trainingsseite mit.
+      const before = [...await dayChanges.getDayChanges(db, today, plan.id, target), ...(target === dayIndex ? [] : current.filter((c) => c.type === 'spare'))];
+      const day = adaptDay(shared.day, me, { planned, changes: before, sets: await logs.getSets(db, today, plan.id, target) });
+      const adopted = adoptedChanges(day, before);
+      // Wer etwas schont oder es heute ruhiger angehen will, tut das auch gemeinsam. Ort und Dauer kommen aus dem Code.
+      const { lighter, joints: spared } = setupOf(current);
+      const changes = lighter || spared.length > 0 ? await arranged(db, plan, target, adopted, { lighter, joints: spared }) : adopted;
+      return { kind: 'day', dayIndex: target, day: finalDay(day, planned, changes, me), changes };
+    },
+
+    adoptDay: async (dayIndex, changes) => {
+      const { plan, today, dayIndex: before, sets } = get();
+      if (!plan) return;
+      await enqueue(async () => {
+        const db = await getDb();
+        await dayChanges.replaceDayChanges(db, today, plan.id, dayIndex, changes);
+        // Was am bisherigen Tag eingestellt war, ist mitgegangen. Nach „Zurücksetzen“ soll es nicht wieder auftauchen.
+        if (before !== dayIndex && sets.length === 0) await dayChanges.clearDayChanges(db, today, plan.id, before);
+      });
+      set({ togetherOn: today });
+      if (dayIndex === get().dayIndex) await reloadDay();
+      else set(await loadDay(plan, today, dayIndex));
+      set({ suggestedDay: dayIndex });
     },
 
     wear: (outfit) => enqueue(async () => {

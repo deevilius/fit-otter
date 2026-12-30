@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
 import { DayTaro, Taro } from '../components/Taro';
 import { ActivitySheet, GoalSheet, JointsSheet, PlaceSheet } from '../components/TodaySheets';
-import { BackKey, BigButton, Check, Chip, IconAction, useGuardedPress } from '../components/ui';
+import { TogetherSheet } from '../components/TogetherSheet';
+import { BackKey, BigButton, Check, Chip, IconAction, LinkRow, useGuardedPress } from '../components/ui';
 import type { DaySetup } from '../db/types';
-import { setupOf } from '../lib/daySetup';
+import { placeToday, setupOf, sharedOf, usualPlace } from '../lib/daySetup';
 import { longDate, pastDay, weekOf } from '../lib/format';
 import { ACTIVITY, JOINT, MINI_NAME, PLACE } from '../lib/labels';
 import { longBreak } from '../lib/reminders';
-import { placeOf } from '../lib/suggestions';
 import { moodFor } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
 import { minutesOf, weekGoal } from '../lib/week';
@@ -25,7 +25,7 @@ export default function TrainingScreen() {
   const { plan, today, dayIndex, suggestedDay, sets, trainedDates, movement, lastWorkout, lastTrained, suggestions, changes, pain, cardio, selectToday, arrangeToday, resetDay,
     addActivity, deleteActivity, setWeekGoal } = useAppStore();
   const insets = useSafeAreaInsets();
-  const [sheet, setSheet] = useState<'coach' | 'place' | 'joints' | 'activity' | 'goal' | null>(null);
+  const [sheet, setSheet] = useState<'coach' | 'place' | 'joints' | 'activity' | 'goal' | 'together' | null>(null);
   const [failed, setFailed] = useState(false);
   const day = useToday();
   const state = useTodayState();
@@ -37,8 +37,9 @@ export default function TrainingScreen() {
   const { begun, finished, resting } = state;
   const { done, minutes } = dayProgress(day.exercises, sets);
   const setup = setupOf(changes);
-  const place = setup.place ?? placeOf(plan, dayIndex);
-  const empty = !day.cardio && !setup.mini && planned.exercises.length === 0;
+  const place = placeToday(plan, dayIndex, changes);
+  const shared = sharedOf(changes);
+  const empty = !day.cardio && !setup.mini && !shared && planned.exercises.length === 0;
   const nothingLeft = !empty && !day.cardio && day.exercises.length === 0;
   // Etwas anderes gewählt, aber noch nicht begonnen.
   const elsewhere = !begun && dayIndex !== suggestedDay;
@@ -81,7 +82,7 @@ export default function TrainingScreen() {
         {elsewhere && <IconAction label="Zurück zum Vorschlag für heute" icon="arrow-back" onPress={() => void attempt(selectToday)} />}
 
         {comeback && !empty && !nothingLeft && !day.cardio && !setup.mini && !(setup.shorter && setup.lighter) && (
-          <Row icon="sunny-outline" label="Sanft wieder einsteigen" support="Nach der Pause heute kürzer und leichter." onPress={() => arrange(() => ({ shorter: true, lighter: true }))} />
+          <LinkRow icon="sunny-outline" label="Sanft wieder einsteigen" support="Nach der Pause heute kürzer und leichter." onPress={() => arrange(() => ({ shorter: true, lighter: true }))} />
         )}
 
         <View style={s.card}>
@@ -120,7 +121,7 @@ export default function TrainingScreen() {
               {setup.joints.length > 0 && <Text style={s.small}>Geschont: {setup.joints.map((j) => JOINT[j]).join(', ')}</Text>}
               {changes.some((c) => c.type !== 'spare') && (
                 <View style={s.reset}>
-                  <Text style={[s.small, s.flex]}>Nur für heute angepasst.</Text>
+                  <Text style={[s.small, s.flex]}>{shared ? 'Gemeinsam, nur für heute.' : 'Nur für heute angepasst.'}</Text>
                   <IconAction label="Zurücksetzen" icon="refresh" onPress={() => void attempt(resetDay)} />
                 </View>
               )}
@@ -128,9 +129,11 @@ export default function TrainingScreen() {
           )}
         </View>
 
+        <LinkRow icon="people-outline" label="Zusammen trainieren" support="Gleiches Training auf zwei Handys." onPress={() => setSheet('together')} />
+
         {!empty && cardio === null && (setup.mini
           ? <LeaveMini onPress={() => arrange(() => ({ mini: false }))} />
-          : !finished && <Row icon="flash-outline" label="Nur 5 Minuten" support="Leichte Übungen ohne Geräte. Zählt voll." onPress={() => arrange(() => ({ mini: true }))} />)}
+          : !finished && <LinkRow icon="flash-outline" label="Nur 5 Minuten" support="Leichte Übungen ohne Geräte. Zählt voll." onPress={() => arrange(() => ({ mini: true }))} />)}
 
         <Pressable accessibilityRole="button" onPress={() => setSheet('goal')} accessibilityLabel={`Diese Woche: ${week.done} von ${week.goal} Tagen. Wochenziel ändern`}
           style={({ pressed }) => [s.goal, pressed && s.pressed]}>
@@ -153,7 +156,7 @@ export default function TrainingScreen() {
           })}
         </View>
 
-        <Row icon="walk-outline" label="Andere Bewegung eintragen" support="Spaziergang, Rad oder Joggen ab 10 Minuten. Zählt voll." onPress={() => setSheet('activity')} />
+        <LinkRow icon="walk-outline" label="Andere Bewegung eintragen" support="Spaziergang, Rad oder Joggen ab 10 Minuten. Zählt voll." onPress={() => setSheet('activity')} />
         {movedToday.map((m) => (
           <View key={m.id} style={s.moved}>
             <Text style={[s.name, s.flex]}>{ACTIVITY[m.activity]}, {m.minutes} Min.</Text>
@@ -164,9 +167,9 @@ export default function TrainingScreen() {
           </View>
         ))}
 
-        <Row icon="clipboard-outline" label="Plan ansehen" onPress={() => router.navigate('/plan')} />
+        <LinkRow icon="clipboard-outline" label="Plan ansehen" onPress={() => router.navigate('/plan')} />
         {suggestions.length > 0 && (
-          <Row icon="bulb-outline" label={`${suggestions.length === 1 ? '1 Vorschlag' : `${suggestions.length} Vorschläge`} für deinen Plan`} onPress={() => router.navigate('/plan')} />
+          <LinkRow icon="bulb-outline" label={`${suggestions.length === 1 ? '1 Vorschlag' : `${suggestions.length} Vorschläge`} für deinen Plan`} onPress={() => router.navigate('/plan')} />
         )}
 
         {lastWorkout && lastDay && (
@@ -178,10 +181,11 @@ export default function TrainingScreen() {
       </ScrollView>
       {sheet === 'coach' && <DayCoach planned={planned} onClose={close} />}
       {sheet === 'place' && <PlaceSheet place={place} onClose={close}
-        // Der Ort aus dem Plan ist keine Anpassung.
-        onPick={(p) => arrangeToday(() => ({ place: p === placeOf(plan, dayIndex) ? null : p }))} />}
+        // Der Ort aus dem Plan oder dem Code ist keine Anpassung.
+        onPick={(p) => arrangeToday(() => ({ place: p === usualPlace(plan, dayIndex, changes) ? null : p }))} />}
       {sheet === 'joints' && <JointsSheet joints={setup.joints} failed={failed}
         onToggle={(j) => arrange(({ joints }) => ({ joints: joints.includes(j) ? joints.filter((x) => x !== j) : [...joints, j] }))} onOther={() => setSheet('coach')} onClose={close} />}
+      {sheet === 'together' && <TogetherSheet planned={planned} onAdopted={close} onClose={close} />}
       {sheet === 'activity' && <ActivitySheet onSave={addActivity} onClose={close} />}
       {sheet === 'goal' && <GoalSheet goal={plan.targetDaysPerWeek} onPick={setWeekGoal} onClose={close} />}
       <View style={[s.action, { paddingBottom: insets.bottom + 16 }]}>
@@ -194,19 +198,6 @@ export default function TrainingScreen() {
 /** Erscheint, wo gerade „Nur 5 Minuten“ stand, deshalb die Sperre gegen Doppeltipps. */
 const LeaveMini = ({ onPress }: { onPress: () => Promise<void> }) =>
   <IconAction label="Zurück zum geplanten Training" icon="arrow-back" onPress={useGuardedPress(onPress)} />;
-
-function Row({ icon, label, support, onPress }: { icon: 'sunny-outline' | 'flash-outline' | 'walk-outline' | 'clipboard-outline' | 'bulb-outline'; label: string; support?: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.hint, pressed && s.pressed]}>
-      <Ionicons name={icon} size={22} color={C.accent} />
-      <View style={s.flex}>
-        <Text style={s.strong}>{label}</Text>
-        {support && <Text style={s.small}>{support}</Text>}
-      </View>
-      <Ionicons name="chevron-forward" size={20} color={C.muted} />
-    </Pressable>
-  );
-}
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.ground },
@@ -225,7 +216,6 @@ const s = StyleSheet.create({
   weekday: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: R.pill },
   weekdayToday: { backgroundColor: C.accent },
   weekdayText: { color: C.ink, fontFamily: F.semi, fontSize: 14, lineHeight: 18 },
-  hint: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderRadius: R.surface, backgroundColor: C.surface },
   card: { backgroundColor: C.surface, borderRadius: R.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },
   day: { flexShrink: 1, color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26 },

@@ -49,7 +49,7 @@ export const setCount = (item: PlanExercise, sets: LoggedSet[], extra: number) =
 /** Geschätzte Dauer in Minuten. Im Katalog steht die Dauer für drei Sätze. */
 export const minutesFor = (exercise: Pick<Exercise, 'avgDurationMin'>, targetSets: number) => (exercise.avgDurationMin * targetSets) / 3;
 /** Geschätzte Dauer eines Trainings in ganzen Minuten. */
-export const dayMinutes = (items: PlanExercise[]) => Math.round(items.reduce((sum, i) => sum + (i.replaced ? 0 : minutesFor(i.exercise, i.targetSets)), 0));
+export const dayMinutes = (items: Pick<PlanExercise, 'exercise' | 'targetSets' | 'replaced'>[]) => Math.round(items.reduce((sum, i) => sum + (i.replaced ? 0 : minutesFor(i.exercise, i.targetSets)), 0));
 
 /** Erledigte und geplante Sätze eines Tages. Zusätzliche Sätze zählen nicht mit. */
 export function dayProgress(day: PlanExercise[], sets: LoggedSet[]) {

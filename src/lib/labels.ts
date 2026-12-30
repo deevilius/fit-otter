@@ -10,6 +10,10 @@ export const EQUIPMENT: Record<Equipment, string> = {
 export const JOINT: Record<Joint, string> = {
   shoulder: 'Schulter', elbow: 'Ellenbogen', wrist: 'Handgelenk', lower_back: 'Unterer Rücken', hip: 'Hüfte', knee: 'Knie', ankle: 'Sprunggelenk',
 };
+/** Was geschont wird, etwa „schont die Hüfte“. */
+export const SPARES: Record<Joint, string> = {
+  shoulder: 'die Schulter', elbow: 'den Ellenbogen', wrist: 'das Handgelenk', lower_back: 'den unteren Rücken', hip: 'die Hüfte', knee: 'das Knie', ankle: 'das Sprunggelenk',
+};
 export const GOAL: Record<Goal, string> = { muscle: 'Muskeln aufbauen', strength: 'Stärker werden', fitness: 'Fit werden und abnehmen' };
 export const WHY: Record<Why, string> = {
   stairs: 'Treppen ohne Schnaufen', back: 'Rücken stärken', stronger: 'Kräftiger werden', lose: 'Abnehmen', start: 'Einfach anfangen',
