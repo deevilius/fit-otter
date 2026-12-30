@@ -1,5 +1,5 @@
-import { FLOOR, pose, type Pose } from '../../lib/figure';
-import { at, FIST, FLAT_ON_FLOOR, hipFromShoulder, LYING, onBody, OPEN, range, straightLeg } from './poses';
+import { along, BONE, FLOOR, pose, type Pose } from '../../lib/figure';
+import { at, FIST, FLAT_ON_FLOOR, HAND_DOWN, hipFromShoulder, KNEE_DOWN, LYING, onBody, OPEN, range, straightLeg } from './poses';
 import { ace, CUH, type Guide } from './types';
 
 const SHOULDER = at(70, LYING);
@@ -12,6 +12,13 @@ const bridge = (torso: number, single: boolean): Pose => {
   });
 };
 
+
+const KNEEL_HIP = at(108, KNEE_DOWN - 42);
+/** Vierfüßler: Das gebeugte Bein dreht sich in der Hüfte nach hinten oben. 180 Grad heißt: Das Knie steht unter der Hüfte. */
+const kick = (thigh: number): Pose => pose({
+  hip: KNEEL_HIP, torso: 84, hand: at(160, HAND_DOWN), foot: along(along(KNEEL_HIP, thigh, BONE.thigh), thigh + 90, BONE.shank), toe: 15 - thigh,
+  farFoot: at(66, KNEE_DOWN), farToe: -165,
+});
 
 const RDL_ACE = ace('continuing-education/prosource/january-2016/5767/ace-technique-series-romanian-deadlift');
 const HINGE: [Pose['hip'], number][] = [[at(90, 109.1), 2], [at(80, 110), 22], [at(71, 113), 42], [at(63, 117), 60]];
@@ -46,6 +53,39 @@ export const HIP: Record<string, Guide> = {
       { question: 'Ging es ohne Krampf hinten im Oberschenkel?', tip: 'Zieh die Ferse näher an den Po und drück den Po bewusst zusammen.' },
     ],
     source: CUH,
+  },
+  donkey_kick: {
+    move: { poses: range(180, 258, 7).map(kick), focus: 'hip', grip: FLAT_ON_FLOOR, blocks: [], tempo: [1300, 600, 1500, 400] },
+    steps: [
+      'Geh auf Hände und Knie. Die Hände stehen unter den Schultern, die Knie unter der Hüfte.',
+      'Spann den Bauch an und heb ein Bein gebeugt nach hinten, bis der Oberschenkel fast waagerecht ist.',
+      'Senk das Knie langsam wieder. Danach ist die andere Seite dran.',
+    ],
+    cue: 'Schieb die Fußsohle Richtung Decke.',
+    mistake: 'Du hebst das Bein zu hoch und gehst dabei ins Hohlkreuz.',
+    checks: [
+      { question: 'Blieb der untere Rücken ruhig?', tip: 'Heb das Bein nur halb so hoch und zieh den Bauchnabel leicht ein.' },
+      { question: 'Hast du es vor allem im Po gespürt?', tip: 'Halt oben kurz und drück den Po bewusst zusammen.' },
+    ],
+    source: ace('resources/everyone/exercise-library/270/quadruped-bent-knee-hip-extensions'),
+  },
+  db_glute_bridge: {
+    move: {
+      poses: range(-90, -112, 5).map((t) => ({ ...bridge(t, false), hand: onBody(hipFromShoulder(SHOULDER, t), t, 8, 14), farHand: onBody(hipFromShoulder(SHOULDER, t), t, 8, 14) })),
+      focus: 'hip', grip: FIST, dumbbell: 'end', blocks: [], tempo: [1300, 700, 1500, 400],
+    },
+    steps: [
+      'Leg dich auf den Rücken, die Füße stehen flach. Leg eine Hantel quer auf die Hüfte und halt sie mit beiden Händen fest.',
+      'Spann den Bauch an und heb den Po, bis Schultern, Hüfte und Knie eine Linie bilden.',
+      'Halt kurz und senk den Po langsam ab.',
+    ],
+    cue: 'Fersen in den Boden, Hüfte zur Decke.',
+    mistake: 'Du drückst dich mit dem Rücken hoch statt mit dem Po.',
+    checks: [
+      { question: 'Lag die Hantel bequem und sicher?', tip: 'Leg ein gefaltetes Handtuch unter und halt sie die ganze Zeit fest.' },
+      { question: 'War der untere Rücken entspannt?', tip: 'Heb weniger hoch und spann den Bauch an, bevor du dich bewegst.' },
+    ],
+    source: { ...CUH, related: true },
   },
   hip_hinge: {
     move: {

@@ -169,7 +169,7 @@ export default function TrainingScreen() {
           })}
         </View>
 
-        <LinkRow icon="walk-outline" label="Andere Bewegung eintragen" support={enduranceTip(profile.why) ? `${enduranceTip(profile.why)} Ab 10 Minuten zählt es voll.` : 'Spaziergang, Rad oder Joggen ab 10 Minuten. Zählt voll.'} onPress={() => setSheet('activity')} />
+        <LinkRow icon="walk-outline" label="Andere Bewegung eintragen" support={enduranceTip(profile.whys ?? []) ? `${enduranceTip(profile.whys ?? [])} Ab 10 Minuten zählt es voll.` : 'Spaziergang, Rad oder Joggen ab 10 Minuten. Zählt voll.'} onPress={() => setSheet('activity')} />
         {movedToday.map((m) => (
           <View key={m.id} style={s.moved}>
             <Text style={[s.name, s.flex]}>{ACTIVITY[m.activity]}, {m.minutes} Min.</Text>

@@ -1,8 +1,11 @@
-import { FLOOR, pose } from '../../lib/figure';
-import { at, CHAIR, FIST, FLAT_ON_FLOOR, HAND_DOWN, KNEE_DOWN, plankOnFeet, plankOnKnees, range } from './poses';
+import { FLOOR, pose, type Pose } from '../../lib/figure';
+import { armAt, at, CHAIR, FIST, FLAT_ON_FLOOR, HAND_DOWN, KNEE_DOWN, LYING, plankOnFeet, plankOnKnees, range } from './poses';
 import { ace, nasm, NHS, type Guide } from './types';
 
 const DOWN_UP: [number, number, number, number] = [1500, 300, 1200, 500];
+
+/** Rückenlage. Der Oberarm hebt sich vom Boden, der Unterarm bleibt senkrecht. */
+const floorPress = (upper: number): Pose => pose({ hip: at(122, LYING), torso: -90, foot: at(162), hand: armAt(at(70, LYING), upper, 0) });
 
 export const PUSH: Record<string, Guide> = {
   wall_push_up: {
@@ -80,6 +83,21 @@ export const PUSH: Record<string, Guide> = {
       { question: 'Kam die Brust nah an den Boden?', tip: 'Lieber wenige tiefe Wiederholungen als viele halbe.' },
     ],
     source: ace('resources/everyone/exercise-library/41/push-up'),
+  },
+  db_floor_press: {
+    move: { poses: range(100, 6, 6).map(floorPress), focus: 'elbow', grip: FIST, dumbbell: 'end', blocks: [], tempo: [1200, 300, 1700, 500] },
+    steps: [
+      'Leg dich auf den Rücken, die Füße stehen flach. Die Oberarme liegen schräg neben dir, die Hanteln stehen über den Ellenbogen.',
+      'Drück beide Hanteln nach oben, bis die Arme fast gestreckt sind.',
+      'Senk sie langsam, bis die Oberarme den Boden sanft berühren.',
+    ],
+    cue: 'Die Oberarme setzen leise am Boden auf.',
+    mistake: 'Du lässt die Ellenbogen auf den Boden fallen.',
+    checks: [
+      { question: 'Standen die Unterarme die ganze Zeit senkrecht?', tip: 'Die Hanteln bleiben über den Ellenbogen, nicht über dem Bauch oder dem Gesicht.' },
+      { question: 'Lagen die Oberarme schräg und nicht weit abgespreizt?', tip: 'Zieh die Ellenbogen etwas näher an den Körper.' },
+    ],
+    source: { name: 'Muscle & Strength', url: 'https://www.muscleandstrength.com/exercises/dumbbell-floor-press.html' },
   },
   db_shoulder_press: {
     move: {

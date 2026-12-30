@@ -20,9 +20,11 @@ describe('Kacheln der Startseite', () => {
 
   it('zeigen das Ziel aus dem Profil', () => {
     expect(profileStatus(EMPTY_PROFILE)).toBe('Noch leer');
-    expect(profileStatus({ ...EMPTY_PROFILE, joints: [] })).toBe('Warum fehlt noch');
+    expect(profileStatus({ ...EMPTY_PROFILE, joints: [] })).toBe('Ziele fehlen noch');
     expect(profileStatus({ ...EMPTY_PROFILE, goal: 'muscle' })).toBe('Muskeln aufbauen');
-    expect(profileStatus({ ...EMPTY_PROFILE, goal: 'fitness', why: 'stairs' })).toBe('Treppen ohne Schnaufen');
+    expect(profileStatus({ ...EMPTY_PROFILE, goal: 'fitness', whys: ['stairs'] })).toBe('Treppen ohne Schnaufen');
+    expect(profileStatus({ ...EMPTY_PROFILE, goal: 'muscle', whys: ['stairs', 'stronger'] })).toBe('2 Ziele');
+    expect(profileStatus({ ...EMPTY_PROFILE, goal: 'muscle', whys: [] })).toBe('Ziele fehlen noch');
   });
 });
 

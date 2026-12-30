@@ -8,7 +8,7 @@ import { getLearned, markLearned } from '../src/db/repositories/learned';
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise, swapInPlan } from '../src/db/repositories/plans';
 import { deleteBodyWeight, EMPTY_PROFILE, getBodyWeights, getProfile, saveBodyWeight, updateProfile } from '../src/db/repositories/profile';
 import { getWorkouts } from '../src/db/repositories/progress';
-import { dismissUpdate, getAssistance, getOnboarded, getRestSeconds, getUpdateSettings, markUpdateSearch, saveUpdateSearch, setRemind, setRestSeconds, setUpdateCheck, setVoice } from '../src/db/repositories/settings';
+import { dismissUpdate, getOnboarded, getRemind, getRestSeconds, getUpdateSettings, markUpdateSearch, saveUpdateSearch, setRemind, setRestSeconds, setUpdateCheck } from '../src/db/repositories/settings';
 import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
 import type { DayChange, Db, NewSet, Plan } from '../src/db/types';
@@ -141,7 +141,7 @@ describe('Onboarding', () => {
   });
 });
 
-describe('Stimme und Erinnerungen', () => {
+describe('Erinnerungen', () => {
   it('kommen in eine App mit Version 11: Plan, Sätze, Pause und Outfit bleiben', async () => {
     const old = memoryDb();
     for (const sql of MIGRATIONS.slice(0, 11)) await old.execAsync(sql);
@@ -156,15 +156,42 @@ describe('Stimme und Erinnerungen', () => {
     expect(await getRestSeconds(old)).toBe(150);
     expect(await getOnboarded(old)).toBe(true);
     expect(await old.getFirstAsync('SELECT outfit FROM settings', [])).toEqual({ outfit: 'scarf' });
-    expect(await getAssistance(old)).toEqual({ voice: true, remind: null });
+    expect(await getRemind(old)).toBeNull();
   });
 
   it('merken sich An und Aus', async () => {
-    await setVoice(db, false);
     await setRemind(db, true);
-    expect(await getAssistance(db)).toEqual({ voice: false, remind: true });
+    expect(await getRemind(db)).toBe(true);
     await setRemind(db, false);
-    expect(await getAssistance(db)).toEqual({ voice: false, remind: false });
+    expect(await getRemind(db)).toBe(false);
+  });
+});
+
+describe('Mehrere Ziele', () => {
+  const installed = async () => {
+    const old = memoryDb();
+    for (const sql of MIGRATIONS.slice(0, 12)) await old.execAsync(sql);
+    await old.execAsync('PRAGMA user_version = 12');
+    await seedSample(old);
+    await saveSet(old, set());
+    return old;
+  };
+
+  it('kommen in eine App mit Version 12: Plan, Sätze und der bisherige Wunsch bleiben', async () => {
+    const old = await installed();
+    await old.runAsync("UPDATE profile SET why = 'back', goal = 'fitness' WHERE id = 1", []);
+    await migrate(old);
+    expect((await getActivePlan(old))!.id).toBe(SEED_PLAN_ID);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+    expect(await getProfile(old)).toEqual({ ...EMPTY_PROFILE, whys: ['back'], goal: 'fitness' });
+    await updateProfile(old, { whys: ['back', 'lose'] });
+    expect((await getProfile(old)).whys).toEqual(['back', 'lose']);
+  });
+
+  it('bleiben ohne bisherigen Wunsch offen', async () => {
+    const old = await installed();
+    await migrate(old);
+    expect((await getProfile(old)).whys).toBeNull();
   });
 });
 

@@ -58,11 +58,13 @@ export interface FigureMove {
   grip: Grip;
   /** Abweichende Haltung der abgewandten Hand. */
   farGrip?: Grip;
-  /** Kurzhantel in der zugewandten Hand: Winkel des Griffs in Grad, 0 ist senkrecht, oder `end`, wenn man auf die Scheibe sieht. */
-  dumbbell?: number | 'end';
+  /** Kurzhantel in der zugewandten Hand: Winkel des Griffs in Grad, 0 ist senkrecht, `end`, wenn man auf die Scheibe sieht, oder `across` quer zum Unterarm. */
+  dumbbell?: number | 'end' | 'across';
   lever?: Lever;
   /** Rolle, von der ein Seil zur Hand läuft. Rechts daneben hebt sich der Gewichtsblock. */
   cable?: Point;
+  /** Zusätzlicher Platz über dem Kopf, wenn die Figur höher steht als sonst. */
+  headroom?: number;
   /** Hin, halten, zurück und wieder halten in Millisekunden. */
   tempo: [number, number, number, number];
 }

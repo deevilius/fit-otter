@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDES } from '../src/content/exercises';
 import { EXERCISES } from '../src/db/seed';
-import type { Joint, Place, Plan } from '../src/db/types';
+import type { Joint, Place, Plan, Why } from '../src/db/types';
 import { findTerms } from '../src/lib/noteTerms';
 import { exercisePool, fitsPlace, NO_WISHES, proposePlan, type Interview, type Minutes, type StrengthDays } from '../src/lib/planRules';
 import { focusFor } from '../src/lib/onboarding';
@@ -14,7 +14,7 @@ const interview = (over: Partial<Interview> = {}): Interview => ({
 });
 const find = (id: string) => EXERCISES.find((e) => e.id === id)!;
 const label = ({ goal, experience, place, days, minutes }: Interview) => [goal, experience, place, `${days}x${minutes}`].join(' ');
-const FOCUS = (['start', 'stairs', 'back'] as const).map(focusFor);
+const FOCUS = ([['start'], ['stairs'], ['back'], ['stairs', 'back']] as Why[][]).map(focusFor);
 /** Alle Pläne ohne Beschwerden, auch mit den Schwerpunkten aus dem Onboarding. */
 function each(check: (input: Interview, days: PlanItems[]) => void) {
   for (const focus of FOCUS)
@@ -59,7 +59,7 @@ describe('Planregeln', () => {
       const groups = days.flat().map((e) => find(e.exerciseId).muscleGroup);
       for (const [part, muscles] of Object.entries(PARTS)) if (!groups.some((g) => muscles.includes(g))) gaps.push(`${label(input)}: ${part}`);
       // Ohne Geräte geht Rudern nicht, sonst muss es dabei sein.
-      if (input.place !== 'none' && days.flat().some((e) => ['superman', 'prone_arm_raise', 'bird_dog'].includes(e.exerciseId))) gaps.push(`${label(input)}: Rudern`);
+      if (input.place !== 'none' && days.flat().some((e) => ['superman', 'prone_arm_raise', 'bird_dog', 'back_extension'].includes(e.exerciseId))) gaps.push(`${label(input)}: Rudern`);
     });
     expect(gaps).toEqual([]);
   });
@@ -76,7 +76,7 @@ describe('Planregeln', () => {
   });
 
   it('sagen, wenn es ohne Geräte deutlich kürzer wird', () => {
-    expect(proposePlan(EXERCISES, interview({ place: 'none', experience: 'beginner', days: 2, minutes: 45 }), NO_WISHES, {}).onlyMinutes).toBeGreaterThan(25);
+    expect(proposePlan(EXERCISES, interview({ place: 'none', experience: 'beginner', days: 2, minutes: 45, joints: ['knee'] }), NO_WISHES, {}).onlyMinutes).toBeGreaterThan(25);
   });
 
   it('sperren keine Übung für den nächsten Tag, die am ersten aus Zeitgründen fehlt', () => {
@@ -97,6 +97,7 @@ describe('Planregeln', () => {
       for (const day of days) {
         const ids = day.map((e) => e.exerciseId);
         expect(ids.includes('squat') && ids.includes('deadlift')).toBe(false);
+        expect(ids.includes('db_bent_row') && ids.includes('db_rdl')).toBe(false);
         for (const e of day.filter((x) => x.targetRepsMax <= 8 && find(x.exerciseId).equipment !== 'bodyweight')) expect(find(e.exerciseId).equipment).not.toBe('dumbbell');
       }
     });
@@ -110,6 +111,23 @@ describe('Planregeln', () => {
         expect(!!GUIDES[e.exerciseId] || !group.some((x) => GUIDES[x.id]), e.exerciseId).toBe(true);
       }
     }
+  });
+
+  it('nehmen Crunches und Frontheben nur, wenn die Muskelgruppe sonst nichts hat', () => {
+    const pool = (joints: Joint[]) => exercisePool(EXERCISES, interview({ place: 'dumbbells', experience: 'beginner', joints }), NO_WISHES).map((e) => e.id);
+    expect(pool([])).not.toContain('crunch');
+    expect(pool([])).not.toContain('front_raise');
+    expect(pool(['elbow'])).toContain('front_raise');
+  });
+
+  it('geben beim Einstieg nichts, was über der Stufe liegt', () => {
+    const HARD = ['wall_sit', 'step_up', 'split_squat', 'bear_plank'];
+    each((input, days) => {
+      if (input.experience === 'beginner') for (const e of days.flat()) expect([...HARD, 'db_bent_row'], label(input)).not.toContain(e.exerciseId);
+    });
+    const pool = (steps: string[]) => exercisePool(EXERCISES, interview({ place: 'none', experience: 'beginner' }), NO_WISHES, true, steps).map((e) => e.id).filter((id) => HARD.includes(id));
+    expect(pool(['sit_to_stand'])).toEqual(['wall_sit']);
+    expect(pool(['bw_squat', 'plank'])).toEqual(HARD);
   });
 
   it('muten Einsteigern keine Pike-Liegestütze zu', () => {
@@ -131,7 +149,7 @@ describe('Planregeln', () => {
 
   it('nennen Drücken als fehlend, wenn es wegen der Beschwerden ganz ausfällt', () => {
     const pressesHurt = EXERCISES.map((e) => (e.muscleGroup === 'chest' ? { ...e, jointStress: ['elbow' as const] } : e));
-    const { missing } = proposePlan(pressesHurt, interview({ joints: ['elbow'], experience: 'beginner' }), NO_WISHES, {});
+    const { missing } = proposePlan(pressesHurt, interview({ joints: ['elbow', 'shoulder'], experience: 'beginner' }), NO_WISHES, {});
     expect(missing).toEqual(expect.arrayContaining(['chest', 'shoulders']));
   });
 

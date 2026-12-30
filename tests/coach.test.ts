@@ -127,7 +127,7 @@ describe('Vorschläge für heute', () => {
 
   it('ersetzt Rudern nicht durch Rückenstrecker', () => {
     expect(ids(after('Ellenbogen zwickt'))).not.toContain('superman');
-    expect(propose('Ellenbogen zwickt').find((p) => p.title === 'Rudern am Kabelzug')!.lines).toEqual(['Heute auslassen']);
+    expect(propose('Ellenbogen zwickt').find((p) => p.title === 'Rudern am Kabelzug')!.lines).toEqual(['Heute Latziehen mit gestreckten Armen']);
   });
 
   it('schont einen verletzten Muskel auch dort, wo er nur mithilft', () => {

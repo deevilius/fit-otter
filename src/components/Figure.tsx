@@ -271,15 +271,18 @@ const BELL = shape('M-6 -15L6 -15L6 -7L-6 -7ZM-6 7L6 7L6 15L-6 15Z');
 const BELL_GRIP = shape('M0 -8L0 8');
 
 /** Kurzhantel in der Hand. Die Mitte des Griffs liegt etwas vor dem Handgelenk. */
-function Dumbbell({ joints, angle }: { joints: J; angle: number | 'end' }) {
-  const down = along({ x: 0, y: 0 }, angle === 'end' ? 0 : angle, 1);
+function Dumbbell({ joints, angle }: { joints: J; angle: number | 'end' | 'across' }) {
+  const down = useDerivedValue(() => {
+    const { elbow, hand } = joints.get();
+    return typeof angle === 'number' ? along({ x: 0, y: 0 }, angle, 1) : direction(elbow, hand, 90);
+  });
   const center = useDerivedValue(() => {
     const { elbow, hand } = joints.get();
     const forward = direction(elbow, hand, 0);
     return { x: hand.x + forward.x * 5, y: hand.y + forward.y * 5 };
   });
-  const plates = useAnimatedProps(() => ({ d: placed(BELL, center.get(), down) }));
-  const handle = useAnimatedProps(() => ({ d: placed(BELL_GRIP, center.get(), down) }));
+  const plates = useAnimatedProps(() => ({ d: placed(BELL, center.get(), down.get()) }));
+  const handle = useAnimatedProps(() => ({ d: placed(BELL_GRIP, center.get(), down.get()) }));
   const disc = useAnimatedProps(() => ({ cx: center.get().x, cy: center.get().y }));
   if (angle === 'end') {
     return (
@@ -328,7 +331,7 @@ export function Figure({ move, label, height, still = false }: { move: FigureMov
 
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ height, aspectRatio: 240 / 200 }}>
-      <Svg width="100%" height="100%" viewBox="0 12 240 200">
+      <Svg width="100%" height="100%" viewBox={`0 ${12 - (move.headroom ?? 0)} 240 ${200 + (move.headroom ?? 0)}`}>
         <Path d={`M10 ${FLOOR + 3}H230`} stroke={C.track} strokeWidth={6} strokeLinecap="round" />
         {move.blocks.map((b) => <Prop key={`${b.x}-${b.y}`} {...b} />)}
         {move.cable && <Cable joints={joints} from={move.cable} start={poses[0].hand} />}

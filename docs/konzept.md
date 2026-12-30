@@ -18,8 +18,8 @@ Fitaroo soll normalen Leuten die Unsicherheit nehmen, die ohne Vorwissen anfange
 | Woche | Flexibles Wochenziel statt fester Tage. Ausdauer zählt mit |
 | Übungen | Animierte Menschfigur, geführtes Kennenlernen, Selbst-Check, Übungsleitern. Ziel 80+, in Paketen |
 | Onboarding | Endet mit dem persönlichen Plan. Alle durchlaufen es neu, Verlauf und Gewichte bleiben |
-| Motivation | Taro als Trainingspartner auf Weltreise, Outfits als Wochenbonus |
-| Ablauf | Geführt, ein Tipp pro Satz, Sprachansagen abschaltbar |
+| Motivation | Taro als Trainingspartner und das Wochenziel. Weltreise und Outfits sind zurückgebaut, frühestens später |
+| Ablauf | Geführt, ein Tipp pro Satz, ohne Sprachansagen |
 | Erinnerung | Nur mit Zustimmung, wenn die Woche knapp wird |
 | Bestand | Kacheln, Weg über „Training“ und Ernährung bleiben. KI raus, Essensfotos geparkt |
 
@@ -27,7 +27,7 @@ Fitaroo soll normalen Leuten die Unsicherheit nehmen, die ohne Vorwissen anfange
 
 ### 1. Onboarding (etwa 3 Minuten)
 1. Taro stellt sich vor, ein Satz.
-2. **Dein Warum:** Treppen ohne Schnaufen, Rücken stärken, kräftiger werden, abnehmen, einfach anfangen. Bestimmt intern das bisherige `goal`.
+2. **Dein Warum:** Treppen ohne Schnaufen, Rücken stärken, kräftiger werden, abnehmen, einfach anfangen, mehrere möglich. Bestimmt intern das bisherige `goal`.
 3. **Wo und womit:** zu Hause, Studio oder beides, Kurzhanteln ja/nein.
 4. **Beschwerden:** Gelenke antippen. Dazu der Hinweis, bei Brustschmerz, Schwindel, Herzerkrankung, frischer OP oder Schwangerschaft vorher ärztlich zu fragen.
 5. **Wochenziel:** 1 bis 5 Trainings zu 10, 20, 30 oder 45 Minuten. Vorauswahl 2 × 20.
@@ -52,13 +52,12 @@ Die Erfahrung wird nicht gefragt. Alle starten leicht, vorhandene Angaben und Ge
 - **Halteübungen** wie der Unterarmstütz laufen auf Zeit.
 
 ### 4. Im Training
-Figur läuft, „Geschafft“ tippen, Pause, weiter. Zahlen sind vorbelegt und klein, änderbar per Tipp. Eine Stimme nennt Übung, Merksatz, Haltezeit und Pausenende. Die Aufnahmen liegen in der App.
+Figur läuft, „Geschafft“ tippen, Pause, weiter. Zahlen sind vorbelegt und klein, änderbar per Tipp.
 
 ### 5. Taro
 - **Ton:** kurz, warm, selbst mal faul. Nie Druck, nie Schuld. Bei Schmerz und Fehlern bleibt er wie heute weg.
-- **Weltreise:** feste Route ab Australien. Ein Trainingstag ist eine Etappe (höchstens eine pro Tag), vier Etappen führen zum nächsten Ort mit Postkarte und kurzer Geschichte. Ein geschaffter Satz genügt.
-- **Wochenziel erreicht:** ein Outfit, das Taro überall trägt.
-- Es geht nie etwas verloren. Start mit 12 Orten und 12 Outfits, Nachschub in Paketen.
+- **Weltreise** (zurückgebaut, frühestens später)**:** feste Route ab Australien. Ein Trainingstag ist eine Etappe (höchstens eine pro Tag), vier Etappen führen zum nächsten Ort mit Postkarte und kurzer Geschichte. Ein geschaffter Satz genügt.
+  Für ein erreichtes Wochenziel ein Outfit, das Taro überall trägt. Es geht nie etwas verloren. Start mit 12 Orten und 12 Outfits, Nachschub in Paketen.
 - **Erinnerung:** höchstens eine am Tag, nur wenn die restlichen Tage knapp werden. Nach zwei stillen Wochen hört sie auf. Ab 14 Tagen Pause gibt es einen freundlichen Empfang und ein kürzeres, leichteres erstes Training.
 
 ## Übungskatalog
@@ -73,6 +72,8 @@ Paket 1 (30 Übungen):
 | Ziehen/Rücken | Arme heben in Bauchlage, Vierfüßler diagonal, Rückenstrecker | Latzug, Rudern am Kabel, Rudern KH |
 | Rumpf | Dead Bug leicht und voll, Unterarmstütz auf Knien und Füßen | Bauchmaschine |
 
+Danach kamen 16 neue Übungen und Anleitungen für sechs vorhandene dazu, erklärt sind damit 52. Beispiele: Wandsitz, Stufensteigen und Bärenstütz ohne Geräte, Drücken am Boden und vorgebeugtes Rudern mit Kurzhanteln, Rückenstrecker im Studio.
+
 Die übrigen vorhandenen Übungen bleiben wählbar, kommen aber erst in neue Pläne, wenn sie erklärt sind. Paket 2 bringt das Trainingsband, denn Ziehen lässt sich zu Hause ohne Gerät kaum trainieren. Danach folgen weitere Pakete bis 80+.
 
 Zu jeder Übung gehören Posen, drei Schritte, ein Merksatz, ein Fehler, zwei Checks mit Tipp und eine Quelle. **Risiko:** Die Anleitungen stützen sich nur auf Quellen. Das reicht für den Freundeskreis, vor dem Play Store sollte eine Fachperson prüfen.
@@ -86,10 +87,10 @@ Der Neustart erscheint als **ein** Release mit Paket 1. Entwickelt wird in Pull 
 3. **Übungsinhalte.** `src/content/exercises/` mit Anleitungen und Posen je Übung, Leitern und Bewegungsart in `src/lib/ladders.ts`. Kennenlernen und Selbst-Check als neue Ansichten in `TodayScreen.tsx`, Haltezeit in `SetView.tsx`. Aufstieg als neue Regel in `suggestions.ts`.
 4. **Woche, Ort, Tag.** (umgesetzt) Pläne ohne Wochentag, `suggestDay` in `week.ts` kann das schon. `missedDay` und `WeekPicker` entfallen. Kürzer, Leichter, Zwickt nutzen `proposeDay` in `dayRules.ts` mit fertigen Angaben. Ortswechsel und Mini werden normale Einträge in `day_changes`, der Plan bleibt unberührt.
 5. **Onboarding.** (umgesetzt) Route `src/app/onboarding.tsx` mit `OnboardingScreen.tsx`, ersetzt `PlanInterview.tsx`. Der Beispielplan in `seed.ts` entfällt, `init` im Store muss ohne Plan auskommen. Der alte Plan gilt, bis der neue übernommen ist (`adoptPlan`, `knownWeights`).
-6. **Taros Weltreise.** (umgesetzt) Route, Bildschirm und Kachel. `src/lib/journey.ts` berechnet den Ort aus dem Verlauf, bisherige Trainings zählen mit. Outfits als Ebene in `Taro.tsx`.
-7. **Stimme und Erinnerungen.** (umgesetzt) Aufnahmen mit `expo-audio`, weil die Stimme mancher Geräte schlecht klingt, und `expo-notifications` (nur lokal). Schalter in den Einstellungen.
+6. **Taros Weltreise.** (in 0.6.0 umgesetzt, danach zurückgebaut) Route, Bildschirm und Kachel. `src/lib/journey.ts` berechnet den Ort aus dem Verlauf, bisherige Trainings zählen mit. Outfits als Ebene in `Taro.tsx`.
+7. **Erinnerungen.** (umgesetzt) `expo-notifications`, nur lokal, mit Schalter in den Einstellungen. Die Stimme im Training kam in 0.6.0 dazu und ist wieder ausgebaut, weil sie störte.
 8. **Zusammen trainieren.** (umgesetzt) Gleiches Training auf zwei Handys per QR-Code, für heute oder als ganzer Plan. Gewichte und Stufen bleiben bei der Person.
-9. **Release** erst, wenn Deevi es ausdrücklich verlangt. Im selben Schritt fallen in `scripts/downloadPage.mjs` der KI-Abschnitt und der Hinweis auf den Beispielplan weg. Früher nicht: Die Seite geht mit jedem Merge online und muss zur veröffentlichten Version passen.
+9. **Release** erst, wenn Deevi es ausdrücklich verlangt. Im selben Schritt fallen in `scripts/downloadPage.mjs` der KI-Abschnitt und der Hinweis auf den Beispielplan weg. Beim nächsten Release außerdem das Bild `start.webp` samt Bildtext neu aufnehmen (zeigt noch die Weltreise) und „30 Übungen“ anpassen. Früher nicht: Die Seite geht mit jedem Merge online und muss zur veröffentlichten Version passen.
 
 **Datenbank** (Skill `db-migration`, nur anhängen): Wiederholungen oder Sekunden je Übung, aktuelle Stufe je Leiter, Kennenlernen erledigt, Warum, Orte und Minuten im Profil, freie Bewegung, erreichte Wochenziele mit Outfit, Onboarding erledigt, Stimme und Erinnerung.
 
@@ -101,9 +102,9 @@ Essensfotos, Haltungserkennung per Kamera, Widget, Konten, Cloud, iOS.
 
 ## Prüfung
 
-- **Tests:** Leitern und Aufstieg, Ortswechsel erhält jede Bewegung, Mini passt in 5 Minuten, Beschwerden schließen Übungen aus, Reise verliert nie Etappen, Erinnerung kommt nur bei knapper Woche. Dazu: Jede Übung aus Paket 1 hat vollständige Inhalte und gültige Posen.
+- **Tests:** Leitern und Aufstieg, Ortswechsel erhält jede Bewegung, Mini passt in 5 Minuten, Beschwerden schließen Übungen aus, Erinnerung kommt nur bei knapper Woche. Dazu: Jede Übung aus Paket 1 hat vollständige Inhalte und gültige Posen.
 - **Update:** Datenbank von 0.4.0 mit Plan, Sätzen und Ausdauer migrieren, alles bleibt erhalten (`tests/db.test.ts`).
 - `npm run check`, dann `code-reviewer` und `app-tester` bei 412 × 915: Neuinstallation bis zum ersten geschafften Satz, Update, Ortswechsel, Mini, Rückkehr nach Pause.
-- **Nur auf dem Handy:** Stimme, Erinnerungen, flüssige Figur, Löschen des KI-Modells.
+- **Nur auf dem Handy:** Erinnerungen, flüssige Figur, Löschen des KI-Modells.
 - **Mit Menschen:** Eine Person ohne Trainingserfahrung schafft Onboarding und erstes Training ohne Hilfe.
 

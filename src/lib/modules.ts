@@ -20,9 +20,10 @@ export function trainingStatus({ day, resting, begun, finished }: TodayState): s
 }
 
 export function profileStatus(profile: Profile): string {
-  if (profile.why) return WHY[profile.why];
-  if (profile.goal) return GOAL[profile.goal];
-  return Object.values(profile).some((v) => v !== null) ? 'Warum fehlt noch' : 'Noch leer';
+  const { whys } = profile;
+  if (whys?.length) return whys.length === 1 ? WHY[whys[0]] : `${whys.length} Ziele`;
+  if (whys === null && profile.goal) return GOAL[profile.goal];
+  return Object.values(profile).some((v) => v !== null) ? 'Ziele fehlen noch' : 'Noch leer';
 }
 
 export const progressStatus = (lastTrained: string | null, today: string): string =>

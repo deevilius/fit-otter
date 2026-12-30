@@ -13,7 +13,7 @@ import type { Exercise } from '../db/types';
 import { formatKg } from '../lib/format';
 import { JOINT, MUSCLE, PLACE, VENUE, WHY } from '../lib/labels';
 import { targetText } from '../lib/ladders';
-import { answered, DAYS, enduranceTip, focusFor, interviewFrom, MINUTES, profileFrom, pullTip, startAnswers, STEPS, type Answers, type Step } from '../lib/onboarding';
+import { answered, DAYS, enduranceTip, focusFor, interviewFrom, MINUTES, profileFrom, pullTip, startAnswers, toggled, STEPS, type Answers, type Step } from '../lib/onboarding';
 import type { Proposal } from '../lib/planRules';
 import type { Mood } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
@@ -91,9 +91,9 @@ export default function OnboardingScreen() {
     setError(null);
     if (step !== 'goal') return setStep(steps[at + 1]);
     const interview = interviewFrom(answers, profile);
-    if (!interview || !answers.why) return setStep('why');
+    if (!interview) return setStep('why');
     try {
-      setProposal(await proposePlan(interview, focusFor(answers.why)));
+      setProposal(await proposePlan(interview, focusFor(answers.whys)));
       setStep('plan');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -145,9 +145,14 @@ export default function OnboardingScreen() {
           </Text>
         )}
 
-        {step === 'why' && entries(WHY).map(({ value, label }) => (
-          <BigRow key={value} label={label} selected={answers.why === value} onPress={() => patch({ why: value })} />
-        ))}
+        {step === 'why' && (
+          <>
+            <Text style={s.support}>Du kannst mehrere Ziele auswählen.</Text>
+            {entries(WHY).map(({ value, label }) => (
+              <BigRow multi key={value} label={label} selected={answers.whys.includes(value)} onPress={() => setAnswers((now) => ({ ...now, whys: toggled(now.whys, value) }))} />
+            ))}
+          </>
+        )}
 
         {step === 'place' && (
           <>
@@ -188,7 +193,7 @@ export default function OnboardingScreen() {
           </>
         )}
 
-        {step === 'plan' && proposal && <PlanPreview proposal={proposal} exercises={exercises} tip={enduranceTip(answers.why)} pull={pullTip(proposal.plan.days[0].place === 'none' ? 'none' : null, answers.joints)} both={answers.venue === 'both'} replaces={plan?.name ?? null}
+        {step === 'plan' && proposal && <PlanPreview proposal={proposal} exercises={exercises} tip={enduranceTip(answers.whys)} pull={pullTip(proposal.plan.days[0].place === 'none' ? 'none' : null, answers.joints)} both={answers.venue === 'both'} replaces={plan?.name ?? null}
           known={lastTrained !== null} begun={sets.length > 0} />}
       </ScrollView>
 

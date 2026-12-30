@@ -18,7 +18,6 @@ const SHOTS = [
   ['start', 'Startseite mit Training, Weltreise, Fortschritt, Ernährung, Profil und Einstellungen', 'Alles auf einen Blick'],
   ['uebung', 'Eine Figur zeigt die Übung „Arme heben in Bauchlage“, darunter drei Schritte', 'So geht die Übung'],
   ['satz', 'Ein Satz mit großen Tasten für die Wiederholungen', 'Immer nur eine Übung'],
-  ['reise', 'Postkarte von Taro, dem Känguru, aus Bali', 'Taro reist mit'],
 ];
 
 const FEATURES = [
@@ -26,7 +25,6 @@ const FEATURES = [
   ['Übungen verstehen', 'Eine bewegte Figur macht 30 Übungen vor, dazu drei Schritte und der häufigste Fehler. Ist eine Übung zu leicht oder zu schwer, wechselst du die Stufe.'],
   ['Passt zu deinem Tag', 'Kürzer, leichter, woanders oder etwas zwickt? Ein Tipp genügt. An schlechten Tagen reichen fünf Minuten.'],
   ['Ein Ziel für die Woche', 'Du legst fest, an wie vielen Tagen du dich bewegst. Welche das sind, ist egal, und auch ein Spaziergang zählt.'],
-  ['Taros Weltreise', 'Mit jedem Trainingstag kommt Taro, das Känguru, eine Etappe weiter. Er schickt dir Postkarten und wartet, wenn du Pause machst.'],
   ['Fortschritt und Ernährung', 'Dein Verlauf entsteht von selbst. Dazu gibt es grobe Richtwerte für Kalorien und Eiweiß, nur für Erwachsene.'],
 ];
 

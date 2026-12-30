@@ -1,5 +1,5 @@
 import { pose, type Pose } from '../../lib/figure';
-import { at, FIST, FLAT_ON_FLOOR, HAND_DOWN, KNEE_DOWN, LYING, OPEN, range, shoulderOf, straightArm, straightLeg } from './poses';
+import { armAt, at, FIST, FLAT_ON_FLOOR, HAND_DOWN, KNEE_DOWN, LYING, OPEN, range, shoulderOf, straightArm, straightLeg } from './poses';
 import { ace, AOK, type Guide } from './types';
 
 const PRONE_HIP = at(116, LYING);
@@ -20,6 +20,11 @@ const kneel = (t: number): Pose => pose({
 
 const rowPose = (hand: Pose['hand']): Pose => pose({
   hip: at(92, 121), torso: 72, neck: -4, foot: at(98), farFoot: at(80), hand, farHand: at(151, 150),
+});
+
+const BENT_HIP = at(87, 118);
+const bentRow = (upper: number): Pose => pose({
+  foot: at(110), hip: BENT_HIP, torso: 62, neck: -8, hand: armAt(shoulderOf(BENT_HIP, 62), upper, 178),
 });
 
 export const BACK: Record<string, Guide> = {
@@ -89,6 +94,21 @@ export const BACK: Record<string, Guide> = {
       { question: 'War der Rücken gerade?', tip: 'Schieb den Po etwas zurück und spann den Bauch an.' },
     ],
     source: ace('resources/everyone/exercise-library/126/single-arm-row'),
+  },
+  db_bent_row: {
+    move: { poses: range(181, 258, 6).map(bentRow), focus: 'elbow', grip: FIST, dumbbell: 90, blocks: [], tempo: [1200, 400, 1600, 400] },
+    steps: [
+      'Stell dich schulterbreit hin, beug die Knie leicht und schieb den Po zurück. Der Rücken ist gerade, die Hanteln hängen an langen Armen.',
+      'Zieh beide Hanteln Richtung Bauch. Die Ellenbogen gehen nah am Körper nach hinten.',
+      'Lass sie langsam wieder sinken. Der Oberkörper bleibt, wo er ist.',
+    ],
+    cue: 'Der Rücken bleibt flach wie ein Tisch.',
+    mistake: 'Du richtest dich bei jedem Ziehen ein Stück auf.',
+    checks: [
+      { question: 'War der untere Rücken gerade und ohne Ziehen?', tip: 'Beug die Knie mehr oder nimm die Variante mit einem Arm, bei der du dich abstützt.' },
+      { question: 'Haben die Ellenbogen gezogen und nicht die Hände?', tip: 'Stell dir vor, deine Hände sind nur Haken.' },
+    ],
+    source: { name: 'American Council on Exercise', url: 'https://www.acefitness.org/resources/everyone/blog/5241/4-upper-body-movements-for-beginners/' },
   },
   seated_row: {
     move: {

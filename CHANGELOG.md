@@ -4,6 +4,12 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Mehrere Ziele: Bei „Was wünschst du dir?“ und im Profil kannst du jetzt mehr als eine Antwort auswählen, etwa Rücken stärken und Abnehmen. Dein bisheriges Ziel bleibt gewählt
+- 16 neue Übungen mit Figur und Anleitung. Ohne Geräte: Wandsitz, Stufensteigen, Ausfallschritt auf der Stelle, Beinheben im Vierfüßlerstand, umgekehrte Crunches und Bärenstütz. Mit Kurzhanteln: Drücken am Boden, vorgebeugtes Rudern, Beckenheben, Hammercurls, Frontheben, Trizeps-Kickbacks und Wadenheben. Im Studio: Latziehen mit gestreckten Armen, Wadenheben im Sitzen und Rückenstrecker
+- Auch Bizepscurls, Trizepsübungen, Crunches und Wadenheben ohne Gerät macht die Figur jetzt vor. Damit kommen Arme und Waden auch in neue Pläne für den Einstieg
+- Die Stimme im Training ist weg, samt Schalter in den Einstellungen. Übung, Merksatz und Uhr stehen wie bisher auf dem Bildschirm
+- Taros Weltreise mit Postkarten und Outfits ist vorerst wieder draußen. Deine Trainings und dein Wochenziel bleiben, wie sie sind
+
 ## 0.6.0 (2026-12-30)
 
 - Übungen selbst tauschen: Tipp vor dem Training auf eine Übung oder währenddessen oben auf die Pfeile und such dir eine andere aus. Der Tausch gilt nur heute, schon gemachte Sätze zählen mit

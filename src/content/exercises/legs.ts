@@ -1,5 +1,5 @@
-import { pose, type Pose } from '../../lib/figure';
-import { at, CHAIR, FIST, onBody, OPEN, shoulderOf, straightArm } from './poses';
+import { FLOOR, pose, type Pose } from '../../lib/figure';
+import { at, CHAIR, FIST, metal, onBody, OPEN, pad, range, shoulderOf, straightArm } from './poses';
 import { ace, NHS, type Guide } from './types';
 
 const CHAIR_FOOT = at(122);
@@ -14,6 +14,13 @@ const LUNGE_FRONT = at(140);
 const HANDS_ON_HIPS = (p: Pick<Pose, 'hip' | 'torso'>) => onBody(p.hip, p.torso, 12, 7);
 const lunge = (hip: Pose['hip'], torso: number, farFoot: Pose['foot'], farToe: number) =>
   pose({ hip, torso, foot: LUNGE_FRONT, farFoot, farToe, hand: HANDS_ON_HIPS({ hip, torso }) });
+
+/** Der Rücken rutscht an der Wand nach unten, bis die Knie rechtwinklig sind. */
+const wallSit = (y: number) => pose({ hip: at(63, y), torso: 0, foot: at(105), hand: at(84, y - 9) });
+
+const BOX = at(150, 177);
+const stepUp = (hip: Pose['hip'], torso: number, farFoot: Pose['foot'], farToe: number) =>
+  pose({ hip, torso, foot: BOX, farFoot, farToe, hand: HANDS_ON_HIPS({ hip, torso }) });
 
 const squat = (hip: Pose['hip'], torso: number, neck: number) => pose({ foot: at(110), hip, torso, neck, hand: onBody(hip, torso, 38, 23) });
 
@@ -95,7 +102,58 @@ export const LEGS: Record<string, Guide> = {
       { question: 'Blieb die vordere Ferse am Boden?', tip: 'Mach den Schritt nach hinten etwas größer.' },
       { question: 'Standest du sicher, ohne zu wackeln?', tip: 'Setz den Fuß hüftbreit zurück, nicht genau hinter den anderen, und halt dich fest.' },
     ],
-    source: { ...ace('resources/everyone/exercise-library/319'), related: true },
+    source: { ...ace('resources/everyone/exercise-library/366/bulgarian-split-squat'), related: true },
+  },
+  split_squat: {
+    move: { poses: range(119, 148, 5).map((y) => lunge(at(106, y), 5, at(62, 184), -55)), focus: 'knee', grip: OPEN, blocks: [], tempo: [1700, 400, 1300, 500] },
+    steps: [
+      'Stell dich in einen großen Schritt, die hintere Ferse ist oben. Halt dich anfangs an einer Stuhllehne fest.',
+      'Senk das hintere Knie gerade nach unten, bis es knapp über dem Boden ist.',
+      'Drück dich über den vorderen Fuß hoch. Die Füße bleiben stehen, danach ist die andere Seite dran.',
+    ],
+    cue: 'Fahr wie ein Aufzug gerade nach unten.',
+    mistake: 'Du schiebst dich nach vorn statt nach unten.',
+    checks: [
+      { question: 'Blieb die vordere Ferse am Boden?', tip: 'Stell den vorderen Fuß etwas weiter nach vorn.' },
+      { question: 'Standest du sicher?', tip: 'Stell die Füße hüftbreit nebeneinander versetzt, nicht auf eine Linie.' },
+    ],
+    source: { ...ace('resources/everyone/exercise-library/366/bulgarian-split-squat'), related: true },
+  },
+  step_up: {
+    move: {
+      poses: [stepUp(at(122, 116), 10, at(100), 0), stepUp(at(131, 109), 14, at(106, 187), -35), stepUp(at(141, 100), 9, at(127, 172), -30), stepUp(at(149, 93.1), 2, BOX, 0)],
+      focus: 'knee', headroom: 20, grip: OPEN, tempo: [1700, 400, 1700, 400], blocks: [metal(136, 188, 58, FLOOR - 188), pad(132, 184, 66, 7)],
+    },
+    steps: [
+      'Stell dich vor eine feste, niedrige Stufe und setz einen Fuß ganz auf. An der Treppe hältst du dich am Geländer fest.',
+      'Drück dich mit dem oberen Bein hoch, bis du auf der Stufe stehst.',
+      'Steig langsam zurück auf den Boden, der obere Fuß bleibt stehen. Danach ist die andere Seite dran.',
+    ],
+    cue: 'Das obere Bein hebt dich, das untere hilft kaum.',
+    mistake: 'Du stößt dich mit dem unteren Fuß vom Boden ab.',
+    checks: [
+      { question: 'Stand der ganze Fuß auf der Stufe?', tip: 'Rück näher heran, bis auch die Ferse aufliegt.' },
+      { question: 'Zeigte das Knie in dieselbe Richtung wie die Zehen?', tip: 'Nimm eine niedrigere Stufe und steig langsamer.' },
+    ],
+    source: { ...ace('resources/everyone/exercise-library/28/step-up'), related: true },
+  },
+  wall_sit: {
+    move: {
+      poses: range(123, 151, 4).map(wallSit), focus: 'knee', grip: OPEN, tempo: [1600, 3200, 1600, 500],
+      blocks: [{ look: 'wall', x: 18, y: 16, width: 30, height: FLOOR - 16 }],
+    },
+    steps: [
+      'Lehn dich mit dem Rücken an eine Wand. Die Füße stehen hüftbreit, etwa zwei Fußlängen davor.',
+      'Rutsch langsam nach unten, höchstens bis die Knie rechtwinklig sind.',
+      'Halt die Position und atme ruhig weiter. Zum Schluss schiebst du dich an der Wand wieder hoch.',
+    ],
+    cue: 'Rücken an die Wand, und ruhig atmen.',
+    mistake: 'Die Knie schieben sich über die Zehen hinaus.',
+    checks: [
+      { question: 'Standen die Knie über den Fersen?', tip: 'Geh mit den Füßen etwas weiter von der Wand weg.' },
+      { question: 'Waren deine Knie frei von Schmerzen?', tip: 'Rutsch weniger tief. Tut es weiter weh, lass die Übung weg.' },
+    ],
+    source: { name: 'Cleveland Clinic', url: 'https://health.clevelandclinic.org/wall-sits' },
   },
   goblet_squat: {
     move: {

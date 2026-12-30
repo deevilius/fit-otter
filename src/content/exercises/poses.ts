@@ -32,6 +32,13 @@ export const straightLeg = (hip: Point, degrees: number): Point => along(hip, de
 export const straightArm = (shoulder: Point, degrees: number): Point => along(shoulder, degrees, BONE.upperArm + BONE.forearm - 0.05);
 export const shoulderOf = (hip: Point, torso: number): Point => along(hip, torso, BONE.torso);
 
+/** Arm mit fester Richtung für Ober- und Unterarm. Der Unterarm braucht die kleinere Zahl, sonst knickt der Ellenbogen falsch herum. */
+export const armAt = (shoulder: Point, upper: number, forearm: number): Point => along(along(shoulder, upper, BONE.upperArm), forearm, BONE.forearm);
+
+export const metal = (x: number, y: number, width: number, height: number): Block => ({ look: 'metal', x, y, width, height });
+export const pad = (x: number, y: number, width: number, height: number, turn?: number): Block => ({ look: 'pad', x, y, width, height, turn });
+export const post = (x: number, top: number) => metal(x, top, 5, FLOOR - top);
+
 export const FLAT_ON_FLOOR = { kind: 'flat', fingers: 90 } as const;
 export const OPEN = { kind: 'open' } as const;
 export const FIST = { kind: 'fist' } as const;

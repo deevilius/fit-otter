@@ -35,6 +35,16 @@ export function oneStepEach(exercises: Exercise[], easy: boolean, wanted: string
   });
 }
 
+/** Übungen ohne eigene Leiter, die erst passen, wenn diese Stufe erreicht ist. */
+const NEEDS: Record<string, string> = { wall_sit: 'sit_to_stand', step_up: 'bw_squat', split_squat: 'bw_squat', bear_plank: 'plank' };
+/** Ist die Übung zu schwer für jemanden auf den Stufen `steps`? `unknown` gilt, wenn keine Stufe dieser Leiter dabei ist. */
+export function aboveStep(id: string, steps: string[], unknown: boolean): boolean {
+  if (!NEEDS[id]) return false;
+  const ladder = ladderOf(NEEDS[id])!.steps;
+  const reachedAt = Math.max(...steps.map((s) => ladder.indexOf(s)));
+  return reachedAt < 0 ? unknown : reachedAt < ladder.indexOf(NEEDS[id]);
+}
+
 /** Grundbewegung je Muskelgruppe. Beim Ortswechsel bleibt sie erhalten. */
 const MOVEMENT: Record<MuscleGroup, 'push' | 'pull' | 'squat' | 'hip' | 'calves' | 'core'> = {
   chest: 'push', shoulders: 'push', triceps: 'push', back: 'pull', biceps: 'pull', quads: 'squat', hamstrings: 'hip', glutes: 'hip', calves: 'calves', core: 'core',
@@ -48,11 +58,11 @@ export const currentSteps = (trained: string[]) => LADDERS.flatMap(({ steps }) =
 export const reached = (trained: string[], plan: Plan | null) =>
   [...trained, ...(plan?.days ?? []).flatMap((d) => d.exercises.flatMap((e) => (e.weightSetOn !== null && ladderOf(e.exercise.id) ? e.exercise.id : [])))];
 
-const HOLDS = new Set(['knee_plank', 'plank']);
+const HOLDS = new Set(['knee_plank', 'plank', 'wall_sit', 'bear_plank']);
 /** Halteübungen laufen auf Zeit. Ihre Wiederholungen sind Sekunden. */
 export const isHold = (id: string) => HOLDS.has(id);
 /** Gezählt wird je Seite. */
-const PER_SIDE = new Set(['reverse_lunge', 'single_leg_bridge', 'bird_dog', 'dead_bug_easy', 'dead_bug', 'db_row']);
+const PER_SIDE = new Set(['reverse_lunge', 'single_leg_bridge', 'bird_dog', 'dead_bug_easy', 'dead_bug', 'db_row', 'step_up', 'split_squat', 'donkey_kick', 'triceps_kickback']);
 
 /** Einheit zum Lesen, etwa „8 bis 12 Mal je Seite“. */
 export const unitOf = (id: string) => (isHold(id) ? 'Sekunden' : PER_SIDE.has(id) ? 'Mal je Seite' : 'Mal');
