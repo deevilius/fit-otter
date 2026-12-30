@@ -241,3 +241,11 @@ describe('Mitten im Training', () => {
     expect(introEdits(plan, item, { type: 'weight', kg: item.targetWeightKg + 1 }).targets).toBeNull();
   });
 });
+
+it('Beschwerden aus dem Profil schließen Ersatz aus, auch wenn der Plan die Stelle schon belastet', async () => {
+  await planFor('dumbbells');
+  const added = (joints: Joint[]) => ids(arrange({ joints: ['wrist'] }, { joints })).filter((id) => !plan.days[0].exercises.some((i) => i.exercise.id === id));
+  expect(ids([])).toContain('wall_push_up');
+  expect(added([])).toContain('db_bench_press');
+  expect(added(['elbow'])).toEqual([]);
+});

@@ -103,11 +103,11 @@ describe('Warnzeichen und Unbekanntes', () => {
 describe('Vorschläge für heute', () => {
   it('tauscht, was die Schulter belastet, und passt den Rest in die Zeit ein', () => {
     const items = after('Schulter zwickt, habe nur 35 Minuten');
-    expect(ids(items)).toEqual(['leg_press', 'chest_press_machine', 'seated_row', 'face_pull', 'crunch_machine'].slice(0, items.length));
+    expect(ids(items)).toEqual(['leg_press', 'seated_row', 'face_pull', 'crunch_machine'].slice(0, items.length));
     expect(items.some((i) => i.exercise.jointStress.includes('shoulder'))).toBe(false);
     expect(dayMinutes(items)).toBeLessThanOrEqual(37);
     // Grundübungen verlieren erst Sätze, wenn die Zusatzübungen nichts mehr hergeben.
-    expect(items.filter((i) => ['leg_press', 'chest_press_machine', 'seated_row'].includes(i.exercise.id)).every((i) => i.targetSets === 3)).toBe(true);
+    expect(items.filter((i) => ['leg_press', 'seated_row'].includes(i.exercise.id)).every((i) => i.targetSets === 3)).toBe(true);
   });
 
   it('lässt den Plan selbst unverändert', () => {

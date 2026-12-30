@@ -18,6 +18,10 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 - Stimme im Training: Sie nennt Übung und Merksatz, zählt beim Halten mit und meldet das Ende der Pause. Ausschalten kannst du sie oben im Training oder in den Einstellungen. Die Stimme steckt in der App, klingt auf jedem Handy gleich und braucht kein Netz
 - Erinnerungen, nur wenn du sie einschaltest: Wird es für dein Wochenziel knapp, meldet sich Taro gegen 17 Uhr, höchstens einmal am Tag. Nach zwei Wochen ohne Training hört er auf. Wer die App schon benutzt, findet den Schalter in den Einstellungen
 - Nach einer Pause ab zwei Wochen bietet dir die App mit einem Tipp ein kürzeres, leichteres Training an
+- Beschwerden genauer berücksichtigt: Liegestütze zählen jetzt auch als Belastung für den Ellenbogen, die Brustpresse für die Schulter, Schulterdrücken mit der Langhantel fürs Handgelenk und Beinheben für den unteren Rücken. Bei solchen Beschwerden plant die App sie nicht mehr ein. Dein laufender Plan bleibt, wie er ist
+- Senkt die App bei Schmerz nur das Gewicht, weil es keinen Ersatz gibt, rät sie dir, die Übung wegzulassen, falls es weiter wehtut
+- Beschwerden aus deinem Profil gelten jetzt auch, wenn die App in deinem laufenden Plan einen Ersatz vorschlägt
+- Als Ersatz schlägt die App zuerst Übungen vor, die sie dir erklären kann
 
 ## 0.5.0 (2026-12-29)
 

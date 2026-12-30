@@ -246,7 +246,8 @@ export const useAppStore = create<AppState>((set, get) => {
       const last = await logs.getLastWeights(db);
       const lastKg = Object.fromEntries(Object.entries(last).map(([id, { kg }]) => [id, kg]));
       const open = planSuggestions(
-        plan, await getExercises(db), await logs.getPlanLogs(db, plan.id), await suggestions.getDecided(db, plan.id), lastKg, get().today);
+        plan, await getExercises(db), await logs.getPlanLogs(db, plan.id), await suggestions.getDecided(db, plan.id), lastKg, get().today,
+        (await profiles.getProfile(db)).joints ?? []);
       set({ suggestions: await suggestions.replacePending(db, open, get().today) });
     }).catch((e) => console.warn('Vorschläge konnten nicht berechnet werden.', e));
   }
@@ -401,7 +402,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const joints = (await profiles.getProfile(db)).joints ?? [];
       await profiles.updateProfile(db, { joints: joints.includes(joint) ? joints.filter((j) => j !== joint) : [...joints, joint] });
       set({ profile: await profiles.getProfile(db) });
-    }),
+    }).then(() => { void evaluate(); }),
 
     deleteBodyWeight: (date) => enqueue(async () => {
       const db = await getDb();

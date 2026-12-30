@@ -19,7 +19,7 @@ type Phase =
 
 /** Passt das heutige Training an das an, was die Person schreibt. Was die Regeln nicht eindeutig verstehen, bestätigt sie. */
 export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () => void }) {
-  const { exercises, plan, changes, sets, knownWeights, adjustDay } = useAppStore();
+  const { exercises, plan, changes, sets, knownWeights, adjustDay, profile } = useAppStore();
   const [note, setNote] = useState('');
   const [phase, setPhase] = useState<Phase>({ name: 'input' });
   const [settled, setSettled] = useState<string[]>([]);
@@ -108,7 +108,7 @@ export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () =
 
   const unknown = unknownPain(note, request.readings);
   const today = applyDayChanges(planned, changes, exercises);
-  const proposals = plan ? proposeDay(plan, today, sets, exercises, request, lastKg, settled) : [];
+  const proposals = plan ? proposeDay(plan, today, sets, exercises, request, lastKg, settled, profile.joints ?? []) : [];
   const understood = describeRequest(request);
   const decide = async (decided: DayProposal[], accept: boolean) => {
     if (busy.current) return;

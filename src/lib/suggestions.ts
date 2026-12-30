@@ -1,3 +1,4 @@
+import { GUIDES } from '../content/exercises';
 import type { Exercise, Joint, LoggedSet, NewSuggestion, Place, Plan, PlanExercise, Suggestion, SuggestionChange, Targets } from '../db/types';
 import { formatKg } from './format';
 import { JOINT } from './labels';
@@ -87,8 +88,9 @@ export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, pai
   const free = exercisePool(exercises, { place, joints: painful, experience: 'beginner' }, NO_WISHES, false)
     .filter((e) => e.muscleGroup === old.muscleGroup && LOWER_BACK.has(e.id) === LOWER_BACK.has(old.id)
       && !sameDay.has(e.id) && (!ladderOf(old.id) || ladderOf(e.id) !== ladderOf(old.id)) && e.jointStress.every((j) => loaded.has(j)));
+  // Was die App erklären kann, geht vor.
   const rank = (e: Exercise) =>
-    (planned.some((p) => p.id === e.id) ? 100 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50);
+    (GUIDES[e.id] ? 0 : 200) + (planned.some((p) => p.id === e.id) ? 100 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50);
   return free.sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 
@@ -119,12 +121,14 @@ interface Input {
   painful: Joint[];
   lastKg: Record<string, number>;
   today: string;
+  /** Beschwerden aus dem Profil. */
+  spared: Joint[];
 }
 
-function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, painful, lastKg, today }: Input): NewSuggestion | null {
+function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, painful, lastKg, today, spared }: Input): NewSuggestion | null {
   const { exercise, dayIndex, targetSets, targetRepsMin, targetRepsMax } = item;
-  // Zwei Übungen bekommen nicht denselben Ersatz.
-  const free = exercises.filter((e) => !taken.has(e.id));
+  // Zwei Übungen bekommen nicht denselben Ersatz. Beschwerden aus dem Profil gelten auch, wenn der Plan die Stelle schon belastet.
+  const free = exercises.filter((e) => !taken.has(e.id) && !e.jointStress.some((j) => spared.includes(j)));
   const already = decided.filter((d) => d.exerciseId === exercise.id && d.dayIndex === dayIndex);
   const suggestion = (rule: NewSuggestion['rule'], basis: string, change: SuggestionChange, reason: string): NewSuggestion =>
     ({ planId: plan.id, dayIndex, exerciseId: exercise.id, rule, basis, change, reason });
@@ -144,7 +148,7 @@ function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, p
     const less = lighter(exercise, kg);
     if (less <= 0 || less >= kg || changedSince(latest)) return null;
     return suggestion('pain', latest.date, { type: 'adjust_weight', fromKg: kg, toKg: less },
-      `Du hast Schmerzen gemeldet (${JOINT[joint]}). Einen passenden Ersatz gibt es nicht, deshalb weniger Gewicht.`);
+      `Du hast Schmerzen gemeldet (${JOINT[joint]}). Einen passenden Ersatz gibt es nicht, deshalb weniger Gewicht. Tut es weiter weh, lass die Übung weg.`);
   }
 
   const last = sessions.at(-1);
@@ -240,10 +244,10 @@ function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, p
 /**
  * Höchstens ein Vorschlag je geplanter Übung. Steht sie an mehreren Tagen im Plan, wird jeder Tag für sich bewertet.
  * `logs` sind alle Sätze dieses Plans, nach Datum und Satznummer sortiert, `decided` die angenommenen und abgelehnten
- * Vorschläge, `lastKg` das zuletzt benutzte Gewicht je Übung.
+ * Vorschläge, `lastKg` das zuletzt benutzte Gewicht je Übung, `spared` die Beschwerden aus dem Profil.
  */
 export function planSuggestions(
-  plan: Plan, exercises: Exercise[], logs: LoggedSet[], decided: Suggestion[], lastKg: Record<string, number>, today: string,
+  plan: Plan, exercises: Exercise[], logs: LoggedSet[], decided: Suggestion[], lastKg: Record<string, number>, today: string, spared: Joint[] = [],
 ): NewSuggestion[] {
   const painful = currentPain(logs, exercises);
   const taken = new Map<string, number[]>();
@@ -254,7 +258,7 @@ export function planSuggestions(
     // Abgebrochene und noch laufende Einheiten sagen nichts über die Leistung.
     const sessions = all.filter((s) => s.dayIndex === item.dayIndex && s.sets.length >= item.targetSets)
       .map((s) => ({ ...s, sets: s.sets.slice(0, item.targetSets) }));
-    const s = suggestFor({ plan, exercises, taken, item, sessions, latest, decided, painful, lastKg, today });
+    const s = suggestFor({ plan, exercises, taken, item, sessions, latest, decided, painful, lastKg, today, spared });
     if (s?.change.type === 'swap_exercise') taken.set(s.change.toExerciseId, [...taken.get(s.change.toExerciseId) ?? [], item.dayIndex]);
     return s ? [s] : [];
   });
