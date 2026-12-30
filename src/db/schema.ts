@@ -172,6 +172,8 @@ export const MIGRATIONS: string[] = [
   `,
   // Kurzhanteln zu Hause, je Hand in kg als JSON-Liste. NULL heißt: nicht gefragt.
   `ALTER TABLE profile ADD COLUMN dumbbell_kg TEXT;`,
+  // Stand des laufenden Trainings (Pause, offene Frage, zusätzliche Sätze) als JSON, damit er einen Neustart übersteht.
+  `ALTER TABLE settings ADD COLUMN workout_view TEXT;`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

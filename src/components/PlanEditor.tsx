@@ -4,9 +4,11 @@ import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Exercise, PlanDay, PlanExercise } from '../db/types';
 import { formatKg, parseNumber } from '../lib/format';
+import { ownDumbbells, withDumbbells } from '../lib/dumbbells';
 import { EQUIPMENT, MUSCLE } from '../lib/labels';
 import { isHold, sameCount, usualReps } from '../lib/ladders';
 import { fitsPlace, strengthPlace } from '../lib/planRules';
+import { fitKg, repsBeforeMore } from '../lib/progression';
 import { C, F, R } from '../lib/theme';
 import { useStorePart } from '../store/useAppStore';
 import { ExerciseThumb } from './ExerciseThumb';
@@ -16,7 +18,7 @@ const whole = (n: number | null): n is number => n !== null && Number.isInteger(
 
 /** Bearbeitet eine geplante Übung oder legt eine neue an (item = null). */
 export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExercise | null; onClose: () => void }) {
-  const { exercises, savePlanExercise, addPlanExercise, removePlanExercise } = useStorePart('exercises', 'savePlanExercise', 'addPlanExercise', 'removePlanExercise');
+  const { exercises, profile, savePlanExercise, addPlanExercise, removePlanExercise } = useStorePart('exercises', 'profile', 'savePlanExercise', 'addPlanExercise', 'removePlanExercise');
   const insets = useSafeAreaInsets();
   const [exercise, setExercise] = useState<Exercise | null>(item?.exercise ?? null);
   const [picking, setPicking] = useState(item === null);
@@ -25,6 +27,7 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
   const [max, setMax] = useState(String(item?.targetRepsMax ?? 12));
   const [weight, setWeight] = useState(formatKg(item?.targetWeightKg ?? 0));
 
+  const place = strengthPlace(day);
   const [nSets, nMin, nMax, kg] = [sets, min, max, weight].map(parseNumber);
   const hold = !!exercise && isHold(exercise.id);
   const unit = hold ? 'Sek.' : 'Wdh.';
@@ -33,6 +36,11 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
   const problem = !setsOk ? 'Bitte 1 bis 10 Sätze eingeben.'
     : !repsOk ? `„${unit} von“ darf nicht größer als „${unit} bis“ sein.`
       : kg === null ? 'Bitte ein Gewicht eingeben.' : null;
+
+  // Dasselbe obere Ziel wie im Training.
+  const own = exercise && withDumbbells([exercise], place, ownDumbbells(profile))[0];
+  const usedKg = own && kg !== null ? fitKg(own, kg) : 0;
+  const goal = own && !problem ? repsBeforeMore(own, usedKg, nMin!, nMax!) : null;
 
   const save = async () => {
     if (!exercise || !whole(nSets) || !whole(nMin) || !whole(nMax) || kg === null || problem) return;
@@ -44,7 +52,6 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
 
   const used = new Set(day.exercises.map((e) => e.exercise.id));
   const free = exercises.filter((e) => !used.has(e.id));
-  const place = strengthPlace(day);
   const alternatives = free.filter((e) => item?.exercise.alternatives.includes(e.id) && (!place || fitsPlace(e, place)));
   const others = free.filter((e) => !alternatives.includes(e));
 
@@ -121,7 +128,8 @@ export function PlanEditor({ day, item, onClose }: { day: PlanDay; item: PlanExe
 
         {!picking && (
           <View style={[s.footer, { paddingBottom: insets.bottom + 8 }]}>
-            {problem && <Text style={s.problem}>{problem}</Text>}
+            {problem ? <Text style={s.problem}>{problem}</Text>
+              : goal !== null && nMax !== null && goal > nMax && <Text style={s.small}>Im Training sind es mit {formatKg(usedKg)} kg bis {goal} Wiederholungen. Der nächste Schritt beim Gewicht ist groß, dafür sammelst du vorher mehr.</Text>}
             <Button label="Speichern" onPress={save} disabled={!!problem} />
             {item && (
               <Button kind="text" label="Aus dem Plan entfernen" onPress={async () => { await removePlanExercise(item.id); onClose(); }} />

@@ -1,14 +1,15 @@
 import { dayBefore } from '../../lib/format';
-import type { Db, Joint, LastWorkout, LoggedSet, NewSet } from '../types';
+import type { Db, Eased, Joint, LastWorkout, LoggedSet, NewSet } from '../types';
 
 interface LogRow {
   id: number; date: string; plan_id: string; day_index: number; exercise_id: string; set_number: number;
   weight_kg: number; reps: number; rir: number | null; pain_flag: string | null;
+  eased: Eased | null;
 }
 
 const toSet = (r: LogRow): LoggedSet => ({
   id: r.id, date: r.date, planId: r.plan_id, dayIndex: r.day_index, exerciseId: r.exercise_id, setNumber: r.set_number,
-  weightKg: r.weight_kg, reps: r.reps, rir: r.rir, painFlag: r.pain_flag as Joint | null,
+  weightKg: r.weight_kg, reps: r.reps, rir: r.rir, painFlag: r.pain_flag as Joint | null, ...(r.eased && { eased: r.eased }),
 });
 
 export async function getSets(db: Db, date: string, planId: string, dayIndex: number): Promise<LoggedSet[]> {
@@ -56,6 +57,15 @@ export async function getPreviousSets(db: Db, exerciseId: string, date: string, 
        AND (date, plan_id, day_index) = (SELECT date, plan_id, day_index FROM workout_logs WHERE exercise_id = ?1 AND date < ?2
          ORDER BY eased IS NOT NULL, (plan_id = ?3 AND day_index = ?4) DESC, date DESC, id DESC LIMIT 1)
      ORDER BY set_number`, [exerciseId, date, planId, dayIndex])).map(toSet);
+}
+
+/** Sätze der Übung vom letzten Tag vor `date`, egal an welchem Trainingstag. Bewusst leichtere Tage zählen nicht. */
+export async function getLatestSets(db: Db, exerciseId: string, date: string): Promise<LoggedSet[]> {
+  return (await db.getAllAsync<LogRow>(
+    `SELECT * FROM workout_logs WHERE exercise_id = ?1 AND eased IS NULL
+       AND (date, plan_id, day_index) = (SELECT date, plan_id, day_index FROM workout_logs WHERE exercise_id = ?1 AND date < ?2 AND eased IS NULL
+         ORDER BY date DESC, id DESC LIMIT 1)
+     ORDER BY set_number`, [exerciseId, date])).map(toSet);
 }
 
 /** Sätze eines Plans, nach Datum und Satznummer. Von bewusst leichteren Tagen nur die mit Schmerzangabe. */

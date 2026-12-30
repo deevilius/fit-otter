@@ -11,12 +11,13 @@ import { Taro } from '../components/Taro';
 import { BigButton, BigRow, Chip, useUsableHeight } from '../components/ui';
 import { GUIDES } from '../content/exercises';
 import type { Exercise } from '../db/types';
-import { toggledKg } from '../lib/dumbbells';
+import { toggledKg, withDumbbells } from '../lib/dumbbells';
 import { formatKg } from '../lib/format';
 import { JOINT, MUSCLE, PLACE, VENUE, WHY } from '../lib/labels';
 import { targetText } from '../lib/ladders';
 import { answered, DAYS, enduranceTip, focusFor, interviewFrom, MINUTES, profileFrom, pullTip, startAnswers, toggled, STEPS, type Answers, type Step } from '../lib/onboarding';
 import type { Proposal } from '../lib/planRules';
+import { goalReps } from '../lib/progression';
 import type { Mood } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
 import { canRemind } from '../reminders/notifier';
@@ -198,7 +199,7 @@ export default function OnboardingScreen() {
           </>
         )}
 
-        {step === 'plan' && proposal && <PlanPreview proposal={proposal} exercises={exercises} tip={enduranceTip(answers.whys)} pull={pullTip(proposal.plan.days[0].place === 'none' ? 'none' : null, answers.joints)} both={answers.venue === 'both'} replaces={plan?.name ?? null}
+        {step === 'plan' && proposal && <PlanPreview proposal={proposal} exercises={exercises} dumbbellKg={answers.dumbbells ? answers.dumbbellKg : []} tip={enduranceTip(answers.whys)} pull={pullTip(proposal.plan.days[0].place === 'none' ? 'none' : null, answers.joints)} both={answers.venue === 'both'} replaces={plan?.name ?? null}
           known={lastTrained !== null} begun={sets.length > 0} />}
       </ScrollView>
 
@@ -243,23 +244,25 @@ function ReminderQuestion({ onDone }: { onDone: () => void }) {
 }
 
 /** Das erste Training mit Figuren, danach kurz, was sonst noch im Plan steht. */
-function PlanPreview({ proposal: { plan, missing, onlyMinutes }, exercises, tip, pull, both, replaces, known, begun }: {
-  proposal: Proposal; exercises: Exercise[]; tip: string | null; pull: string | null; both: boolean; replaces: string | null; known: boolean; begun: boolean;
+function PlanPreview({ proposal: { plan, missing, onlyMinutes }, exercises, dumbbellKg, tip, pull, both, replaces, known, begun }: {
+  proposal: Proposal; dumbbellKg: number[]; exercises: Exercise[]; tip: string | null; pull: string | null; both: boolean; replaces: string | null; known: boolean; begun: boolean;
 }) {
   const [first, ...others] = plan.days;
+  const here = withDumbbells(exercises, first.place === 'dumbbells' ? 'dumbbells' : null, dumbbellKg);
   return (
     <>
       <View style={s.card}>
         <Text style={s.small}>{known ? 'Dein nächstes Training' : 'Dein erstes Training'}{first.place ? `, ${PLACE[first.place]}` : ''}</Text>
         <Text style={s.day}>{first.name}</Text>
         {first.exercises.map((e) => {
-          const name = exercises.find((x) => x.id === e.exerciseId)?.name ?? '';
+          const exercise = here.find((x) => x.id === e.exerciseId);
+          if (!exercise) return null;
           return (
             <View key={e.exerciseId} style={s.item}>
               <ExerciseThumb id={e.exerciseId} height={64} />
               <View style={s.flex}>
-                <Text style={s.name}>{name}</Text>
-                <Text style={s.small}>{e.targetWeightKg > 0 ? `${formatKg(e.targetWeightKg)} kg, ` : ''}{targetText(e.exerciseId, e)}</Text>
+                <Text style={s.name}>{exercise.name}</Text>
+                <Text style={s.small}>{e.targetWeightKg > 0 ? `${formatKg(e.targetWeightKg)} kg, ` : ''}{targetText(e.exerciseId, goalReps(exercise, e))}</Text>
               </View>
             </View>
           );

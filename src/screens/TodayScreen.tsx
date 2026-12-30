@@ -1,6 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CardioView } from '../components/CardioView';
 import { DayCoach } from '../components/DayCoach';
@@ -23,6 +23,7 @@ import { formatKg } from '../lib/format';
 import { JOINT } from '../lib/labels';
 import { afterIntro, type AfterIntro } from '../lib/ladders';
 import { lighter, weightStep } from '../lib/progression';
+import { recapOf } from '../lib/recap';
 import { finishedTaro, groundFor, moodFor, type Moment } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
 import { codeChanged, swappedToday } from '../lib/together';
@@ -49,6 +50,9 @@ export default function TodayScreen() {
   );
 }
 
+/** Mehr würde den Abschluss zur Tabelle machen. Alles Weitere steht unter „Fortschritt“. */
+const MAX_GAINS = 3;
+
 const workoutKey = (planId: string, today: string, dayIndex: number, changes: DayChange[]) => `${planId}-${today}-${dayIndex}-${JSON.stringify(changes)}`;
 
 /** Ausdauertage aus älteren Plänen. */
@@ -71,9 +75,11 @@ function CardioDay({ plan, day, target }: { plan: Plan; day: PlanDay; target: Ca
 
 /** Zeigt immer nur eines: einen Satz, „Wie war’s?“, die Pause oder den Abschluss. */
 function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
-  const { today, sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest, exercises, learned, profile, finishIntro, togetherOn } = useStorePart('today', 'sets', 'previous', 'pain', 'changes', 'selectDay', 'resetDay', 'saveSet', 'deleteSet', 'setPain', 'setEffort', 'changeWorkoutView', 'startRest', 'exercises', 'learned', 'profile', 'finishIntro', 'togetherOn');
+  const { today, sets, previous, latest, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest, exercises, learned, profile, finishIntro, togetherOn } = useStorePart('today', 'sets', 'previous', 'latest', 'pain', 'changes', 'selectDay', 'resetDay', 'saveSet', 'deleteSet', 'setPain', 'setEffort', 'changeWorkoutView', 'startRest', 'exercises', 'learned', 'profile', 'finishIntro', 'togetherOn');
   const insets = useSafeAreaInsets();
-  const taro = finishedTaro(useUsableHeight());
+  const recap = recapOf(sets, latest);
+  const gains = recap.gains.slice(0, MAX_GAINS);
+  const taro = finishedTaro(useUsableHeight() - (gains.length > 0 ? 70 + 54 * gains.length : 0));
   const anyPain = Object.values(pain).some(Boolean);
   // Liegt im Store: Ein Blick auf die Startseite darf Pause, Rückfrage und zusätzliche Sätze nicht vergessen.
   const { chosen, current, extra, asking, rest, draft } = viewFor(useAppStore((st) => st.workoutView), viewKey);
@@ -201,10 +207,28 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     moment = text ? 'empty' : 'finished';
     view = (
       <>
-        <View style={s.finished}>
+        <ScrollView style={s.flex} contentContainerStyle={s.finished}>
           {taro > 0 && !anyPain && <Taro mood={moodFor(moment)} height={taro} />}
-          {text ? <Text style={s.support}>{text}</Text> : <Text style={s.finishedTitle} accessibilityRole="header">Geschafft für heute!</Text>}
-        </View>
+          {text ? <Text style={s.support}>{text}</Text> : (
+            <>
+              <View>
+                <Text style={s.finishedTitle} accessibilityRole="header">Geschafft für heute!</Text>
+                <Text style={s.support}>{recap.sets === 1 ? '1 Satz' : `${recap.sets} Sätze`} in {recap.exercises === 1 ? 'einer Übung' : `${recap.exercises} Übungen`}</Text>
+              </View>
+              {gains.length > 0 && (
+                <View style={s.gains}>
+                  <Text style={s.support}>Besser als letztes Mal</Text>
+                  {gains.map(({ exerciseId, text }) => (
+                    <View key={exerciseId} accessible>
+                      <Text style={s.gain}>{text}</Text>
+                      <Text style={s.support}>{exercises.find((e) => e.id === exerciseId)?.name}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+        </ScrollView>
         <View style={s.main}>
           {nothingPlanned ? <BigButton key="plan" label="Plan öffnen" onPress={() => router.navigate('/plan')} />
             : <BigButton key="start" label="Zur Startseite" onPress={() => router.dismissTo('/')} />}
@@ -287,7 +311,10 @@ const s = StyleSheet.create({
   segment: { flex: 1, height: 8, borderRadius: 4, backgroundColor: C.track },
   segmentNow: { borderWidth: 2, borderColor: C.accent, backgroundColor: C.surface },
   segmentDone: { borderWidth: 0, backgroundColor: C.accent },
-  finished: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 24 },
+  flex: { flex: 1 },
+  gains: { alignSelf: 'stretch', gap: 8, padding: 16, borderRadius: R.surface, backgroundColor: C.surface },
+  gain: { color: C.ink, fontFamily: F.semi, fontSize: 20, lineHeight: 26, textAlign: 'center' },
+  finished: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 24 },
   finishedTitle: { color: C.ink, fontFamily: F.semi, fontSize: 32, lineHeight: 40, textAlign: 'center' },
   main: { paddingHorizontal: 16 },
   bar: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },

@@ -66,7 +66,7 @@ const PER_SIDE = new Set(['reverse_lunge', 'single_leg_bridge', 'bird_dog', 'dea
 
 /** Einheit zum Lesen, etwa „8 bis 12 Mal je Seite“. */
 export const unitOf = (id: string) => (isHold(id) ? 'Sekunden' : PER_SIDE.has(id) ? 'Mal je Seite' : 'Mal');
-/** Kurz für Listen, etwa „3 × 20–40 Sek.“. */
+/** Kurz für Listen, etwa „3 × 20–40 Sek.“. Mit Gewicht gibt `goalReps` das obere Ziel vor. */
 export const targetText = (id: string, t: Pick<Targets, 'targetSets' | 'targetRepsMin' | 'targetRepsMax'>) =>
   `${t.targetSets} × ${t.targetRepsMin}–${t.targetRepsMax}${isHold(id) ? ' Sek.' : ''}`;
 
