@@ -23,7 +23,7 @@ import { sharedOf } from '../lib/daySetup';
 import { formatKg } from '../lib/format';
 import { JOINT } from '../lib/labels';
 import { afterIntro, type AfterIntro } from '../lib/ladders';
-import { lighter, weightStep } from '../lib/suggestions';
+import { lighter, weightStep } from '../lib/progression';
 import { finishedTaro, groundFor, moodFor, type Moment } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
 import { codeChanged, swappedToday } from '../lib/together';

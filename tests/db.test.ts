@@ -296,9 +296,27 @@ describe('Vorgabe für den nächsten Satz', () => {
   it('nimmt heute den Satz davor, sonst die letzte Einheit, sonst das Ziel', () => {
     const previous = [logged({ date: '2026-12-21', weightKg: 35, reps: 9 }), logged({ date: '2026-12-21', setNumber: 2, weightKg: 35, reps: 8 })];
     expect(suggestSet(bench(), 1, [], [])).toEqual({ weightKg: 30, reps: 6 });
-    expect(suggestSet(bench(), 1, [], previous)).toEqual({ weightKg: 35, reps: 9 });
-    expect(suggestSet(bench(), 3, [], previous)).toEqual({ weightKg: 35, reps: 8 });
+    expect(suggestSet(bench(), 1, [], previous)).toEqual({ weightKg: 35, reps: 10 });
+    expect(suggestSet(bench(), 3, [], previous)).toEqual({ weightKg: 35, reps: 9 });
     expect(suggestSet(bench(), 2, [logged({ weightKg: 37.5, reps: 7 })], previous)).toEqual({ weightKg: 37.5, reps: 7 });
+  });
+
+  it('steigt um eine Wiederholung bis zum Ziel, nach „Leicht“ um zwei, nach „Schwer“ oder Schmerz gar nicht', () => {
+    const after = (over: Partial<NewSet>) => suggestSet(bench(), 1, [], [logged({ date: '2026-12-21', weightKg: 35, reps: 7, ...over })]).reps;
+    expect([after({ rir: 2 }), after({ rir: null }), after({ rir: 4 }), after({ rir: 0 }), after({ painFlag: 'shoulder' })]).toEqual([8, 8, 9, 7, 7]);
+    expect([after({ reps: 9, rir: 4 }), after({ reps: 10 }), after({ reps: 14 })]).toEqual([10, 10, 14]);
+  });
+
+  it('lässt schwächere spätere Sätze für sich steigen, außer heute geht mehr als gedacht', () => {
+    const previous = [9, 8, 6].map((reps, i) => logged({ date: '2026-12-21', setNumber: i + 1, weightKg: 30, reps, rir: 2 }));
+    const second = (reps: number) => suggestSet(bench(), 2, [logged({ setNumber: 1, weightKg: 30, reps })], previous).reps;
+    expect([second(10), second(7), second(12)]).toEqual([9, 7, 12]);
+  });
+
+  it('steigt beim Halten in Schritten von fünf Sekunden', () => {
+    const plank = { ...bench(), exercise: EXERCISES.find((e) => e.id === 'plank')!, targetRepsMin: 20, targetRepsMax: 40, targetWeightKg: 0 };
+    const after = (reps: number, rir: number) => suggestSet(plank, 1, [], [logged({ date: '2026-12-21', exerciseId: 'plank', weightKg: 0, reps, rir })]).reps;
+    expect([after(20, 2), after(20, 4), after(38, 2), after(20, 0)]).toEqual([25, 30, 40, 20]);
   });
 
   it('bevorzugt ein im Plan neu gesetztes Gewicht vor der letzten Einheit', () => {
