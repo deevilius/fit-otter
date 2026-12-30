@@ -53,6 +53,7 @@ Gescannt wird mit `expo-camera`. Den Code liest ML Kit auf dem Gerät. `plugins/
 - `src/content/exercises` enthält je Übung Posen, drei Schritte, Merksatz, häufigsten Fehler, zwei Fragen zum Selbst-Check und die Quelle. `related` steht an Quellen, die nur eine ähnliche Variante beschreiben. Übungen ohne Eintrag laufen wie bisher ohne Anleitung.
 - Eine Pose nennt Hüfte, Rumpf, Hand und Fuß, `src/lib/figure.ts` berechnet Ellenbogen und Knie. Ohne `farHand` und `farFoot` bewegen sich beide Seiten gleich. `tests/figure.test.ts` prüft jede Übung auf gleich lange Gliedmaßen und Sprünge, das Aussehen prüfst du im Browser.
 - `src/lib/ladders.ts` ordnet Übungen von leicht nach schwer. Alle Stufen einer Leiter belasten dieselben Gelenke.
+- `jointStress` in `src/db/seed.ts` nennt die Gelenke, die eine Übung deutlich belastet. Danach lässt die App bei Beschwerden Übungen weg und sucht Ersatz. Gleiche Bewegungen tragen gleiche Angaben, `tests/joints.test.ts` prüft das. Die Angaben sind eigene Einschätzungen ohne Quelle. Vor dem Play Store soll sie eine Fachperson prüfen.
 - Halteübungen speichern Sekunden im Feld für Wiederholungen. Welche das sind, sagt `isHold`.
 - Neue Übungen kommen in `EXERCISES` in `src/db/seed.ts`, der Katalog wird bei jedem Start aktualisiert.
 

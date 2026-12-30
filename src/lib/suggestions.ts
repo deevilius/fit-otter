@@ -1,3 +1,4 @@
+import { GUIDES } from '../content/exercises';
 import type { Exercise, Joint, LoggedSet, NewSuggestion, Place, Plan, PlanExercise, Suggestion, SuggestionChange, Targets } from '../db/types';
 import { formatKg } from './format';
 import { JOINT } from './labels';
@@ -80,8 +81,9 @@ export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, pai
   const free = exercisePool(exercises, { place, joints: painful, experience: 'beginner' }, NO_WISHES, false)
     .filter((e) => e.muscleGroup === old.muscleGroup && LOWER_BACK.has(e.id) === LOWER_BACK.has(old.id)
       && !sameDay.has(e.id) && (!ladderOf(old.id) || ladderOf(e.id) !== ladderOf(old.id)) && e.jointStress.every((j) => loaded.has(j)));
+  // Was die App erklären kann, geht vor.
   const rank = (e: Exercise) =>
-    (planned.some((p) => p.id === e.id) ? 100 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50);
+    (GUIDES[e.id] ? 0 : 10) + (planned.some((p) => p.id === e.id) ? 100 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50);
   return free.sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 
@@ -137,7 +139,7 @@ function suggestFor({ plan, exercises, taken, item, sessions, latest, decided, p
     const less = lighter(exercise, kg);
     if (less <= 0 || less >= kg || changedSince(latest)) return null;
     return suggestion('pain', latest.date, { type: 'adjust_weight', fromKg: kg, toKg: less },
-      `Du hast Schmerzen gemeldet (${JOINT[joint]}). Einen passenden Ersatz gibt es nicht, deshalb weniger Gewicht.`);
+      `Du hast Schmerzen gemeldet (${JOINT[joint]}). Einen passenden Ersatz gibt es nicht, deshalb weniger Gewicht. Tut es weiter weh, lass die Übung weg.`);
   }
 
   const last = sessions.at(-1);

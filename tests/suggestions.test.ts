@@ -165,16 +165,21 @@ describe('Zu schwer und Plateau', () => {
     expect(suggest(bench, logs, decided)).toEqual([]);
     expect(suggest(bench, [...logs, ...stuck(10, 35).slice(0, 9)], decided)).toEqual([]);
     expect(suggest(bench, [...logs, ...stuck(10, 35)], decided)).toMatchObject([
-      { rule: 'plateau', change: { type: 'swap_exercise', toExerciseId: 'db_bench_press' } }]);
+      { rule: 'plateau', change: { type: 'swap_exercise', toExerciseId: 'chest_press_machine' } }]);
   });
 });
 
 describe('Schmerz und Ersatz', () => {
   it('geht vor Steigerung und meidet das Gelenk', () => {
-    const logs = session('bench_press', '2026-12-21', 40, [12, 12, 12], { painFlag: 'shoulder' });
+    const logs = session('bench_press', '2026-12-21', 40, [12, 12, 12], { painFlag: 'elbow' });
     const [s] = suggest(bench, logs);
-    expect(s).toMatchObject({ rule: 'pain', change: { type: 'swap_exercise', toExerciseId: 'chest_press_machine', targets: { targetSets: 3, targetWeightKg: 20 } } });
+    expect(s).toMatchObject({ rule: 'pain', change: { type: 'swap_exercise', toExerciseId: 'cable_fly', targets: { targetSets: 3, targetWeightKg: 7.5 } } });
     expect(suggest(bench, logs, [{ ...s, id: 1, status: 'rejected' }])).toEqual([]);
+  });
+
+  it('ersetzt bei Schulterschmerz kein Drücken durch anderes Drücken', () => {
+    expect(suggest(bench, session('bench_press', '2026-12-21', 40, [12, 12, 12], { painFlag: 'shoulder' }))).toMatchObject([
+      { rule: 'pain', change: { type: 'adjust_weight', toKg: 35 }, reason: expect.stringContaining('lass die Übung weg') }]);
   });
 
   it('kommt sofort, auch mitten in der Übung', () => {
@@ -203,10 +208,11 @@ describe('Schmerz und Ersatz', () => {
   });
 
   it('bringt kein Gelenk ins Spiel, das gemeldet wurde oder im Plan fehlt', () => {
-    const plan = planOf(row('chest_press_machine'), row('lateral_raise'));
-    expect(substitute(plan, EXERCISES, find('chest_press_machine'), [], 0)!.jointStress).toContain('shoulder');
-    expect(substitute(plan, EXERCISES, find('chest_press_machine'), ['shoulder'], 0)).toBeNull();
-    expect(substitute(planOf(row('chest_press_machine')), EXERCISES, find('chest_press_machine'), [], 0)).toBeNull();
+    const plan = planOf(row('seated_row'), row('lateral_raise'));
+    expect(substitute(plan, EXERCISES, find('seated_row'), ['shoulder'], 0)!.jointStress).toEqual(['elbow']);
+    expect(substitute(plan, EXERCISES, find('seated_row'), ['elbow'], 0)).toBeNull();
+    // Das Handgelenk fehlt im Plan, also kommt kein Bankdrücken mit der Langhantel.
+    expect(substitute(planOf(row('chest_press_machine')), EXERCISES, find('chest_press_machine'), [], 0)!.jointStress).not.toContain('wrist');
   });
 
   it('gibt zwei Übungen nicht denselben Ersatz', () => {
@@ -281,10 +287,10 @@ describe('Entscheidung', () => {
   });
 
   it('tauscht die Übung samt Zielwerten', async () => {
-    await log([8], 'shoulder');
+    await log([8], 'elbow');
     const [s] = await evaluate();
     await decide(db, s.id, true, TODAY);
-    expect(await item()).toMatchObject({ exercise: { id: 'chest_press_machine' }, targetSets: 3, targetRepsMin: 6, targetRepsMax: 10, targetWeightKg: 20 });
+    expect(await item()).toMatchObject({ exercise: { id: 'cable_fly' }, targetSets: 3, targetRepsMin: 6, targetRepsMax: 10, targetWeightKg: 7.5 });
   });
 
   it('ändert nur den betroffenen Tag und räumt nach einem neuen Plan auf', async () => {
