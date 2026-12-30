@@ -118,7 +118,8 @@ export function introEdits(plan: Plan, item: PlanExercise, after: AfterIntro): I
   const from = item.exercise.id;
   const planned = plan.days.flatMap((d) => d.exercises).find((e) => e.id === item.id && e.exercise.id === from);
   const { targetRepsMin, targetRepsMax } = item;
-  const swapToday = (toExerciseId: string, targets: Targets): DayChange => ({ type: 'swap_exercise', itemId: item.id, fromExerciseId: from, toExerciseId, targets, eased: item.eased });
+  const swapToday = (toExerciseId: string, targets: Targets): DayChange => ({ type: 'swap_exercise', itemId: item.id, fromExerciseId: from, toExerciseId, targets, eased: item.eased,
+    ...(item.chosen && { chosen: { ...item.chosen, ...(toExerciseId !== from && { [from]: 0 }) } }) });
   if (after?.type === 'step') {
     const toId = after.to.id;
     if (!planned) return { step: null, targets: null, today: [swapToday(toId, stepTargets(item, after.to))] };

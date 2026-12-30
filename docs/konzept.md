@@ -39,6 +39,7 @@ Die Erfahrung wird nicht gefragt. Alle starten leicht, vorhandene Angaben und Ge
 - Oben das fertige Training mit Dauer und **Start**, darunter das Wochenziel („1 von 2“).
 - **Ort heute:** zu Hause oder Studio. Tauscht jede Übung gegen dieselbe Bewegung am anderen Ort.
 - **Kürzer · Leichter · Etwas zwickt:** ein Tipp, sofort angepasst, rücknehmbar.
+- **Übung antippen:** gegen eine selbst ausgesuchte tauschen, nur heute. Geht auch mitten im Training.
 - **Nur 5 Minuten:** drei leichte Übungen ohne Geräte. Zählt voll.
 - **Andere Bewegung eintragen:** Spaziergang, Rad, Joggen ab 10 Minuten. Zählt voll.
 - Kein „verpasst“. Nach einem Krafttag schlägt die App Pause oder Spazieren vor, sperrt aber nichts.

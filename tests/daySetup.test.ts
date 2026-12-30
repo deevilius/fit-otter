@@ -5,7 +5,7 @@ import { migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
 import type { DayChange, DaySetup, Db, Experience, Joint, LoggedSet, NewSet, Place, Plan } from '../src/db/types';
 import { applyDayChanges } from '../src/lib/dayRules';
-import { arrangeDay, miniFor, NO_SETUP, setupOf, type DayInput } from '../src/lib/daySetup';
+import { arrangeDay, canChoose, choicesFor, chooseExercise, miniFor, NO_SETUP, setupOf, type DayInput } from '../src/lib/daySetup';
 import { introEdits, movementOf } from '../src/lib/ladders';
 import { fitsPlace, NO_WISHES, proposePlan } from '../src/lib/planRules';
 import { dayMinutes, suggestSet } from '../src/lib/workout';
@@ -248,4 +248,126 @@ it('Beschwerden aus dem Profil schließen Ersatz aus, auch wenn der Plan die Ste
   expect(ids([])).toContain('wall_push_up');
   expect(added([])).toContain('db_bench_press');
   expect(added(['elbow'])).toEqual([]);
+});
+
+describe('Selbst ausgesuchte Übung', () => {
+  const input = (changes: DayChange[] = [], over: Partial<DayInput> = {}): DayInput =>
+    ({ plan, planned: plan.days[0], changes, sets: [], exercises: EXERCISES, kg: {}, trained: [], experience: 'beginner', joints: [], ...over });
+  const options = (n: number, over: Partial<Parameters<typeof choicesFor>[0]> = {}) =>
+    choicesFor({ planned: plan.days[0], changes: [], exercises: EXERCISES, place: 'gym', joints: [], ...over }, day(over.changes ?? []).exercises[n]);
+  const all = (o: ReturnType<typeof choicesFor>) => [...o.matching, ...o.others];
+
+  it('lässt sich an jedem Ort für jede Zeile wählen, auch mit Einstellungen', async () => {
+    for (const from of ['gym', 'dumbbells', 'none'] as const) {
+      await planFor(from);
+      for (const patch of [{}, { lighter: true }, { shorter: true }, { place: from }, { place: from, lighter: true, shorter: true }]) {
+        const changes = arrange(patch);
+        for (const [n, item] of day(changes).exercises.entries()) {
+          for (const to of all(options(n, { changes, place: from }))) {
+            const after = chooseExercise(input(changes), item.id, to.id);
+            expect(ids(after)[n]).toBe(to.id);
+            // Eine spätere Einstellung ändert nichts an der Wahl.
+            expect(ids(arrange({ shorter: !setupOf(after).shorter }, { changes: after }))[n]).toBe(to.id);
+            expect(ids(arrange({ lighter: !setupOf(after).lighter }, { changes: after }))[n]).toBe(to.id);
+          }
+        }
+      }
+    }
+  });
+
+  it('nimmt mit der geplanten Übung den Tausch zurück', () => {
+    const [item] = plan.days[0].exercises;
+    const swapped = chooseExercise(input(), item.id, options(0).matching[0].id);
+    expect(chooseExercise(input(swapped), item.id, item.exercise.id)).toEqual([]);
+  });
+
+  it('zählt gemachte Sätze mit, auch über mehrere Tausche', () => {
+    const [item] = plan.days[0].exercises;
+    const [b, c] = options(0).matching;
+    const sets = logged(item.exercise.id, 1);
+    const first = chooseExercise(input([], { sets }), item.id, b.id);
+    expect(day(first).exercises[0]).toMatchObject({ exercise: { id: b.id }, targetSets: Math.max(1, item.targetSets - 1) });
+    const second = chooseExercise(input(first, { sets }), item.id, c.id);
+    expect(day(second).exercises[0]).toMatchObject({ exercise: { id: c.id }, targetSets: Math.max(1, item.targetSets - 1) });
+    expect(day(chooseExercise(input(second, { sets }), item.id, item.exercise.id)).exercises[0]).toMatchObject({ exercise: { id: item.exercise.id }, targetSets: item.targetSets });
+    // Die begonnene Übung kommt auch nach „Kürzer“ nicht zurück.
+    expect(ids(arrange({ shorter: true }, { changes: second, sets }))[0]).toBe(c.id);
+  });
+
+  it('weicht, wenn sie am neuen Ort nicht geht oder eine neue Beschwerde belastet', () => {
+    const [item] = plan.days[0].exercises;
+    const to = all(options(0)).find((e) => e.equipment === 'machine' && e.jointStress.length > 0)!;
+    const changes = chooseExercise(input(), item.id, to.id);
+    expect(ids(arrange({ place: 'none' }, { changes }))).not.toContain(to.id);
+    expect(ids(arrange({ joints: [to.jointStress[0]] }, { changes }))).not.toContain(to.id);
+  });
+
+  it('bietet nichts an, was heute schon dran ist, am Ort nicht geht oder wehtut', () => {
+    const list = all(options(0, { place: 'dumbbells', joints: ['shoulder'] }));
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.every((e) => fitsPlace(e, 'dumbbells') && !e.jointStress.includes('shoulder') && !plan.days[0].exercises.some((i) => i.exercise.id === e.id))).toBe(true);
+  });
+
+  it('geht nicht im Mini und nicht bei erledigten Übungen', () => {
+    const [item] = plan.days[0].exercises;
+    expect(canChoose(item, [])).toBe(true);
+    expect(canChoose(item, logged(item.exercise.id, item.targetSets))).toBe(false);
+    expect(canChoose(day(arrange({ mini: true })).exercises[0], [])).toBe(false);
+  });
+
+  it('lässt einen Tausch in einer anderen Zeile stehen', () => {
+    const [a, d] = plan.days[0].exercises;
+    const [b, c] = options(0).matching;
+    const first = chooseExercise(input(), a.id, b.id);
+    expect(all(options(1, { changes: first })).map((e) => e.id)).not.toContain(a.exercise.id);
+    const other = all(options(1, { changes: first })).find((e) => e.id !== c.id)!;
+    const both = chooseExercise(input(first), d.id, other.id);
+    expect(ids(chooseExercise(input(both), a.id, c.id)).slice(0, 2)).toEqual([c.id, other.id]);
+  });
+
+  it('rechnet bei „Leichter“ und „Kürzer“ mit den schon gemachten Sätzen', () => {
+    const item = plan.days[0].exercises.find((i) => i.targetSets === 3)!;
+    const n = plan.days[0].exercises.indexOf(item);
+    const sets = logged(item.exercise.id, 1);
+    const to = options(n).matching[0].id;
+    for (const patch of [{ lighter: true }, { shorter: true }]) {
+      const changes = chooseExercise(input(arrange(patch), { sets }), item.id, to);
+      expect(day(changes).exercises[n]).toMatchObject({ exercise: { id: to }, targetSets: 1 });
+    }
+  });
+
+  it('behält eine Kürzung aus dem Coach', () => {
+    const item = plan.days[0].exercises.find((i) => i.targetSets === 3)!;
+    const n = plan.days[0].exercises.indexOf(item);
+    const [b, c] = options(n).matching;
+    const first = chooseExercise(input(), item.id, b.id);
+    const shorter: DayChange[] = [...first, { type: 'shorten_workout', sets: [{ itemId: item.id, exerciseIds: [b.id], targetSets: 2 }] }];
+    expect(day(chooseExercise(input(shorter), item.id, c.id)).exercises[n]).toMatchObject({ exercise: { id: c.id }, targetSets: 2 });
+  });
+
+  it('behält eine weggetauschte Übung, die ein Ortswechsel zurückbringt und die dann begonnen wird', () => {
+    const planned = { ...plan.days[0], exercises: [{ ...plan.days[0].exercises[0], exercise: EXERCISES.find((e) => e.id === 'calf_raise_bw')! }] };
+    const own = { ...plan, days: [planned, ...plan.days.slice(1)] };
+    const base = (changes: DayChange[], sets: LoggedSet[] = []) => input(changes, { plan: own, planned, sets });
+    const now = (changes: DayChange[]) => applyDayChanges(planned, changes, EXERCISES).exercises.map((i) => i.exercise.id);
+    const chosen = chooseExercise(base([]), planned.exercises[0].id, 'calf_raise');
+    const home = arrangeDay(base(chosen), { ...NO_SETUP, place: 'none' });
+    expect([now(chosen), now(home)]).toEqual([['calf_raise'], ['calf_raise_bw']]);
+    expect(now(arrangeDay(base(home, logged('calf_raise_bw', 1)), { ...NO_SETUP, place: 'gym' }))).toEqual(['calf_raise_bw']);
+  });
+
+  it('bleibt nach dem Kennenlernen eine Wahl und behält beim Zurücktauschen das neue Gewicht', () => {
+    const [item] = plan.days[0].exercises;
+    const chosen = chooseExercise(input(arrange({ place: 'gym' })), item.id, 'push_up');
+    const pushUp = day(chosen).exercises.find((i) => i.exercise.id === 'push_up')!;
+    const { today } = introEdits(plan, pushUp, { type: 'step', to: EXERCISES.find((e) => e.id === 'knee_push_up')! });
+    expect(ids(arrange({ shorter: true }, { changes: [...chosen, ...today] }))).toContain('knee_push_up');
+
+    const planned = { ...plan.days[0], exercises: plan.days[0].exercises.map((i) => ({ ...i, weightSetOn: TODAY })) };
+    const [b] = options(0).matching;
+    const sets = logged(b.id, 1);
+    const away = chooseExercise(input([], { planned }), item.id, b.id);
+    const back = chooseExercise(input(away, { planned, sets }), item.id, item.exercise.id);
+    expect(applyDayChanges(planned, back, EXERCISES).exercises[0]).toMatchObject({ exercise: { id: item.exercise.id }, weightSetOn: TODAY, targetSets: item.targetSets - 1 });
+  });
 });
