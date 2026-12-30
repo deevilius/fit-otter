@@ -273,7 +273,8 @@ describe('Schmerz und Ersatz', () => {
   it('bringt kein Gelenk ins Spiel, das gemeldet wurde oder im Plan fehlt', () => {
     const plan = planOf(row('seated_row'), row('lateral_raise'));
     expect(substitute(plan, EXERCISES, find('seated_row'), ['shoulder'], 0)!.jointStress).toEqual(['elbow']);
-    expect(substitute(plan, EXERCISES, find('seated_row'), ['elbow'], 0)).toBeNull();
+    expect(substitute(plan, EXERCISES, find('seated_row'), ['elbow'], 0)!.id).toBe('straight_arm_pulldown');
+    expect(substitute(plan, EXERCISES, find('seated_row'), ['elbow', 'shoulder'], 0)).toBeNull();
     // Das Handgelenk fehlt im Plan, also kommt kein Bankdrücken mit der Langhantel.
     expect(substitute(planOf(row('chest_press_machine')), EXERCISES, find('chest_press_machine'), [], 0)!.jointStress).not.toContain('wrist');
   });
@@ -281,8 +282,14 @@ describe('Schmerz und Ersatz', () => {
   it('meidet Beschwerden aus dem Profil, auch wenn der Plan die Stelle schon belastet', () => {
     const plan = planOf(row('wall_push_up', { targetWeightKg: 0 }), row('db_row'));
     const logs = session('wall_push_up', '2026-12-21', 0, [8, 8, 8], { painFlag: 'wrist' });
-    expect(planSuggestions(plan, EXERCISES, logs, [], {}, TODAY)).toMatchObject([{ change: { toExerciseId: 'db_bench_press' } }]);
+    expect(planSuggestions(plan, EXERCISES, logs, [], {}, TODAY)).toMatchObject([{ change: { toExerciseId: 'db_floor_press' } }]);
     expect(planSuggestions(plan, EXERCISES, logs, [], {}, TODAY, ['elbow'])).toEqual([]);
+  });
+
+  it('schlägt nichts vor, was über der Stufe im Plan liegt', () => {
+    const quads = (id: string) => substitute(planOf(row(id, { targetWeightKg: 0 })), EXERCISES, find(id), [], 0)?.id;
+    expect(quads('sit_to_stand_arms')).toBeUndefined();
+    expect(quads('sit_to_stand')).toBe('wall_sit');
   });
 
   it('nimmt zuerst Übungen, die die App erklären kann', () => {

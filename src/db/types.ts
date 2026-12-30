@@ -21,7 +21,8 @@ export type Everyday = 'sitting' | 'mixed' | 'standing';
 
 /** Angaben zur Person. `null` heißt: noch nicht angegeben. */
 export interface Profile {
-  why: Why | null;
+  /** Eine oder mehrere Antworten auf „Was wünschst du dir?“. Eine leere Liste heißt: alle abgewählt. */
+  whys: Why[] | null;
   goal: Goal | null;
   experience: Experience | null;
   /** Eine leere Liste heißt: keine Beschwerden. */

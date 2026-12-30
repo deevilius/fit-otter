@@ -58,9 +58,9 @@ const roundTo = (value: number, step: number) => Math.round(value / step) * step
 
 /** Grobe Richtwerte pro Tag aus Profil, Trainingsplan und der Bewegung der letzten vier Wochen. */
 export function dailyNeeds(profile: Profile, kg: number | null, plan: Plan, recent: Recent, today: string): Needs {
-  const { heightCm, birthYear, sex, everyday, goal, why } = profile;
+  const { heightCm, birthYear, sex, everyday, goal, whys } = profile;
   // „Fit werden und abnehmen“ war bis 0.4.0 ein gemeinsames Ziel.
-  const losing = why === null ? goal === 'fitness' : why === 'lose';
+  const losing = whys === null ? goal === 'fitness' : whys.includes('lose');
   const age = birthYear === null ? null : Number(today.slice(0, 4)) - birthYear;
   // Bekannt ist nur das Jahr. Wer dieses Jahr 18 wird, kann noch 17 sein.
   if (age !== null && age <= 18) return { status: 'minor' };

@@ -1,10 +1,6 @@
-import { along, BONE, FLOOR, pose, type Block, type Pose } from '../../lib/figure';
-import { at, FIST, onBody, range } from './poses';
+import { along, BONE, pose, type Pose } from '../../lib/figure';
+import { at, FIST, metal, onBody, pad, post, range } from './poses';
 import { ace, nasm, type Guide } from './types';
-
-const metal = (x: number, y: number, width: number, height: number): Block => ({ look: 'metal', x, y, width, height });
-const pad = (x: number, y: number, width: number, height: number, turn?: number): Block => ({ look: 'pad', x, y, width, height, turn });
-const post = (x: number, top: number) => metal(x, top, 5, FLOOR - top);
 
 const pressing = (hand: Pose['hand']): Pose => pose({ hip: at(85, 146), torso: -3, foot: at(128), hand });
 const overhead = (hand: Pose['hand']): Pose => pose({ hip: at(95, 144), torso: -3, foot: at(137), hand });
@@ -153,5 +149,23 @@ export const MACHINES: Record<string, Guide> = {
       { question: 'Blieb der Nacken entspannt?', tip: 'Lass zwischen Kinn und Brust Platz für eine Faust.' },
     ],
     source: { name: 'Generation Iron', url: 'https://generationiron.com/ab-crunch-machine-exercise-guide/' },
+  },
+  back_extension: {
+    move: {
+      poses: range(34, -12, 5).map(curl), focus: 'hip', grip: FIST, tempo: [1500, 500, 1900, 400],
+      lever: { end: 'back' }, blocks: [post(68, 160), post(98, 160), pad(64, 159, 50, 8)],
+    },
+    steps: [
+      'Setz dich mit dem Po ganz nach hinten. Das Polster liegt oben am Rücken, die Füße stehen fest.',
+      'Spann den Bauch an und drück das Polster langsam nach hinten, bis dein Oberkörper leicht zurückgelehnt ist.',
+      'Komm langsam wieder nach vorn. Der Rücken bleibt dabei lang.',
+    ],
+    cue: 'Schieb das Polster ruhig nach hinten.',
+    mistake: 'Du überstreckst den Rücken am Ende mit Schwung.',
+    checks: [
+      { question: 'War es im unteren Rücken angenehm?', tip: 'Nimm weniger Gewicht und geh weniger weit zurück. Bei Schmerzen lass die Übung weg.' },
+      { question: 'Blieb der Po hinten am Sitz?', tip: 'Drück die Füße fest gegen die Stütze und rutsch vor jedem Satz ganz zurück.' },
+    ],
+    source: { name: 'Generation Iron', url: 'https://generationiron.com/seated-back-extension-exercise-guide/' },
   },
 };

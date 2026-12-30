@@ -5,14 +5,13 @@ import { Taro } from '../components/Taro';
 import { ModuleTile } from '../components/ui';
 import { UpdateCard } from '../components/UpdateCard';
 import { longDate } from '../lib/format';
-import { journeyStatus } from '../lib/journey';
 import { moodFor } from '../lib/taro';
 import { nutritionStatus, profileStatus, progressStatus, trainingStatus } from '../lib/modules';
 import { C, F } from '../lib/theme';
 import { useAppStore, useNeeds, useTodayState } from '../store/useAppStore';
 
 export default function HomeScreen() {
-  const { onboarded, postponed, today, lastTrained, pain, profile, restSeconds, journey } = useAppStore();
+  const { onboarded, postponed, today, lastTrained, pain, profile, restSeconds } = useAppStore();
   const insets = useSafeAreaInsets();
   const state = useTodayState();
   const needs = useNeeds();
@@ -32,7 +31,6 @@ export default function HomeScreen() {
       </View>
       <UpdateCard />
       <ModuleTile large label="Training" icon="barbell" status={trainingStatus(state)} onPress={() => router.navigate('/training')} />
-      <ModuleTile wide label="Weltreise" icon="earth" status={journeyStatus(journey)} onPress={() => router.navigate('/journey')} />
       <View style={s.tiles}>
         <ModuleTile label="Fortschritt" icon="trending-up" status={progressStatus(lastTrained, today)} onPress={() => router.navigate('/progress')} />
         {needs && <ModuleTile label="Ernährung" icon="nutrition" status={nutritionStatus(needs)} onPress={() => router.navigate('/nutrition')} />}

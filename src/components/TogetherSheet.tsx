@@ -123,7 +123,7 @@ function Preview({ found, onAdopted, onBack, onClose }: { found: Scanned; onAdop
       )}
       {found.kind === 'day' && setupOf(found.changes).lighter && <Text style={s.support}>„Leichter“ bleibt eingeschaltet.</Text>}
       {found.kind === 'day' ? <Text style={s.support}>Gilt nur für heute. Dein Plan bleibt, wie er ist.</Text>
-        : <Hint icon="swap-horizontal-outline" text="Ersetzt deinen jetzigen Plan. Dein Verlauf, dein Wochenziel und Taros Reise bleiben." />}
+        : <Hint icon="swap-horizontal-outline" text="Ersetzt deinen jetzigen Plan. Dein Verlauf und dein Wochenziel bleiben." />}
       {found.kind === 'plan' && sets.length > 0 && <Text style={s.support}>Dein heutiges Training endet damit. Die Sätze bleiben im Verlauf.</Text>}
     </Sheet>
   );

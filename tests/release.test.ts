@@ -34,7 +34,7 @@ describe('Release', () => {
     expect(page).toContain('<li>Neu &lt;b&gt; &amp; $&amp;</li>');
     expect(page).toContain('<li>Zwei - drei</li>');
     const images = [...page.matchAll(/src="bilder\/([^"]+)"/g)].map(([, file]) => file);
-    expect(images).toHaveLength(4);
+    expect(images).toHaveLength(3);
     for (const file of images) expect(existsSync(`assets/web/${file}`)).toBe(true);
   });
 

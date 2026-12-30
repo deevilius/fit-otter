@@ -18,7 +18,7 @@ Regeln für Claude stehen in `CLAUDE.md` und `.claude/`. `AGENTS.md` stammt von 
 
 ## Onboarding und Plan
 
-`src/screens/OnboardingScreen.tsx` stellt beim ersten Start die Fragen und dient später auch „Neuen Plan erstellen“. Die Regeln dazu stehen in `src/lib/onboarding.ts`: Aus dem Warum folgen Ziel und Schwerpunkt, aus Ort und Kurzhanteln der Ort des Plans. Nach der Erfahrung fragt die App nicht, ohne Angabe im Profil gilt „Einsteiger“.
+`src/screens/OnboardingScreen.tsx` stellt beim ersten Start die Fragen und dient später auch „Neuen Plan erstellen“. Die Regeln dazu stehen in `src/lib/onboarding.ts`: Aus den Wünschen (`whys`, mehrere möglich) folgen Ziel und Schwerpunkte, aus Ort und Kurzhanteln der Ort des Plans. Nach der Erfahrung fragt die App nicht, ohne Angabe im Profil gilt „Einsteiger“.
 
 Ob das Onboarding erledigt ist, steht in `settings.onboarded`. Solange es fehlt, leitet die Startseite dorthin um. Wer schon einen Plan hat, kann es schließen und wird beim nächsten Start wieder gefragt. Ohne Plan leiten auch die Bildschirme um, die einen brauchen.
 
@@ -63,6 +63,7 @@ Gescannt wird mit `expo-camera`. Den Code liest ML Kit auf dem Gerät. `plugins/
 - `src/content/exercises` enthält je Übung Posen, drei Schritte, Merksatz, häufigsten Fehler, zwei Fragen zum Selbst-Check und die Quelle. `related` steht an Quellen, die nur eine ähnliche Variante beschreiben. Übungen ohne Eintrag laufen wie bisher ohne Anleitung.
 - Eine Pose nennt Hüfte, Rumpf, Hand und Fuß, `src/lib/figure.ts` berechnet Ellenbogen und Knie. Ohne `farHand` und `farFoot` bewegen sich beide Seiten gleich. `tests/figure.test.ts` prüft jede Übung auf gleich lange Gliedmaßen und Sprünge, das Aussehen prüfst du im Browser.
 - `src/lib/ladders.ts` ordnet Übungen von leicht nach schwer. Alle Stufen einer Leiter belasten dieselben Gelenke.
+- Eine neue Übung kommt hinten in den Katalog in `src/db/seed.ts`. Prüf dazu in `planRules.ts` Startgewicht, `COMPOUND`, `MAKESHIFT` und `SPARE` und in `ladders.ts`, ob sie gehalten oder je Seite gezählt wird und ob sie erst ab einer Stufe passt (`NEEDS`).
 - `jointStress` in `src/db/seed.ts` nennt die Gelenke, die eine Übung deutlich belastet. Danach lässt die App bei Beschwerden Übungen weg und sucht Ersatz. Gleiche Bewegungen tragen gleiche Angaben, `tests/joints.test.ts` prüft das. Die Angaben sind eigene Einschätzungen ohne Quelle. Vor dem Play Store soll sie eine Fachperson prüfen.
 - Halteübungen speichern Sekunden im Feld für Wiederholungen. Welche das sind, sagt `isHold`.
 - Neue Übungen kommen in `EXERCISES` in `src/db/seed.ts`, der Katalog wird bei jedem Start aktualisiert.
@@ -70,6 +71,8 @@ Gescannt wird mit `expo-camera`. Den Code liest ML Kit auf dem Gerät. `plugins/
 ## Module
 
 Die Startseite (`src/screens/HomeScreen.tsx`) zeigt je Modul eine Kachel mit einer Statuszeile aus `src/lib/modules.ts`. Ein neues Modul braucht eine Route, einen Bildschirm mit `ScreenHeader` und eine Kachel. Es erscheinen nur Module, die funktionieren.
+
+Taros Weltreise (Postkarten und Outfits) und die Stimme im Training wurden nach 0.6.0 zurückgebaut, der Code steht im Git-Verlauf bei Tag `v0.6.0`. Die Tabelle `reached_weeks` und die Spalten `seen_stops`, `seen_outfits`, `outfit` und `voice` in `settings` bleiben ungenutzt in der Datenbank.
 
 Navigiert wird in einem `Stack`. Zurück zum Start führt `router.dismissTo('/')`, sonst bliebe das fertige Training im Verlauf.
 
@@ -97,24 +100,7 @@ Taro, das Känguru, steht in `src/components/Taro.tsx`. Klotz, die Kugelhantel, 
 
 Die Farben in `src/lib/theme.ts` stammen aus Sanzo Wadas Farbkatalog „Haishoku Sōkan“ (1933–34), heute als „A Dictionary of Color Combinations“ erhältlich. Neue Farben kommen möglichst auch von dort. `tests/theme.test.ts` prüft, dass jede Schriftfarbe lesbar bleibt.
 
-## Taros Weltreise
-
-Orte, Texte und Outfits stehen in `src/content/journey.ts`, die Zeichnungen in `src/components/Postcard.tsx` und `Outfit.tsx`. Den Ort speichert die App nicht: `journeyOf` in `src/lib/journey.ts` berechnet ihn aus der Zahl aller Tage mit Training oder Bewegung. Deshalb neue Orte und Outfits nur hinten anhängen. Wer schon weiter ist, bekommt sie dann sofort.
-
-Ein geschafftes Wochenziel steht dagegen in `reached_weeks`, damit ein später erhöhtes Ziel kein Outfit wegnimmt. Outfits hängen am Kopf und liegen in dessen Koordinaten, so passen sie in jeder Haltung.
-
-## Stimme und Erinnerungen
-
-Die Stimme besteht aus Tondateien in `assets/voice`. `src/lib/voice.ts` setzt eine Ansage aus Stücken zusammen, etwa „Weiter geht’s.“ und „Satz 2.“, `src/voice/speaker.ts` spielt sie mit `expo-audio` nacheinander ab. Neben TalkBack schweigt die Stimme.
-
-Kommt eine Übung oder ein Merksatz dazu oder ändert sich ein Text, schlägt `tests/voice.test.ts` fehl, bis die Aufnahme da ist. Die Aufnahmen erzeugt [Piper](https://github.com/OHF-Voice/piper1-gpl) mit der Stimme [`de_DE-thorsten-medium`](https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten/medium) (CC0). Lade `.onnx` und `.onnx.json` in einen Ordner außerhalb des Repos, dann:
-
-```sh
-pip install piper-tts==1.9.3 soundfile
-node scripts/voice/generate.mjs <Pfad>/de_DE-thorsten-medium.onnx
-```
-
-Das Skript erzeugt nur fehlende Dateien, mit `--all` alle. Liegt Python nicht im Pfad, setze `PYTHON`. Spricht Piper etwas falsch aus, trag die Laute in `SOUNDS` in `scripts/voice/speak.py` ein, lösch die Datei und starte das Skript neu.
+## Erinnerungen
 
 Wann erinnert wird, rechnet `src/lib/reminders.ts` aus. Die App wacht nicht von selbst auf. Deshalb plant sie bei jeder Änderung an Ziel, Training oder Datum alle Erinnerungen bis zum Ende der stillen Zeit neu (`src/reminders/notifier.ts`). Alles bleibt auf dem Gerät: `expo-notifications` bringt zwar Firebase mit, ohne `google-services.json` startet es aber nicht. Ergänze diese Datei nicht. Im Browser gibt es keine Erinnerungen.
 

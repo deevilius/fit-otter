@@ -243,10 +243,11 @@ describe('Mitten im Training', () => {
 });
 
 it('Beschwerden aus dem Profil schließen Ersatz aus, auch wenn der Plan die Stelle schon belastet', async () => {
-  await planFor('dumbbells');
+  await planFor('none');
+  plan = { ...plan, days: plan.days.map((d) => ({ ...d, place: 'dumbbells' as const })) };
   const added = (joints: Joint[]) => ids(arrange({ joints: ['wrist'] }, { joints })).filter((id) => !plan.days[0].exercises.some((i) => i.exercise.id === id));
   expect(ids([])).toContain('wall_push_up');
-  expect(added([])).toContain('db_bench_press');
+  expect(added([])).toContain('db_floor_press');
   expect(added(['elbow'])).toEqual([]);
 });
 

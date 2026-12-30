@@ -2,7 +2,7 @@ import { GUIDES } from '../content/exercises';
 import type { Exercise, Joint, LoggedSet, NewSuggestion, Place, Plan, PlanExercise, Suggestion, SuggestionChange, Targets } from '../db/types';
 import { formatKg } from './format';
 import { JOINT } from './labels';
-import { isHold, ladderOf, neighbour, sameCount, stepTargets, usualReps } from './ladders';
+import { aboveStep, isHold, ladderOf, neighbour, sameCount, stepTargets, usualReps } from './ladders';
 import { exercisePool, NO_WISHES, START_KG, strengthPlace } from './planRules';
 import { lighter, repsBeforeMore, weightStep } from './progression';
 import { EFFORT } from './workout';
@@ -14,7 +14,7 @@ const MAX_REPS = 20;
 /** Länger zu halten bringt wenig, dann lieber die nächste Stufe. */
 const MAX_SECONDS = 60;
 /** Rückenstrecker trainieren den unteren Rücken. Sie ersetzen kein Rudern oder Ziehen und umgekehrt. */
-export const LOWER_BACK = new Set(['superman', 'bird_dog', 'prone_arm_raise']);
+export const LOWER_BACK = new Set(['superman', 'bird_dog', 'prone_arm_raise', 'back_extension']);
 /** So viele Einheiten ohne Schmerz, in denen die Stelle belastet war, heben die Schonung auf. */
 const PAIN_FREE_SESSIONS = 3;
 
@@ -87,7 +87,7 @@ export function substitute(plan: Plan, exercises: Exercise[], old: Exercise, pai
     .flatMap((d) => d.exercises.map((e) => e.exercise.id)));
   const free = exercisePool(exercises, { place, joints: painful, experience: 'beginner' }, NO_WISHES, false)
     .filter((e) => e.muscleGroup === old.muscleGroup && LOWER_BACK.has(e.id) === LOWER_BACK.has(old.id)
-      && !sameDay.has(e.id) && (!ladderOf(old.id) || ladderOf(e.id) !== ladderOf(old.id)) && e.jointStress.every((j) => loaded.has(j)));
+      && !aboveStep(e.id, [...planned.map((p) => p.id), old.id], false) && !sameDay.has(e.id) && (!ladderOf(old.id) || ladderOf(e.id) !== ladderOf(old.id)) && e.jointStress.every((j) => loaded.has(j)));
   // Was die App erklären kann, geht vor.
   const rank = (e: Exercise) =>
     (GUIDES[e.id] ? 0 : 200) + (planned.some((p) => p.id === e.id) ? 100 : 0) + (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50);

@@ -1,6 +1,6 @@
 import type { CardioPlace, Exercise, Experience, Goal, Joint, KnownWeight, MuscleGroup, NewPlan, Place, Targets } from '../db/types';
 import { GUIDES } from '../content/exercises';
-import { currentSteps, movementOf, oneStepEach, usualReps } from './ladders';
+import { aboveStep, currentSteps, movementOf, oneStepEach, usualReps } from './ladders';
 import { minutesFor } from './workout';
 
 export type StrengthDays = 1 | 2 | 3 | 4 | 5;
@@ -80,26 +80,29 @@ const MAX_EXTRA = 3;
 const STAND_IN: Partial<Record<MuscleGroup, MuscleGroup>> = { shoulders: 'chest', chest: 'shoulders', hamstrings: 'glutes', glutes: 'hamstrings' };
 
 // Technisch anspruchsvoll. Einsteiger bekommen sie nur auf Wunsch.
-const DEMANDING = new Set(['deadlift', 'squat', 'barbell_row', 'overhead_press', 'romanian_deadlift', 'pull_up', 'pike_push_up']);
+const DEMANDING = new Set(['deadlift', 'squat', 'barbell_row', 'overhead_press', 'romanian_deadlift', 'pull_up', 'pike_push_up', 'db_bent_row']);
 // Notlösungen ohne Geräte. Im Studio kommen sie nur, wenn sonst nichts passt.
 const MAKESHIFT = new Set([
   'push_up', 'narrow_push_up', 'pike_push_up', 'bw_squat', 'leg_curl_slide', 'glute_bridge', 'superman', 'calf_raise_bw', 'crunch',
   'wall_push_up', 'table_push_up', 'knee_push_up', 'sit_to_stand_arms', 'sit_to_stand', 'reverse_lunge', 'hip_hinge', 'single_leg_bridge',
   'prone_arm_raise', 'bird_dog', 'dead_bug_easy', 'dead_bug', 'knee_plank', 'plank',
+  'wall_sit', 'step_up', 'split_squat', 'donkey_kick', 'reverse_crunch', 'bear_plank',
 ]);
 // Üben nur die Bewegung, ohne nennenswerte Last. Wer Erfahrung hat, bekommt sie nur, wenn sonst nichts passt.
-const BASICS = new Set(['hip_hinge', 'prone_arm_raise', 'bird_dog']);
+const BASICS = new Set(['hip_hinge', 'prone_arm_raise', 'bird_dog', 'donkey_kick']);
+// Kommen nur, wenn sonst nichts passt: Beim Rumpf geht Stabilität vor, die vordere Schulter arbeitet schon beim Drücken.
+const SPARE = new Set(['crunch', 'front_raise']);
 // Brauchen mehr als ein Paar Kurzhanteln.
 const NOT_AT_HOME = new Set(['pull_up', 'incline_db_press']);
 
 // Zusammen an einem Tag ermüden sie den unteren Rücken stark.
-const NOT_TOGETHER = new Set(['squat', 'deadlift']);
+const NOT_TOGETHER = [['squat', 'deadlift'], ['db_bent_row', 'db_rdl']];
 
 // Mehrgelenkübungen, je Muskelgruppe die bewährteste zuerst.
 export const COMPOUND = new Set([
   'bench_press', 'db_bench_press', 'incline_db_press', 'chest_press_machine', 'lat_pulldown', 'seated_row', 'row_machine', 'db_row',
   'barbell_row', 'overhead_press', 'db_shoulder_press', 'shoulder_press_machine', 'squat', 'goblet_squat', 'leg_press', 'lunge',
-  'deadlift', 'romanian_deadlift', 'db_rdl', 'hip_thrust',
+  'deadlift', 'romanian_deadlift', 'db_rdl', 'hip_thrust', 'db_floor_press', 'db_bent_row', 'db_glute_bridge',
 ]);
 const RANK = [...COMPOUND];
 const rank = (e: Exercise) => (COMPOUND.has(e.id) ? RANK.indexOf(e.id) : RANK.length);
@@ -121,12 +124,13 @@ export function exercisePool(
   easyStart = interview.experience === 'beginner', steps: string[] = [],
 ): Exercise[] {
   const possible = exercises.filter((e) => !e.jointStress.some((j) => interview.joints.includes(j)) && fitsPlace(e, interview.place)
-    && !(interview.experience === 'beginner' && DEMANDING.has(e.id) && !wishes.exercises.includes(e.id)));
+    && !(interview.experience === 'beginner' && DEMANDING.has(e.id) && !wishes.exercises.includes(e.id))
+    && !(easyStart && !wishes.exercises.includes(e.id) && aboveStep(e.id, [...wishes.exercises, ...steps], true)));
   const fits = oneStepEach(possible, easyStart, [...wishes.exercises, ...steps]);
   const lastResort = (e: Exercise) =>
     !wishes.exercises.includes(e.id)
     && ((interview.place === 'gym' && MAKESHIFT.has(e.id))
-      || (!easyStart && BASICS.has(e.id)) || (easyStart && !GUIDES[e.id]));
+      || SPARE.has(e.id) || (!easyStart && BASICS.has(e.id)) || (easyStart && !GUIDES[e.id]));
   return fits.filter((e) => !lastResort(e) || !fits.some((o) => o.muscleGroup === e.muscleGroup && !lastResort(o)))
     .sort((a, b) => (easyStart ? Number(!GUIDES[a.id]) - Number(!GUIDES[b.id]) : 0) || rank(a) - rank(b));
 }
@@ -137,10 +141,10 @@ function planFrame(exercises: Exercise[], interview: Interview, wishes: Wishes, 
   const doable = exercisePool(exercises, interview, wishes, undefined, steps);
   const explained = (e: Exercise) => interview.experience !== 'beginner' || !!GUIDES[e.id] || wishes.exercises.includes(e.id);
   const possible = doable.filter(explained);
-  // Rückenstrecker am Boden ersetzen kein Rudern. Sie kommen nur, wenn sonst nichts geht.
-  const onlyFloor = (e: Exercise) => e.muscleGroup === 'back' && MAKESHIFT.has(e.id) && !wishes.exercises.includes(e.id);
-  const canPull = possible.some((e) => e.muscleGroup === 'back' && !MAKESHIFT.has(e.id));
-  const pool = possible.filter((e) => !canPull || !onlyFloor(e));
+  // Rückenstrecker ersetzen kein Rudern. Sie kommen nur, wenn sonst nichts geht.
+  const noPull = (e: Exercise) => e.muscleGroup === 'back' && (MAKESHIFT.has(e.id) || e.id === 'back_extension');
+  const canPull = possible.some((e) => e.muscleGroup === 'back' && !noPull(e));
+  const pool = possible.filter((e) => !canPull || !noPull(e) || wishes.exercises.includes(e.id));
   // Fehlt nur eine Anleitung, liegt es nicht an den Angaben. Gäbe es ohne Beschwerden eine Übung, dagegen schon.
   const healthy = new Set(exercisePool(exercises, { ...interview, joints: [] }, wishes, undefined, steps).filter(explained).map((e) => e.muscleGroup));
   const impossible = (m: MuscleGroup) => available(m) === 0 && (healthy.has(m) || !doable.some((e) => e.muscleGroup === m));
@@ -186,9 +190,11 @@ function candidates(pool: Exercise[], muscle: MuscleGroup, usedOnOtherDays: stri
 function settleDay(day: DayFrame, pool: Exercise[], usedOnOtherDays: string[], wishes: Wishes): Exercise[] {
   const chosen: Exercise[] = [];
   [...day.slots, ...day.extra].forEach((muscle) => {
-    const clashes = (e: Exercise) => NOT_TOGETHER.has(e.id) && chosen.some((c) => NOT_TOGETHER.has(c.id));
-    const free = (list: Exercise[]) => list.filter((e) => !chosen.includes(e)).sort((a, b) => Number(clashes(a)) - Number(clashes(b)));
-    const pick = free(candidates(pool, muscle, usedOnOtherDays, wishes))[0] ?? free(pool.filter((e) => e.muscleGroup === muscle))[0];
+    const clashes = (e: Exercise) => NOT_TOGETHER.some((pair) => pair.includes(e.id) && chosen.some((c) => c !== e && pair.includes(c.id)));
+    const free = (list: Exercise[]) => list.filter((e) => !chosen.includes(e));
+    const all = [...free(candidates(pool, muscle, usedOnOtherDays, wishes)), ...free(pool.filter((e) => e.muscleGroup === muscle))];
+    // Lieber eine Übung von einem anderen Tag wiederholen als zwei, die sich nicht vertragen.
+    const pick = all.find((e) => !clashes(e)) ?? all[0];
     if (pick) chosen.push(pick);
   });
   return chosen;
@@ -254,6 +260,8 @@ export const START_KG: Record<string, number> = {
   squat: 40, goblet_squat: 12, leg_press: 60, leg_extension: 25, lunge: 6,
   deadlift: 50, romanian_deadlift: 40, db_rdl: 12, leg_curl: 25, hip_thrust: 40, calf_raise: 40,
   biceps_curl: 7, cable_curl: 12.5, triceps_pushdown: 15, overhead_triceps: 7, crunch_machine: 20, cable_crunch: 20,
+  db_floor_press: 8, db_bent_row: 8, db_glute_bridge: 12, hammer_curl: 6, front_raise: 3, triceps_kickback: 3, db_calf_raise: 10,
+  straight_arm_pulldown: 10, seated_calf_raise: 20, back_extension: 20,
 };
 
 // Kurzhanteln und Rumänisches Kreuzheben eignen sich schlecht für sehr schwere Sätze.

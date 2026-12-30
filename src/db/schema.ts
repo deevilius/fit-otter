@@ -165,6 +165,11 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE settings ADD COLUMN voice INTEGER NOT NULL DEFAULT 1;
   ALTER TABLE settings ADD COLUMN remind INTEGER;
   `,
+  // Mehrere Wünsche auf einmal, als JSON-Liste. Die alte Spalte `why` wird nicht mehr gelesen.
+  `
+  ALTER TABLE profile ADD COLUMN whys TEXT;
+  UPDATE profile SET whys = '["' || why || '"]' WHERE why IS NOT NULL;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

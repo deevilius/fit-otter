@@ -57,8 +57,9 @@ describe('Richtwerte', () => {
     const fitness: Profile = { ...person, goal: 'fitness' };
     expect(ok(dailyNeeds(fitness, 80, none, NOTHING, TODAY))).toMatchObject({ kcal: 2100, deficitKcal: 350 });
     // Wer sein Warum genannt hat, bekommt den Abzug nur beim Abnehmen.
-    expect(ok(dailyNeeds({ ...fitness, why: 'lose' }, 80, none, NOTHING, TODAY)).deficitKcal).toBe(350);
-    expect(ok(dailyNeeds({ ...fitness, why: 'stairs' }, 80, none, NOTHING, TODAY)).deficitKcal).toBe(0);
+    expect(ok(dailyNeeds({ ...fitness, whys: ['lose'] }, 80, none, NOTHING, TODAY)).deficitKcal).toBe(350);
+    expect(ok(dailyNeeds({ ...fitness, goal: 'muscle', whys: ['stronger', 'lose'] }, 80, none, NOTHING, TODAY)).deficitKcal).toBe(350);
+    expect(ok(dailyNeeds({ ...fitness, whys: ['stairs'] }, 80, none, NOTHING, TODAY)).deficitKcal).toBe(0);
     expect(ok(dailyNeeds(fitness, 64, none, NOTHING, TODAY)).deficitKcal).toBe(0); // BMI 19,8
     for (const kg of [65, 90, 150, 250]) {
       const needs = ok(dailyNeeds(fitness, kg, none, NOTHING, TODAY));

@@ -3,9 +3,7 @@ import { create } from 'zustand';
 import { getDb } from '../db/client';
 import * as cardioLogs from '../db/repositories/cardio';
 import * as dayChanges from '../db/repositories/dayChanges';
-import type { OutfitId } from '../content/journey';
 import { getExercises } from '../db/repositories/exercises';
-import * as journeys from '../db/repositories/journey';
 import * as learned from '../db/repositories/learned';
 import * as logs from '../db/repositories/logs';
 import * as movements from '../db/repositories/movement';
@@ -14,13 +12,13 @@ import * as profiles from '../db/repositories/profile';
 import { getWorkouts } from '../db/repositories/progress';
 import * as settings from '../db/repositories/settings';
 import * as suggestions from '../db/repositories/suggestions';
-import type { Activity, BodyWeight, Cardio, CardioLog, DayChange, DaySetup, Db, Eased, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, Movement, MuscleGroup, NewPlan, PastWorkout, Plan, PlanDay, PlanExercise, Profile, Suggestion, Targets } from '../db/types';
+import type { Activity, BodyWeight, Cardio, CardioLog, DayChange, DaySetup, Db, Eased, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, Movement, MuscleGroup, NewPlan, PastWorkout, Plan, PlanDay, PlanExercise, Profile, Suggestion, Targets, Why } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
 import { arrangeDay, chooseExercise, setupOf, sharedOf, type DayInput } from '../lib/daySetup';
-import { dayBefore, daysBefore, localDate, weekOf } from '../lib/format';
-import { journeyOf, NO_JOURNEY, outfitsOf, type JourneyRecord } from '../lib/journey';
+import { daysBefore, localDate, weekOf } from '../lib/format';
 import { introEdits, reached, type AfterIntro } from '../lib/ladders';
 import type { TodayState } from '../lib/modules';
+import { changeWhy } from '../lib/onboarding';
 import { dailyNeeds, MOVEMENT_WEEKS } from '../lib/nutrition';
 import { NO_WISHES, proposePlan, type Interview, type Proposal } from '../lib/planRules';
 import { planReminders } from '../lib/reminders';
@@ -28,11 +26,10 @@ import type { Shared } from '../lib/shareCode';
 import { planSuggestions } from '../lib/suggestions';
 import { adaptDay, adaptPlan, adoptedChanges, dayFor, finalDay, type OwnDay } from '../lib/together';
 import { BadAnswer, newerUpdate, parseUpdate, shouldCheck, type AppUpdate } from '../lib/update';
-import { restSuggested, suggestDay, weekGoal } from '../lib/week';
+import { restSuggested, suggestDay } from '../lib/week';
 import { EFFORT, nextOpenSet, REST_SECONDS, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
 import { askPermission, canRemind, isAllowed, replaceReminders } from '../reminders/notifier';
 import { cleanUp, fetchLatest, installedCode } from '../update/updater';
-import { hush } from '../voice/speaker';
 
 export interface SetInput {
   exerciseId: string;
@@ -63,7 +60,6 @@ interface AppState {
   previous: Record<string, LoggedSet[]>;
   /** Tage dieser Woche mit Training oder Bewegung. */
   trainedDates: string[];
-  journey: JourneyRecord;
   /** Tag des letzten Krafttrainings vor heute. */
   lastStrength: string | null;
   /** Eingetragene Bewegung der letzten vier Wochen, älteste zuerst. */
@@ -91,8 +87,6 @@ interface AppState {
   /** Alle Gewichte, älteste zuerst. */
   bodyWeights: BodyWeight[];
   restSeconds: number;
-  /** Stimme im Training eingeschaltet. */
-  voice: boolean;
   /** Ans Wochenziel erinnern. Null, solange niemand gefragt wurde. */
   remind: boolean | null;
   /** Das Handy erlaubt Benachrichtigungen. Null, solange das nicht bekannt ist. */
@@ -109,11 +103,11 @@ interface AppState {
   loadProgress: () => Promise<{ workouts: PastWorkout[]; logs: LoggedSet[] }>;
   saveProfile: (patch: Partial<Profile>) => Promise<void>;
   toggleJoint: (joint: Joint) => Promise<void>;
+  toggleWhy: (why: Why) => Promise<void>;
   deleteBodyWeight: (date: string) => Promise<void>;
   /** Trägt das Gewicht für heute ein. */
   saveBodyWeight: (kg: number) => Promise<void>;
   setRestSeconds: (seconds: number) => Promise<void>;
-  setVoice: (on: boolean) => Promise<void>;
   /** Schaltet Erinnerungen ein oder aus und fragt dafür um Erlaubnis. */
   setRemind: (on: boolean) => Promise<void>;
   setUpdateCheck: (check: boolean) => Promise<void>;
@@ -169,33 +163,16 @@ interface AppState {
   readScan: (shared: Shared) => Promise<Scanned>;
   /** Übernimmt ein gescanntes Training für heute. */
   adoptDay: (dayIndex: number, changes: DayChange[]) => Promise<void>;
-  wear: (outfit: OutfitId | null) => Promise<void>;
-  /** Alle Postkarten und Outfits sind angesehen. */
-  markJourneySeen: () => Promise<void>;
 }
 
 export const useAppStore = create<AppState>((set, get) => {
-  /** Belohnt die Woche, in der `date` liegt, wenn ihr Ziel geschafft ist. */
-  async function rewardWeekOf(plan: Plan, date: string) {
-    try {
-      const db = await getDb();
-      const week = weekOf(date);
-      if (weekGoal(plan, await logs.getTrainedDates(db, week[0], week[6])).reached) await enqueue(() => journeys.rewardWeek(db, week[0]));
-    } catch (e) {
-      // Das Training soll weitergehen, auch wenn das Outfit nicht gespeichert werden kann.
-      console.warn('Das Wochenziel konnte nicht festgehalten werden.', e);
-    }
-  }
-
-  async function loadWeek(plan: Plan | null, today: string) {
+  async function loadWeek(today: string) {
     const db = await getDb();
     const week = weekOf(today);
-    if (plan) await rewardWeekOf(plan, today);
     const from = daysBefore(today, MOVEMENT_WEEKS * 7 - 1);
     return {
       trainedDates: await logs.getTrainedDates(db, week[0], week[6]), lastTrained: await logs.getLastTrained(db), lastStrength: await logs.getLastStrength(db, today),
       movement: await movements.getMovement(db, from, today), strengthDays: await logs.countStrengthDays(db, from, today),
-      journey: await journeys.getJourney(db, today),
     };
   }
 
@@ -213,7 +190,7 @@ export const useAppStore = create<AppState>((set, get) => {
     for (const s of sets) pain[s.exerciseId] = s.painFlag;
     const cardio = await cardioLogs.getCardio(db, today, plan.id, dayIndex);
     const lastWorkout = await logs.getLastWorkout(db, plan.id, today);
-    return { plan, today, dayIndex, changes, sets, previous, pain, cardio, ...await loadWeek(plan, today), lastWorkout };
+    return { plan, today, dayIndex, changes, sets, previous, pain, cardio, ...await loadWeek(today), lastWorkout };
   }
 
   /** Lädt das Training, das heute dran ist. */
@@ -293,7 +270,7 @@ export const useAppStore = create<AppState>((set, get) => {
     const { plan, today, dayIndex } = get();
     if (!plan) return;
     const sets = await logs.getSets(await getDb(), today, plan.id, dayIndex);
-    const week = await loadWeek(plan, today);
+    const week = await loadWeek(today);
     // Wurde inzwischen ein anderer Tag geladen, gehören diese Sätze nicht mehr dazu.
     if (get().today === today && get().dayIndex === dayIndex) set({ sets, ...week });
     void evaluate();
@@ -350,8 +327,6 @@ export const useAppStore = create<AppState>((set, get) => {
     const { cardio } = day;
     const date = log?.date ?? today;
     await enqueue(async () => write(await getDb(), date, plan.id, { ...day, cardio }));
-    // Eine Uhr von Sonntag zählt noch für die alte Woche.
-    if (date !== today) await rewardWeekOf(plan, date);
     await reloadDay();
     // Ist das Training von gestern erledigt, geht es mit dem von heute weiter.
     if (date !== today && !get().cardio) set(await loadToday(plan, today));
@@ -370,7 +345,6 @@ export const useAppStore = create<AppState>((set, get) => {
     sets: [],
     previous: {},
     trainedDates: [],
-    journey: NO_JOURNEY,
     lastStrength: null,
     movement: [],
     strengthDays: 0,
@@ -384,7 +358,6 @@ export const useAppStore = create<AppState>((set, get) => {
     profile: profiles.EMPTY_PROFILE,
     bodyWeights: [],
     restSeconds: REST_SECONDS,
-    voice: true,
     remind: null,
     remindAllowed: null,
     update: null,
@@ -412,6 +385,12 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ profile: await profiles.getProfile(db) });
     }).then(() => { void evaluate(); }),
 
+    toggleWhy: (why) => enqueue(async () => {
+      const db = await getDb();
+      await profiles.updateProfile(db, changeWhy(await profiles.getProfile(db), why));
+      set({ profile: await profiles.getProfile(db) });
+    }),
+
     deleteBodyWeight: (date) => enqueue(async () => {
       const db = await getDb();
       await profiles.deleteBodyWeight(db, date);
@@ -428,13 +407,6 @@ export const useAppStore = create<AppState>((set, get) => {
       await settings.setRestSeconds(await getDb(), seconds);
       set({ restSeconds: seconds });
     }),
-
-    setVoice: (on) => enqueue(async () => {
-      if (!on) hush();
-      await settings.setVoice(await getDb(), on);
-      set({ voice: on });
-    }),
-
 
     setRemind: async (on) => {
       const tap = ++remindTaps;
@@ -479,9 +451,9 @@ export const useAppStore = create<AppState>((set, get) => {
         const day = plan ? await loadToday(plan, today) : { today };
         const person = { profile: await profiles.getProfile(db), bodyWeights: await profiles.getBodyWeights(db), restSeconds: await settings.getRestSeconds(db) };
         const update = await loadUpdate(db);
-        const assistance = await settings.getAssistance(db);
+        const remind = await settings.getRemind(db);
         const onboarded = plan !== null && await settings.getOnboarded(db);
-        set({ ...day, onboarded, ...person, ...update, ...assistance, exercises: await getExercises(db), learned: await learned.getLearned(db), status: 'ready' });
+        set({ ...day, onboarded, ...person, ...update, remind, exercises: await getExercises(db), learned: await learned.getLearned(db), status: 'ready' });
         void evaluate();
         void checkReminders();
         cleanUp(update.update);
@@ -589,12 +561,10 @@ export const useAppStore = create<AppState>((set, get) => {
 
     adoptPlan: async (newPlan, answers) => {
       const db = await getDb();
-      const { plan: before, today: day } = get();
       await enqueue(async () => {
         await plans.createPlan(db, `plan_${Date.now()}`, newPlan, get().today);
         await cardioLogs.finishOpenCardio(db, get().today, Date.now());
       });
-      if (before) await rewardWeekOf(before, dayBefore(day));
       const plan = await plans.getActivePlan(db);
       if (plan) set({ ...await loadToday(plan, get().today), workoutView: null });
       // Der Plan steht schon. Ein Fehler hier soll ihn nicht als gescheitert melden.
@@ -621,12 +591,12 @@ export const useAppStore = create<AppState>((set, get) => {
 
     addActivity: async (activity, minutes) => {
       await enqueue(async () => movements.addActivity(await getDb(), get().today, activity, minutes));
-      set(await loadWeek(get().plan, get().today));
+      set(await loadWeek(get().today));
     },
 
     deleteActivity: async (id) => {
       await enqueue(async () => movements.deleteActivity(await getDb(), id));
-      set(await loadWeek(get().plan, get().today));
+      set(await loadWeek(get().today));
     },
 
     setCardioMinutes: async (dayIndex, minutes) => {
@@ -723,19 +693,6 @@ export const useAppStore = create<AppState>((set, get) => {
       else set(await loadDay(plan, today, dayIndex));
       set({ suggestedDay: dayIndex });
     },
-
-    wear: (outfit) => enqueue(async () => {
-      const db = await getDb();
-      await journeys.setOutfit(db, outfit);
-      set({ journey: await journeys.getJourney(db, get().today) });
-    }),
-
-    markJourneySeen: () => enqueue(async () => {
-      const db = await getDb();
-      const { days, weeks } = get().journey;
-      await journeys.markSeen(db, journeyOf(days).visited.length, outfitsOf(weeks).length);
-      set({ journey: await journeys.getJourney(db, get().today) });
-    }),
   };
 });
 
