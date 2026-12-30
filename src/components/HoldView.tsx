@@ -3,10 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Guide } from '../content/exercises';
 import { introFigure } from '../lib/taro';
 import { C, F } from '../lib/theme';
+import { holdLine } from '../lib/voice';
 import { holdAt } from '../lib/workout';
 import { Clock } from './Clock';
 import { Figure } from './Figure';
 import { KeepAwake } from './Sheet';
+import { useAnnounce } from './VoiceKey';
 import { BigButton, useUsableHeight } from './ui';
 
 /** Uhr für Halteübungen: kurz in Position gehen, dann zählt sie hoch. */
@@ -22,6 +24,7 @@ export function HoldView({ name, guide, target: [min, max], failed, onDone, onCa
     return () => clearInterval(timer);
   }, []);
   const { ready, seconds } = holdAt(startedAt, stopped ?? now);
+  useAnnounce(stopped === null ? holdLine({ ready, seconds }, [min, max]) : null);
   const figure = introFigure(useUsableHeight());
 
   const finish = async () => {

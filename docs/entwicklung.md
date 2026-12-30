@@ -79,6 +79,21 @@ Orte, Texte und Outfits stehen in `src/content/journey.ts`, die Zeichnungen in `
 
 Ein geschafftes Wochenziel steht dagegen in `reached_weeks`, damit ein später erhöhtes Ziel kein Outfit wegnimmt. Outfits hängen am Kopf und liegen in dessen Koordinaten, so passen sie in jeder Haltung.
 
+## Stimme und Erinnerungen
+
+Die Stimme besteht aus Tondateien in `assets/voice`. `src/lib/voice.ts` setzt eine Ansage aus Stücken zusammen, etwa „Weiter geht’s.“ und „Satz 2.“, `src/voice/speaker.ts` spielt sie mit `expo-audio` nacheinander ab. Neben TalkBack schweigt die Stimme.
+
+Kommt eine Übung oder ein Merksatz dazu oder ändert sich ein Text, schlägt `tests/voice.test.ts` fehl, bis die Aufnahme da ist. Die Aufnahmen erzeugt [Piper](https://github.com/OHF-Voice/piper1-gpl) mit der Stimme [`de_DE-thorsten-medium`](https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten/medium) (CC0). Lade `.onnx` und `.onnx.json` in einen Ordner außerhalb des Repos, dann:
+
+```sh
+pip install piper-tts==1.9.3 soundfile
+node scripts/voice/generate.mjs <Pfad>/de_DE-thorsten-medium.onnx
+```
+
+Das Skript erzeugt nur fehlende Dateien, mit `--all` alle. Liegt Python nicht im Pfad, setze `PYTHON`. Spricht Piper etwas falsch aus, trag die Laute in `SOUNDS` in `scripts/voice/speak.py` ein, lösch die Datei und starte das Skript neu.
+
+Wann erinnert wird, rechnet `src/lib/reminders.ts` aus. Die App wacht nicht von selbst auf. Deshalb plant sie bei jeder Änderung an Ziel, Training oder Datum alle Erinnerungen bis zum Ende der stillen Zeit neu (`src/reminders/notifier.ts`). Alles bleibt auf dem Gerät: `expo-notifications` bringt zwar Firebase mit, ohne `google-services.json` startet es aber nicht. Ergänze diese Datei nicht. Im Browser gibt es keine Erinnerungen.
+
 ## Vorschläge
 
 `src/lib/suggestions.ts` bewertet nach jedem Satz und bei jedem Start die Einheiten des aktiven Plans. Je Übung und Trainingstag gibt es höchstens einen Vorschlag, der erste zutreffende gilt. Außer bei Schmerz zählen nur Einheiten mit allen geplanten Sätzen:

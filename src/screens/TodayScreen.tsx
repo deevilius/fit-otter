@@ -14,6 +14,7 @@ import { ProblemSheet } from '../components/ProblemSheet';
 import { RestView } from '../components/RestView';
 import { SetView } from '../components/SetView';
 import { KeepAwake } from '../components/Sheet';
+import { useAnnounceSet, VoiceKey } from '../components/VoiceKey';
 import { BackKey, BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
 import { GUIDES } from '../content/exercises';
 import type { Cardio, DayChange, Joint, Plan, PlanDay, PlanExercise } from '../db/types';
@@ -148,6 +149,8 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
   const askingItem = find(asking);
   let view;
   let moment: Moment = 'set';
+  /** Was die Stimme ansagt. */
+  let voiced: { exerciseId: string; name: string; setNumber: number; cue?: string } | null = null;
   if (askingItem) {
     moment = 'effort';
     view = <EffortView key={`frage-${asking}`} name={askingItem.exercise.name} pain={!!subjectPain} failed={failed} onSkip={() => { change({ asking: null }); setFailed(false); }}
@@ -158,6 +161,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
       onExtend={() => change({ rest: { ...rest, endsAt: rest.endsAt + 30_000 } })} onDone={endRest} onUndo={undo} />;
   } else if (introducing && open && openItem && guide) {
     const { exercise, targetWeightKg: kg } = openItem;
+    voiced = { exerciseId: exercise.id, name: exercise.name, setNumber: 0 };
     const painful = [...profile.joints ?? [], ...Object.values(pain).filter((j): j is Joint => !!j)];
     view = <IntroView key={`neu-${exercise.id}`} exercise={exercise} weightKg={kg} guide={guide} formatKg={formatKg} failed={failed} onDone={(after) => learn(openItem, after)}
       decide={(level) => afterIntro(level, openItem, planned.exercises.some((e) => e.id === openItem.id) ? { exercises: [...planned.exercises, ...day.exercises] } : day, exercises, painful,
@@ -167,6 +171,8 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     const logged = setsOf(sets, id);
     const done = logged.find((l) => l.setNumber === open.setNumber);
     const setKey = `${id}-${open.setNumber}`;
+    // Wer einen Satz noch einmal öffnet, weiß schon, worum es geht.
+    if (!done && !open.start) voiced = { exerciseId: id, name: openItem.exercise.name, setNumber: open.setNumber, cue: guide?.cue };
     view = <SetView key={`${id}-${open.setNumber}-${openItem.targetWeightKg}-${openItem.targetRepsMin}`} item={openItem} setNumber={open.setNumber}
       count={setCount(openItem, sets, extra[id] ?? 0)} logged={logged} last={finishesExercise(openItem, sets, open.setNumber, extra[id])}
       start={done ?? open.start ?? suggestSet(openItem, open.setNumber, logged, previous[id] ?? [])}
@@ -195,6 +201,8 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
     );
   }
 
+  useAnnounceSet({ resting: moment === 'rest', ...voiced });
+
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom, backgroundColor: groundFor(moment) }]}>
       {rest && <KeepAwake tag="pause" until={rest.endsAt} />}
@@ -208,6 +216,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
             ))}
           </View>
         </View>
+        <VoiceKey />
       </View>
 
       {view}

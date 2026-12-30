@@ -160,6 +160,11 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE settings ADD COLUMN seen_outfits INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE settings ADD COLUMN outfit TEXT;
   `,
+  // Stimme im Training und Erinnerungen ans Wochenziel. NULL heißt: noch nicht gefragt.
+  `
+  ALTER TABLE settings ADD COLUMN voice INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE settings ADD COLUMN remind INTEGER;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

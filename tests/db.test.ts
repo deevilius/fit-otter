@@ -8,7 +8,7 @@ import { getLearned, markLearned } from '../src/db/repositories/learned';
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise, swapInPlan } from '../src/db/repositories/plans';
 import { deleteBodyWeight, EMPTY_PROFILE, getBodyWeights, getProfile, saveBodyWeight, updateProfile } from '../src/db/repositories/profile';
 import { getWorkouts } from '../src/db/repositories/progress';
-import { dismissUpdate, getOnboarded, getRestSeconds, getUpdateSettings, markUpdateSearch, saveUpdateSearch, setRestSeconds, setUpdateCheck } from '../src/db/repositories/settings';
+import { dismissUpdate, getAssistance, getOnboarded, getRestSeconds, getUpdateSettings, markUpdateSearch, saveUpdateSearch, setRemind, setRestSeconds, setUpdateCheck, setVoice } from '../src/db/repositories/settings';
 import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
 import type { DayChange, Db, NewSet, Plan } from '../src/db/types';
@@ -138,6 +138,33 @@ describe('Onboarding', () => {
     expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
     expect(await getBodyWeights(old)).toHaveLength(1);
     expect(await getProfile(old)).toEqual({ ...EMPTY_PROFILE, goal: 'strength', experience: 'advanced', joints: ['knee'] });
+  });
+});
+
+describe('Stimme und Erinnerungen', () => {
+  it('kommen in eine App mit Version 11: Plan, Sätze, Pause und Outfit bleiben', async () => {
+    const old = memoryDb();
+    for (const sql of MIGRATIONS.slice(0, 11)) await old.execAsync(sql);
+    await old.execAsync('PRAGMA user_version = 11');
+    await seedSample(old);
+    await saveSet(old, set());
+    await setRestSeconds(old, 150);
+    await old.runAsync("UPDATE settings SET outfit = 'scarf', onboarded = 1 WHERE id = 1", []);
+    await migrate(old);
+    expect((await getActivePlan(old))!.id).toBe(SEED_PLAN_ID);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+    expect(await getRestSeconds(old)).toBe(150);
+    expect(await getOnboarded(old)).toBe(true);
+    expect(await old.getFirstAsync('SELECT outfit FROM settings', [])).toEqual({ outfit: 'scarf' });
+    expect(await getAssistance(old)).toEqual({ voice: true, remind: null });
+  });
+
+  it('merken sich An und Aus', async () => {
+    await setVoice(db, false);
+    await setRemind(db, true);
+    expect(await getAssistance(db)).toEqual({ voice: false, remind: true });
+    await setRemind(db, false);
+    expect(await getAssistance(db)).toEqual({ voice: false, remind: false });
   });
 });
 

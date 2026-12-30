@@ -5,6 +5,7 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choices, Section } from '../components/Choices';
 import { Figure } from '../components/Figure';
+import { REMIND_TEXT } from '../components/ReminderChoice';
 import { Taro } from '../components/Taro';
 import { BigButton, BigRow, Chip, useUsableHeight } from '../components/ui';
 import { GUIDES } from '../content/exercises';
@@ -16,6 +17,7 @@ import { answered, DAYS, focusFor, interviewFrom, MINUTES, profileFrom, startAns
 import type { Proposal } from '../lib/planRules';
 import type { Mood } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
+import { canRemind } from '../reminders/notifier';
 import { useAppStore } from '../store/useAppStore';
 
 const entries = <K extends string>(labels: Record<K, string>) => (Object.keys(labels) as K[]).map((value) => ({ value, label: labels[value] }));
@@ -44,6 +46,8 @@ export default function OnboardingScreen() {
   const [answers, setAnswers] = useState<Answers>(() => startAnswers(profile, plan, onboarded));
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Der Plan ist übernommen, offen ist nur noch die Frage nach Erinnerungen. */
+  const [adopted, setAdopted] = useState<{ start: boolean } | null>(null);
 
   const at = steps.indexOf(step);
   const patch = (next: Partial<Answers>) => setAnswers((now) => ({ ...now, ...next }));
@@ -54,9 +58,18 @@ export default function OnboardingScreen() {
     else router.replace('/');
   };
 
+  const leave = (start: boolean) => {
+    router.dismissTo('/');
+    if (start) router.navigate('/workout');
+  };
+
   // Ein Doppeltipp soll nicht zwei Fragen überspringen.
   const wentBack = useRef(0);
   const back = () => {
+    if (adopted) {
+      leave(adopted.start);
+      return true;
+    }
     if (Date.now() - wentBack.current < 400) return true;
     wentBack.current = Date.now();
     setError(null);
@@ -100,9 +113,11 @@ export default function OnboardingScreen() {
       adopting.current = false;
       return setError('Der Plan konnte nicht gespeichert werden. Versuch es noch einmal.');
     }
-    router.dismissTo('/');
-    if (start) router.navigate('/workout');
+    if (canRemind && useAppStore.getState().remind === null) setAdopted({ start });
+    else leave(start);
   };
+
+  if (adopted) return <ReminderQuestion onDone={() => leave(adopted.start)} />;
 
   const mood = TARO[step];
   return (
@@ -193,6 +208,30 @@ export default function OnboardingScreen() {
   );
 }
 
+/** Letzte Frage, wenn der Plan schon steht. Ohne Antwort bleibt es still. */
+function ReminderQuestion({ onDone }: { onDone: () => void }) {
+  const setRemind = useAppStore((st) => st.setRemind);
+  const insets = useSafeAreaInsets();
+  const answer = async (on: boolean) => {
+    // Klappt es nicht, geht es trotzdem weiter. In den Einstellungen lässt es sich nachholen.
+    await setRemind(on).catch((e) => console.warn('Die Erinnerung konnte nicht gespeichert werden.', e));
+    onDone();
+  };
+  return (
+    <View style={[s.screen, { paddingTop: insets.top }]}>
+      <ScrollView contentContainerStyle={[s.content, s.welcome]}>
+        <Taro mood="ask" height={180} />
+        <Text style={[s.title, s.alone]} accessibilityRole="header">Soll ich dich erinnern?</Text>
+        <Text style={[s.support, s.center]}>{REMIND_TEXT} Du kannst es in den Einstellungen jederzeit ändern.</Text>
+      </ScrollView>
+      <View style={[s.footer, { paddingBottom: insets.bottom + 16 }]}>
+        <BigButton label="Ja, gern" onPress={() => answer(true)} />
+        <BigButton kind="text" label="Nein, danke" onPress={() => answer(false)} />
+      </View>
+    </View>
+  );
+}
+
 /** Das erste Training mit Figuren, danach kurz, was sonst noch im Plan steht. */
 function PlanPreview({ proposal: { plan, missing, onlyMinutes }, exercises, both, replaces, known, begun }: {
   proposal: Proposal; exercises: Exercise[]; both: boolean; replaces: string | null; known: boolean; begun: boolean;
@@ -239,6 +278,7 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.ground },
   flex: { flex: 1, minWidth: 0 },
   center: { textAlign: 'center' },
+  alone: { flex: 0, textAlign: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 12 },
   key: { width: 48, height: 48 },
   keyOn: { borderRadius: R.control, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
