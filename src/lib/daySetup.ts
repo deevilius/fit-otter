@@ -1,12 +1,12 @@
 import { GUIDES } from '../content/exercises';
 import type { DayChange, DaySetup, Exercise, Experience, Joint, LoggedSet, Place, Plan, PlanDay, PlanExercise, Targets } from '../db/types';
 import { applyDayChanges, proposeDay } from './dayRules';
-import { JOINT } from './labels';
+import { JOINT, MUSCLE } from './labels';
 import { currentSteps, movementOf, neighbour, stepTargets } from './ladders';
 import { exercisePool, fitsPlace, NO_WISHES } from './planRules';
 import { lighter } from './progression';
 import { placeOf, swapTargets } from './suggestions';
-import { setsOf } from './workout';
+import { exerciseDone, setsOf } from './workout';
 
 export const NO_SETUP: DaySetup = { place: null, joints: [], shorter: false, lighter: false, mini: false };
 export const setupOf = (changes: DayChange[]): DaySetup => changes.find((c) => c.type === 'setup')?.setup ?? NO_SETUP;
@@ -51,10 +51,13 @@ function counterpart(old: Exercise, pool: Exercise[], others: Exercise[], beginn
   return best ?? null;
 }
 
-/** Leichter: eine Stufe tiefer, sonst weniger Gewicht, sonst weniger Wiederholungen. Ab drei Sätzen fällt einer weg. */
+/** Vor dem Tausch schon gemachte Sätze einer selbst ausgesuchten Übung. */
+export const doneBefore = (i: PlanExercise) => Object.entries(i.chosen ?? {}).reduce((sum, [id, n]) => sum + (id === i.exercise.id ? 0 : n), 0);
+
+/** Leichter: eine Stufe tiefer, sonst weniger Gewicht, sonst weniger Wiederholungen. Ab drei Sätzen fällt einer weg. Selbst ausgesuchte Übungen behalten ihre Stufe. */
 function ease(item: PlanExercise, day: PlanDay, exercises: Exercise[], joints: Joint[], kg: number): DayChange {
-  const targetSets = item.targetSets >= 3 ? item.targetSets - 1 : item.targetSets;
-  const to = neighbour(exercises, item.exercise.id, -1, day, joints);
+  const targetSets = item.targetSets + doneBefore(item) >= 3 ? Math.max(1, item.targetSets - 1) : item.targetSets;
+  const to = item.chosen ? null : neighbour(exercises, item.exercise.id, -1, day, joints);
   const less = lighter(item.exercise, kg);
   const targets: Targets = to ? stepTargets({ targetSets }, to)
     : less > 0 ? { targetSets, targetRepsMin: item.targetRepsMin, targetRepsMax: item.targetRepsMax, targetWeightKg: less }
@@ -71,7 +74,10 @@ export function arrangeDay({ plan, planned, changes, sets, exercises, kg, traine
   const logged = (i: PlanExercise) => setsOf(sets, i.exercise.id).length;
   // Das Mini ersetzt den Tag nur vorübergehend. Was davor begonnen wurde, steht noch dahinter.
   const beforeMini = changes.map((c): DayChange => (c.type === 'setup' ? { ...c, changes: c.changes.filter((x) => x.type !== 'mini') } : c));
-  const begun = applyDayChanges(planned, beforeMini, exercises).exercises.filter((i) => i.eased !== 'mini' && logged(i) > 0);
+  const chosen = changes.flatMap((c) => (c.type === 'swap_exercise' && c.chosen ? [c] : []));
+  // Wovon die Person weggetauscht hat, kommt nicht zurück, nur weil es begonnen war.
+  const begun = applyDayChanges(planned, beforeMini, exercises).exercises
+    .filter((i) => i.eased !== 'mini' && logged(i) > 0 && !chosen.some((c) => c.itemId === i.id && logged(i) <= (c.chosen?.[i.exercise.id] ?? -1)));
 
   // Was zum Plan passt, gilt vor der Einstellung. Was sich auf eine erst eingetauschte Übung bezieht, danach.
   const early: DayChange[] = [];
@@ -123,7 +129,7 @@ export function arrangeDay({ plan, planned, changes, sets, exercises, kg, traine
     const equipped = pool.filter((e) => e.equipment !== 'bodyweight');
     for (const item of day.exercises) {
       const fits = fitsPlace(item.exercise, place);
-      if (isBegun(item) || (fits && !(place === 'gym' && item.exercise.equipment === 'bodyweight'))) continue;
+      if (isBegun(item) || (fits && (item.chosen || !(place === 'gym' && item.exercise.equipment === 'bodyweight')))) continue;
       const to = counterpart(item.exercise, fits ? equipped : pool, others(item), beginner);
       if (to) put({ type: 'swap_exercise', itemId: item.id, fromExerciseId: item.exercise.id, toExerciseId: to.id, targets: swapTargets(item, to, kg) });
       else if (!fits) put({ type: 'shorten_workout', sets: [{ itemId: item.id, exerciseIds: [item.exercise.id], targetSets: 0 }] });
@@ -143,10 +149,69 @@ export function arrangeDay({ plan, planned, changes, sets, exercises, kg, traine
     // Lieber überall weniger Sätze als eine Bewegung ganz weglassen. Bei nur einem Satz je Übung bleiben zwei Übungen.
     const single = day.exercises.every((i) => i.targetSets === 1);
     put({ type: 'shorten_workout', sets: day.exercises.map((i, n) => ({
-      itemId: i.id, exerciseIds: [i.exercise.id], targetSets: i.eased && isBegun(i) ? i.targetSets : single && n >= 2 ? logged(i) : Math.max(1, logged(i), Math.round(i.targetSets * 0.6)),
+      itemId: i.id, exerciseIds: [i.exercise.id], targetSets: i.eased && isBegun(i) ? i.targetSets : single && n >= 2 ? logged(i) : Math.max(1, logged(i), Math.round((i.targetSets + doneBefore(i)) * 0.6) - doneBefore(i)),
     })) });
   }
 
   const nothing = inner.length === 0 && setup.place === null && setup.joints.length === 0 && !setup.shorter && !setup.lighter;
   return nothing ? [...early, ...late] : [...early, { type: 'setup', setup, changes: inner }, ...late];
+}
+
+/** Der Tag vor den Einstellungen der Trainingsseite, ohne bisherige Tausche in Zeile `itemId`. */
+const beforeSetup = (planned: PlanDay, changes: DayChange[], exercises: Exercise[], itemId: number) =>
+  applyDayChanges(planned, changes.filter((c) => c.type !== 'setup' && !(c.type === 'swap_exercise' && c.itemId === itemId)), exercises).exercises;
+
+/**
+ * Tauscht die Übung in Zeile `itemId` heute gegen eine selbst ausgesuchte. Schon gemachte Sätze der Zeile zählen mit, die neue
+ * Übung übernimmt den Rest. Die Einstellungen der Trainingsseite gelten weiter. Wer die geplante Übung wählt, nimmt den Tausch zurück.
+ */
+export function chooseExercise(input: DayInput, itemId: number, toExerciseId: string): DayChange[] {
+  const { planned, changes, sets, exercises, kg } = input;
+  const setup = setupOf(changes);
+  const to = exercises.find((e) => e.id === toExerciseId);
+  const base = beforeSetup(planned, changes, exercises, itemId).find((i) => i.id === itemId);
+  const now = applyDayChanges(planned, changes, exercises).exercises.find((i) => i.id === itemId);
+  if (!to || !base || !now || now.exercise.id === to.id) return changes;
+
+  const swaps = changes.flatMap((c) => (c.type === 'swap_exercise' && c.itemId === itemId ? [c] : []));
+  const earlier = [...new Set(swaps.flatMap((c) => Object.keys(c.chosen ?? {})))];
+  const before = [...new Set([base.exercise.id, now.exercise.id, ...earlier, ...swaps.flatMap((c) => [c.fromExerciseId, c.toExerciseId])])].filter((id) => id !== to.id);
+  const rest = changes.filter((c) => !(c.type === 'swap_exercise' && c.itemId === itemId));
+  const count = (id: string) => setsOf(sets, id).length;
+  const total = (ids: string[]) => ids.reduce((sum, id) => sum + count(id), 0);
+  const done = total(before);
+  // Hat der Coach die eingetauschte Übung gekürzt, gilt das auch für die nächste.
+  const shortened = changes.flatMap((c) => (c.type === 'shorten_workout' ? c.sets : [])).filter((x) => x.itemId === itemId && !x.exerciseIds.includes(base.exercise.id));
+  const planSets = Math.min(base.targetSets, ...shortened.map((x) => x.targetSets + total(earlier.filter((id) => !x.exerciseIds.includes(id)))));
+  if (done === 0 && planSets === base.targetSets) {
+    const undone = arrangeDay({ ...input, changes: rest }, setup);
+    if (applyDayChanges(planned, undone, exercises).exercises.some((i) => i.id === itemId && i.exercise.id === to.id)) return undone;
+  }
+  const { targetRepsMin, targetRepsMax, targetWeightKg } = to.id === base.exercise.id ? base : swapTargets(base, to, kg);
+  const targets = { targetSets: Math.max(count(to.id) + 1, planSets - done), targetRepsMin, targetRepsMax, targetWeightKg };
+  return arrangeDay({ ...input, changes: [...rest, { type: 'swap_exercise', itemId, fromExerciseId: base.exercise.id, toExerciseId: to.id, targets, chosen: Object.fromEntries(before.map((id) => [id, count(id)])) }] }, setup);
+}
+
+/** Lässt sich diese Übung heute gegen eine selbst ausgesuchte tauschen? Im Mini stehen die Übungen fest. */
+export const canChoose = (item: PlanExercise, sets: LoggedSet[]) => !item.replaced && item.eased !== 'mini' && !exerciseDone(item, sets);
+
+/**
+ * Übungen zur Auswahl für `item`: zuerst passende für dieselbe Muskelgruppe, dann alle anderen. Es fehlt, was heute schon dran ist,
+ * am Ort nicht geht oder eine Stelle aus `joints` belastet.
+ */
+export function choicesFor(
+  { planned, changes, exercises, place, joints }: Pick<DayInput, 'planned' | 'changes' | 'exercises' | 'joints'> & { place: Place }, item: PlanExercise,
+): { matching: Exercise[]; others: Exercise[] } {
+  // Auch was an anderer Stelle weggetauscht ist, bleibt frei, damit man es dort zurückholen kann.
+  const rows = [...applyDayChanges(planned, changes.filter((c) => c.type === 'shared'), exercises).exercises, ...beforeSetup(planned, changes, exercises, item.id)];
+  const used = [...rows.filter((i) => i.id !== item.id), ...applyDayChanges(planned, changes, exercises).exercises];
+  const free = exercises.filter((e) => !used.some((i) => i.exercise.id === e.id) && fitsPlace(e, place) && !e.jointStress.some((j) => joints.includes(j)));
+  const old = item.exercise;
+  const rank = (e: Exercise) => (old.alternatives.includes(e.id) ? old.alternatives.indexOf(e.id) : 50) + (GUIDES[e.id] ? 0 : 100);
+  const matches = (e: Exercise) => e.muscleGroup === old.muscleGroup || old.alternatives.includes(e.id);
+  const muscles = Object.keys(MUSCLE);
+  return {
+    matching: free.filter(matches).sort((a, b) => rank(a) - rank(b)),
+    others: free.filter((e) => !matches(e)).sort((a, b) => muscles.indexOf(a.muscleGroup) - muscles.indexOf(b.muscleGroup)),
+  };
 }

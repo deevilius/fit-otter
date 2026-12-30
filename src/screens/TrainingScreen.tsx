@@ -5,11 +5,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayCoach } from '../components/DayCoach';
 import { DayTaro, Taro } from '../components/Taro';
+import { SwapSheet } from '../components/SwapSheet';
 import { ActivitySheet, GoalSheet, JointsSheet, PlaceSheet } from '../components/TodaySheets';
 import { TogetherSheet } from '../components/TogetherSheet';
 import { BackKey, BigButton, Check, Chip, IconAction, LinkRow, useGuardedPress } from '../components/ui';
 import type { DaySetup } from '../db/types';
-import { placeToday, setupOf, sharedOf, usualPlace } from '../lib/daySetup';
+import { canChoose, placeToday, setupOf, sharedOf, usualPlace } from '../lib/daySetup';
 import { longDate, pastDay, weekOf } from '../lib/format';
 import { ACTIVITY, JOINT, MINI_NAME, PLACE } from '../lib/labels';
 import { longBreak } from '../lib/reminders';
@@ -27,6 +28,7 @@ export default function TrainingScreen() {
     addActivity, deleteActivity, setWeekGoal, profile } = useAppStore();
   const insets = useSafeAreaInsets();
   const [sheet, setSheet] = useState<'coach' | 'place' | 'joints' | 'activity' | 'goal' | 'together' | null>(null);
+  const [swapping, setSwapping] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const day = useToday();
   const state = useTodayState();
@@ -35,6 +37,7 @@ export default function TrainingScreen() {
   if (!day || !planned || !state) return null;
 
   const close = () => setSheet(null);
+  const swapItem = day.exercises.find((i) => i.id === swapping && canChoose(i, sets));
   const { begun, finished, resting } = state;
   const { done, minutes } = dayProgress(day.exercises, sets);
   const setup = setupOf(changes);
@@ -105,6 +108,15 @@ export default function TrainingScreen() {
           {nothingLeft && <Text style={[s.support, s.emptyText]}>Für heute ist keine Übung übrig. Setz die Anpassung zurück oder nimm das 5-Minuten-Mini.</Text>}
           {day.exercises.map((item) => {
             const ready = exerciseDone(item, sets);
+            if (canChoose(item, sets)) {
+              return (
+                <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${item.exercise.name}. Tauschen`} onPress={() => setSwapping(item.id)}
+                  style={({ pressed }) => [s.item, pressed && s.pressed]}>
+                  <Text style={s.name}>{item.exercise.name}</Text>
+                  <Ionicons name="swap-horizontal" size={22} color={C.accent} />
+                </Pressable>
+              );
+            }
             return (
               <View key={item.id} style={s.item} accessible accessibilityLabel={ready ? `${item.exercise.name}, erledigt` : item.exercise.name}>
                 <Text style={[s.name, ready && { color: C.muted }]}>{item.exercise.name}</Text>
@@ -180,6 +192,7 @@ export default function TrainingScreen() {
           </View>
         )}
       </ScrollView>
+      {swapItem && <SwapSheet planned={planned} item={swapItem} onClose={() => setSwapping(null)} />}
       {sheet === 'coach' && <DayCoach planned={planned} onClose={close} />}
       {sheet === 'place' && <PlaceSheet place={place} onClose={close}
         // Der Ort aus dem Plan oder dem Code ist keine Anpassung.

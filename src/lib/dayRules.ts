@@ -174,7 +174,11 @@ function applyChange(day: PlanDay, c: DayChange, exercises: Exercise[]): PlanDay
         // Wurde die Übung inzwischen im Plan geändert, gilt der Tausch nicht mehr.
         if (item.id !== c.itemId || item.exercise.id !== c.fromExerciseId || !to || items.some((i) => i.id !== item.id && i.exercise.id === to.id)) return [item];
         // Bleibt die Übung gleich, ändern sich nur ihre Zielwerte.
-        return [{ ...item, ...c.targets, weightSetOn: null, eased: c.eased, exercise: to }];
+        const same = item.exercise.id === to.id;
+        return [{
+          ...item, ...c.targets, weightSetOn: same && item.targetWeightKg === c.targets.targetWeightKg ? item.weightSetOn : null, eased: c.eased,
+          chosen: c.chosen ?? (same ? item.chosen : undefined), exercise: to,
+        }];
       }
       const target = c.sets.find((x) => x.itemId === item.id && x.exerciseIds.includes(item.exercise.id));
       if (!target || target.targetSets >= item.targetSets) return [item];

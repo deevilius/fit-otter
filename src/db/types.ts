@@ -83,6 +83,8 @@ export interface PlanExercise extends Targets {
   replaced?: true;
   /** Heute bewusst leichter. Es gelten die Zielwerte, nicht die Werte der letzten Einheit. */
   eased?: Eased;
+  /** Heute selbst ausgesucht, siehe `DayChange`. */
+  chosen?: Record<string, number>;
   exercise: Exercise;
 }
 
@@ -217,7 +219,8 @@ export interface SharedDay { name: string; place: Place; items: SharedItem[] }
  * `shared` ersetzt den Tag durch ein gescanntes Training, `from` ist die Übung aus dem Code. Mit 0 Sätzen fällt sie für diese Person weg.
  */
 export type DayChange =
-  | { type: 'swap_exercise'; itemId: number; fromExerciseId: string; toExerciseId: string; targets: Targets; eased?: Eased }
+  /** `chosen`: selbst ausgesucht. Dahinter stehen die Übungen, die vorher in dieser Zeile standen, mit ihren schon gemachten Sätzen. */
+  | { type: 'swap_exercise'; itemId: number; fromExerciseId: string; toExerciseId: string; targets: Targets; eased?: Eased; chosen?: Record<string, number> }
   | { type: 'shorten_workout'; sets: DaySets[] }
   | { type: 'spare'; joints: Joint[] }
   | { type: 'mini'; items: { exerciseId: string; targets: Targets }[] }

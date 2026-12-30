@@ -1,7 +1,7 @@
 import { GUIDES } from '../content/exercises';
 import type { DayChange, Eased, Exercise, Experience, Joint, KnownWeight, LoggedSet, NewPlan, Plan, PlanDay, PlanExercise, SharedDay, SharedItem, Targets } from '../db/types';
 import { applyDayChanges, SHARED_ID } from './dayRules';
-import { placeToday, setupOf, sharedOf } from './daySetup';
+import { doneBefore, placeToday, setupOf, sharedOf } from './daySetup';
 import { currentSteps, ladderOf, movementOf } from './ladders';
 import { exercisePool, fitsPlace, NO_WISHES } from './planRules';
 import { LOWER_BACK, placeOf, swapTargets } from './suggestions';
@@ -51,7 +51,8 @@ export function shareDay(plan: Plan, planned: PlanDay, changes: DayChange[], exe
     const hurts = exercise?.jointStress.some((j) => spared.includes(j)) ?? false;
     const possible = exercise !== undefined && fitsPlace(exercise, place);
     if (!now) return (dropped || hurts) && possible ? [origin] : [];
-    const targetSets = now.eased === 'lighter' && !shorter ? origin.targetSets : now.targetSets;
+    const choice = changes.flatMap((c) => (c.type === 'swap_exercise' && c.chosen && c.itemId === id && c.toExerciseId === now.exercise.id ? [c] : []))[0];
+    const targetSets = now.eased === 'lighter' && !shorter ? (choice?.targets ?? origin).targetSets : now.targetSets;
     const ladder = ladderOf(now.exercise.id);
     const own = now.exercise.id === exerciseId || (ladder !== undefined && ladder === ladderOf(origin.exerciseId)) || hurts;
     return [own && possible ? { ...origin, targetSets } : { ...sharedItem(now), targetSets }];
@@ -145,6 +146,8 @@ function ownDay(day: SharedDay, person: Person, begun: Map<string, PlanExercise>
     // Wer die Übung schon im Plan hat, behält seinen Wiederholungsbereich. Dazu passt auch das letzte Gewicht.
     const own = mine.find((i) => i.exercise.id === to.id);
     const targets = swapTargets({ ...item, exercise: old }, to, kg);
+    // Vor einem Tausch gemachte Sätze zählen mit.
+    if (now && to === started) targets.targetSets = Math.max(1, targets.targetSets - doneBefore(now));
     // Leichter begonnen, leichter zu Ende: Sonst gälten die übrigen Sätze als normales Gewicht.
     const lighter = now?.eased && to === started
       ? { targetSets: now.targetSets, targetRepsMin: now.targetRepsMin, targetRepsMax: now.targetRepsMax, targetWeightKg: now.targetWeightKg, eased: now.eased } : null;

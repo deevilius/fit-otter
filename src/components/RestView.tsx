@@ -11,7 +11,9 @@ import { BigButton, useUsableHeight } from './ui';
 export function RestView({ endsAt, next, pain, failed, onExtend, onDone, onUndo }: {
   /** Schmerz zu dieser Übung gemeldet, dann bleibt Taro weg. */
   pain: boolean;
-  endsAt: number; next: string; failed: boolean; onExtend: () => void; onDone: () => void; onUndo: () => Promise<void>;
+  endsAt: number; next: string; failed: boolean; onExtend: () => void; onDone: () => void;
+  /** Fehlt, wenn die Übung inzwischen getauscht ist: Der Satz ließe sich danach nicht neu eintragen. */
+  onUndo?: () => Promise<void>;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -37,7 +39,7 @@ export function RestView({ endsAt, next, pain, failed, onExtend, onDone, onUndo 
       </ScrollView>
       <View style={s.footer}>
         <View style={s.row}>
-          <BigButton kind="text" label="Rückgängig" onPress={onUndo} />
+          {onUndo && <BigButton kind="text" label="Rückgängig" onPress={onUndo} />}
           <BigButton kind="text" label="+ 30 Sekunden" onPress={onExtend} />
         </View>
         <BigButton label="Weiter" onPress={onDone} />

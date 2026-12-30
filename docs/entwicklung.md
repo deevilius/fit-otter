@@ -40,6 +40,7 @@ Bis 0.4.0 half dabei ein Sprachmodell auf dem Gerät. Die Datei mit 1,1 GB lösc
 - Pläne haben keine Wochentage mehr. `suggestDay` in `src/lib/week.ts` nimmt das nächste Training in der Reihe. Die alte Spalte `weekday` bestimmt nur noch die Reihenfolge in Plänen aus früheren Versionen.
 - Das Wochenziel steht in `workout_plans.target_days_per_week`. Jeder Tag mit einem Satz, einem Ausdauertraining oder eingetragener Bewegung (Tabelle `activities`) zählt einmal.
 - Ort, „Kürzer“, „Leichter“, „Etwas zwickt“ und das Mini sind Schalter (`DaySetup`). `arrangeDay` in `src/lib/daySetup.ts` rechnet bei jedem Tipp alles neu ab dem Plan und speichert Schalter und Folgen als einen Eintrag `setup` in `day_changes`. Begonnene Übungen und Änderungen aus Coach oder Kennenlernen bleiben erhalten.
+- Selbst ausgesuchte Übungen (`chooseExercise`) sind ein Tausch mit `chosen`. Darin stehen die Übungen, die vorher in der Zeile standen, mit ihren schon gemachten Sätzen, damit die mitzählen. Einstellungen wie „Leichter“ ändern daran Gewicht und Sätze, tauschen die Übung aber nur weg, wenn sie am neuen Ort nicht geht oder eine neu gemeldete Stelle belastet.
 - Beim Ortswechsel bleibt die Bewegung (`movementOf`), bei Leitern gilt die zuletzt trainierte Stufe.
 - Sätze von einem leichteren Tag oder einem Mini zählen für Verlauf und Wochenziel, aber nicht für Vorschläge und Gewichte (Spalte `eased` in `workout_logs`). Ein Mini rückt die Reihe nicht weiter, das volle Training kommt danach noch dran.
 - `avgDurationMin` im Katalog gilt für drei Sätze, `minutesFor` rechnet um.

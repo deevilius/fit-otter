@@ -13,13 +13,14 @@ import { JourneyNote } from '../components/JourneyNote';
 import { OverviewSheet } from '../components/OverviewSheet';
 import { ProblemSheet } from '../components/ProblemSheet';
 import { RestView } from '../components/RestView';
+import { SwapKey, SwapSheet } from '../components/SwapSheet';
 import { SetView } from '../components/SetView';
 import { KeepAwake } from '../components/Sheet';
 import { useAnnounceSet, VoiceKey } from '../components/VoiceKey';
 import { BackKey, BigButton, useGuardedPress, useUsableHeight } from '../components/ui';
 import { GUIDES } from '../content/exercises';
 import type { Cardio, DayChange, Joint, Plan, PlanDay, PlanExercise } from '../db/types';
-import { sharedOf } from '../lib/daySetup';
+import { canChoose, sharedOf } from '../lib/daySetup';
 import { formatKg } from '../lib/format';
 import { JOINT } from '../lib/labels';
 import { afterIntro, type AfterIntro } from '../lib/ladders';
@@ -79,15 +80,16 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
   // Liegt im Store: Ein Blick auf die Startseite darf Pause, Rückfrage und zusätzliche Sätze nicht vergessen.
   const { chosen, current, extra, asking, rest, draft } = viewFor(useAppStore((st) => st.workoutView), viewKey);
   const change = useCallback((patch: Partial<Omit<WorkoutView, 'key'>>) => changeWorkoutView(viewKey, patch), [changeWorkoutView, viewKey]);
-  const [sheet, setSheet] = useState<'overview' | 'problem' | 'guide' | 'together' | null>(null);
+  const [sheet, setSheet] = useState<'overview' | 'problem' | 'guide' | 'together' | 'swap' | null>(null);
   const [failed, setFailed] = useState(false);
 
   const find = (id?: string | null) => day.exercises.find((e) => e.exercise.id === id);
   // Die gewählte Übung kann inzwischen im Plan getauscht oder entfernt sein.
   const open: WorkoutView['chosen'] = chosen && find(chosen.exerciseId) ? chosen : nextOpenSet(day.exercises, sets, extra, current);
   const openItem = find(open?.exerciseId);
-  // In der Pause geht es noch um die Übung davor.
-  const subject = find(asking ?? rest?.after.exerciseId ?? open?.exerciseId ?? current);
+  // In der Pause geht es noch um die Übung davor, außer sie ist inzwischen getauscht.
+  const rested = find(rest?.after.exerciseId);
+  const subject = find(asking ?? (rested?.replaced ? null : rested?.exercise.id) ?? open?.exerciseId ?? current);
   const { position, total } = exercisePosition(day.exercises, subject?.exercise.id ?? '');
   const subjectPain = subject ? pain[subject.exercise.id] ?? null : null;
 
@@ -148,13 +150,18 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
   };
 
   const swapped = swappedToday(planned, changes, exercises);
-  const adopted = (kind: 'day' | 'plan') => {
-    setSheet(null);
-    if (kind === 'plan') return router.dismissTo('/training');
-    // Mit den neuen Übungen gilt ein neuer Schlüssel. Pause, Rückfrage und zusätzliche Sätze laufen weiter.
+  /** Mit den neuen Übungen gilt ein neuer Schlüssel. Pause, Rückfrage und zusätzliche Sätze laufen weiter. */
+  const carryOn = (current?: string) => {
     const now = useAppStore.getState();
     changeWorkoutView(workoutKey(plan.id, now.today, now.dayIndex, now.changes), { chosen: null, current, extra, asking, rest, draft: null });
   };
+  const adopted = (kind: 'day' | 'plan') => {
+    setSheet(null);
+    if (kind === 'plan') return router.dismissTo('/training');
+    carryOn(current);
+  };
+  // In der Pause geht es um die Übung, die als Nächstes kommt.
+  const swappable = !asking && openItem && canChoose(openItem, sets) ? openItem : null;
 
   const endRest = useCallback(() => change({ rest: null }), [change]);
 
@@ -170,7 +177,8 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
   } else if (rest && open && openItem) {
     moment = 'rest';
     view = <RestView key="pause" endsAt={rest.endsAt} next={`${openItem.exercise.name}, Satz\u00a0${open.setNumber}`} pain={!!subjectPain} failed={failed}
-      onExtend={() => change({ rest: { ...rest, endsAt: rest.endsAt + 30_000 } })} onDone={endRest} onUndo={undo} />;
+      onExtend={() => change({ rest: { ...rest, endsAt: rest.endsAt + 30_000 } })} onDone={endRest}
+      onUndo={rested?.replaced ? undefined : undo} />;
   } else if (introducing && open && openItem && guide) {
     const { exercise, targetWeightKg: kg } = openItem;
     voiced = { exerciseId: exercise.id, name: exercise.name, setNumber: 0 };
@@ -228,6 +236,7 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
             ))}
           </View>
         </View>
+        {swappable && <SwapKey name={swappable.exercise.name} onPress={() => setSheet('swap')} />}
         <VoiceKey />
       </View>
 
@@ -260,8 +269,10 @@ function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; pl
       )}
       {sheet === 'together' && <TogetherSheet planned={planned} onAdopted={adopted} onClose={() => setSheet(null)} />}
       {sheet === 'guide' && guide && <GuideSheet name={subject.exercise.name} guide={guide} onClose={() => setSheet(null)} />}
+      {sheet === 'swap' && swappable && <SwapSheet planned={planned} item={swappable} onSwapped={carryOn} onClose={() => setSheet(null)} />}
       {sheet === 'problem' && (
-        <ProblemSheet exerciseName={subject?.exercise.name} pain={subjectPain} adjusted={changes.some((c) => c.type !== 'spare')} onClose={() => setSheet(null)}
+        <ProblemSheet swap={swappable ? { name: swappable.exercise.name, onPress: () => setSheet('swap') } : undefined}
+          exerciseName={subject?.exercise.name} pain={subjectPain} adjusted={changes.some((c) => c.type !== 'spare')} onClose={() => setSheet(null)}
           onPain={(joint) => { setSheet(null); if (subject) void setPain(subject.exercise.id, joint); }}
           onCoach={!nothingPlanned ? () => { setSheet(null); onCoach(); } : undefined}
           onReset={() => { setSheet(null); void resetDay(); }} />

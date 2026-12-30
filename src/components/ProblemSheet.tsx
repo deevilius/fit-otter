@@ -6,7 +6,7 @@ import { Sheet } from './Sheet';
 import { BigRow } from './ui';
 
 /** Schmerz melden oder das Training für heute anpassen. */
-export function ProblemSheet({ exerciseName, pain, adjusted, onPain, onCoach, onReset, onClose }: {
+export function ProblemSheet({ exerciseName, pain, adjusted, swap, onPain, onCoach, onReset, onClose }: {
   /** Übung, zu der Schmerz gemeldet wird. Fehlt sie, gibt es nur die Anpassung. */
   exerciseName?: string;
   pain: Joint | null;
@@ -14,11 +14,14 @@ export function ProblemSheet({ exerciseName, pain, adjusted, onPain, onCoach, on
   onPain: (joint: Joint | null) => void;
   /** Fehlt, wenn es an diesem Tag nichts anzupassen gibt. */
   onCoach?: () => void;
+  /** Übung, die gerade dran ist und sich tauschen lässt. */
+  swap?: { name: string; onPress: () => void };
   onReset: () => void;
   onClose: () => void;
 }) {
   return (
     <Sheet caption="Problem?" title="Was ist los?" onBack={onClose} onClose={onClose}>
+      {swap && <BigRow label="Übung tauschen" note={swap.name} onPress={swap.onPress} />}
       {onCoach && <BigRow label="Heute anpassen" onPress={onCoach} />}
       {onCoach && <Text style={s.support}>Wenig Zeit, müde, oder ein Gerät ist besetzt. Dein Plan bleibt, wie er ist.</Text>}
       {adjusted && <BigRow label="Anpassung zurücksetzen" onPress={onReset} />}

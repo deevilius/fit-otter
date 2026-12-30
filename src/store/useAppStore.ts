@@ -16,7 +16,7 @@ import * as settings from '../db/repositories/settings';
 import * as suggestions from '../db/repositories/suggestions';
 import type { Activity, BodyWeight, Cardio, CardioLog, DayChange, DaySetup, Db, Eased, Exercise, Joint, KnownWeight, LastWorkout, LoggedSet, Movement, MuscleGroup, NewPlan, PastWorkout, Plan, PlanDay, PlanExercise, Profile, Suggestion, Targets } from '../db/types';
 import { applyDayChanges } from '../lib/dayRules';
-import { arrangeDay, setupOf, sharedOf } from '../lib/daySetup';
+import { arrangeDay, chooseExercise, setupOf, sharedOf, type DayInput } from '../lib/daySetup';
 import { dayBefore, daysBefore, localDate, weekOf } from '../lib/format';
 import { journeyOf, NO_JOURNEY, outfitsOf, type JourneyRecord } from '../lib/journey';
 import { introEdits, reached, type AfterIntro } from '../lib/ladders';
@@ -159,6 +159,8 @@ interface AppState {
   adjustDay: (changes: DayChange[]) => Promise<void>;
   /** Ändert die Einstellung für heute (Ort, kürzer, leichter, Beschwerden, Mini) und rechnet das Training neu aus. */
   arrangeToday: (change: (setup: DaySetup) => Partial<DaySetup>) => Promise<void>;
+  /** Tauscht eine Übung nur heute gegen eine selbst ausgesuchte. */
+  chooseToday: (itemId: number, toExerciseId: string) => Promise<void>;
   resetDay: () => Promise<void>;
   /** An diesem Tag wurde zuletzt ein Code gezeigt oder übernommen. */
   togetherOn: string | null;
@@ -317,16 +319,22 @@ export const useAppStore = create<AppState>((set, get) => {
     if (get().today === today && get().dayIndex === dayIndex) set({ ...loaded, pain: { ...get().pain, ...loaded.pain } });
   }
 
-  /** Rechnet die Anpassungen eines Tages neu aus, nachdem sich die Einstellung um `patch` geändert hat. */
-  async function arranged(db: Db, plan: Plan, dayIndex: number, changes: DayChange[], patch: Partial<DaySetup>): Promise<DayChange[]> {
+  /** Alles, woraus sich das Training eines Tages berechnet. */
+  async function dayInput(db: Db, plan: Plan, dayIndex: number, changes: DayChange[]): Promise<DayInput | null> {
     const { today, exercises, profile, pain } = get();
     const planned = plan.days.find((d) => d.dayIndex === dayIndex);
-    if (!planned) return changes;
-    return arrangeDay({
+    if (!planned) return null;
+    return {
       plan, planned, changes, exercises, sets: await logs.getSets(db, today, plan.id, dayIndex),
       kg: Object.fromEntries(Object.entries(weightsFrom(plan, await logs.getLastWeights(db))).map(([id, { kg }]) => [id, kg])), trained: reached(await logs.getTrained(db), plan),
       experience: profile.experience ?? 'beginner', joints: [...profile.joints ?? [], ...Object.values(pain).flatMap((j) => j ?? [])],
-    }, { ...setupOf(changes), ...patch });
+    };
+  }
+
+  /** Rechnet die Anpassungen eines Tages neu aus, nachdem sich die Einstellung um `patch` geändert hat. */
+  async function arranged(db: Db, plan: Plan, dayIndex: number, changes: DayChange[], patch: Partial<DaySetup>): Promise<DayChange[]> {
+    const input = await dayInput(db, plan, dayIndex, changes);
+    return input ? arrangeDay(input, { ...setupOf(changes), ...patch }) : changes;
   }
 
   async function reloadPlan() {
@@ -652,6 +660,17 @@ export const useAppStore = create<AppState>((set, get) => {
         // Frisch gelesen, damit zwei schnelle Tipps nacheinander gelten.
         const changes = await dayChanges.getDayChanges(db, today, plan.id, dayIndex);
         await dayChanges.replaceDayChanges(db, today, plan.id, dayIndex, await arranged(db, plan, dayIndex, changes, change(setupOf(changes))));
+      });
+      await reloadDay();
+    },
+
+    chooseToday: async (itemId, toExerciseId) => {
+      const { plan, today, dayIndex } = get();
+      if (!plan) return;
+      await enqueue(async () => {
+        const db = await getDb();
+        const input = await dayInput(db, plan, dayIndex, await dayChanges.getDayChanges(db, today, plan.id, dayIndex));
+        if (input) await dayChanges.replaceDayChanges(db, today, plan.id, dayIndex, chooseExercise(input, itemId, toExerciseId));
       });
       await reloadDay();
     },
