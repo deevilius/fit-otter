@@ -29,6 +29,15 @@ export async function setRemind(db: Db, on: boolean): Promise<void> {
   await db.runAsync('UPDATE settings SET remind = ? WHERE id = 1', [on ? 1 : 0]);
 }
 
+/** Stand des laufenden Trainings als JSON. */
+export async function getWorkoutView(db: Db): Promise<string | null> {
+  return (await db.getFirstAsync<{ workout_view: string | null }>('SELECT workout_view FROM settings WHERE id = 1', []))?.workout_view ?? null;
+}
+
+export async function saveWorkoutView(db: Db, view: string): Promise<void> {
+  await db.runAsync('UPDATE settings SET workout_view = ? WHERE id = 1', [view]);
+}
+
 export interface UpdateSettings {
   /** Von selbst nach Updates suchen. */
   check: boolean;

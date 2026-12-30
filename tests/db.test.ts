@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { finishCardio, getCardio, startCardio } from '../src/db/repositories/cardio';
 import { addDayChanges, clearDayChanges, getDayChanges } from '../src/db/repositories/dayChanges';
 import { getExercises } from '../src/db/repositories/exercises';
-import { deleteSet, getAllLogs, getLastWeights, getLastStarted, getLastTrained, getLastWorkout, getPreviousSets, getSets, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
+import { deleteSet, getAllLogs, getLatestSets, getLastWeights, getLastStarted, getLastTrained, getLastWorkout, getPreviousSets, getSets, getTrainedDates, saveSet, setPainFlag } from '../src/db/repositories/logs';
 import { getMovement } from '../src/db/repositories/movement';
 import { getLearned, markLearned } from '../src/db/repositories/learned';
 import { addPlanExercise, createPlan, getActivePlan, removePlanExercise, savePlanExercise, swapInPlan } from '../src/db/repositories/plans';
 import { deleteBodyWeight, EMPTY_PROFILE, getBodyWeights, getProfile, saveBodyWeight, updateProfile } from '../src/db/repositories/profile';
 import { getWorkouts } from '../src/db/repositories/progress';
-import { dismissUpdate, getOnboarded, getRemind, getRestSeconds, getUpdateSettings, markUpdateSearch, saveUpdateSearch, setRemind, setRestSeconds, setUpdateCheck } from '../src/db/repositories/settings';
+import { dismissUpdate, getOnboarded, getRemind, getRestSeconds, getUpdateSettings, getWorkoutView, markUpdateSearch, saveUpdateSearch, saveWorkoutView, setRemind, setRestSeconds, setUpdateCheck } from '../src/db/repositories/settings';
 import { MIGRATIONS, migrate } from '../src/db/schema';
 import { EXERCISES, seed } from '../src/db/seed';
 import type { DayChange, Db, NewSet, Plan } from '../src/db/types';
@@ -73,7 +73,7 @@ describe('Update einer installierten App', () => {
 describe('Hanteln im Profil', () => {
   it('kommen in eine App mit dem vorigen Stand: Profil, Plan und Sätze bleiben', async () => {
     const old = memoryDb();
-    const before = MIGRATIONS.length - 1;
+    const before = MIGRATIONS.findIndex((sql) => sql.includes('dumbbell_kg'));
     for (const sql of MIGRATIONS.slice(0, before)) await old.execAsync(sql);
     await old.execAsync(`PRAGMA user_version = ${before}`);
     await old.execAsync("UPDATE profile SET dumbbells = 1, whys = '[\"back\"]'");
@@ -86,6 +86,38 @@ describe('Hanteln im Profil', () => {
     expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
     await updateProfile(old, { dumbbellKg: [2.5, 5] });
     expect((await getProfile(old)).dumbbellKg).toEqual([2.5, 5]);
+  });
+});
+
+describe('Stand des Trainings', () => {
+  it('kommt in eine App mit dem vorigen Stand: Einstellungen, Plan und Sätze bleiben', async () => {
+    const old = memoryDb();
+    const before = MIGRATIONS.findIndex((sql) => sql.includes('workout_view'));
+    for (const sql of MIGRATIONS.slice(0, before)) await old.execAsync(sql);
+    await old.execAsync(`PRAGMA user_version = ${before}`);
+    await setRestSeconds(old, 120);
+    await seedSample(old);
+    await saveOldSet(old, set());
+    await migrate(old);
+    await seed(old);
+    expect(await getRestSeconds(old)).toBe(120);
+    expect((await getActivePlan(old))!.days).toHaveLength(3);
+    expect(await getSets(old, '2026-12-28', SEED_PLAN_ID, 0)).toHaveLength(1);
+    expect(await getWorkoutView(old)).toBeNull();
+    await saveWorkoutView(old, '{"key":"k"}');
+    expect(await getWorkoutView(old)).toBe('{"key":"k"}');
+  });
+});
+
+describe('Sätze vom letzten Mal', () => {
+  it('kommen vom jüngsten Tag, leichtere Tage zählen nicht', async () => {
+    const log = (date: string, dayIndex: number, weightKg: number, eased?: 'lighter') => saveSet(db, { ...set({ date, dayIndex, weightKg }), eased });
+    await log('2026-12-21', 0, 40);
+    await log('2026-12-23', 1, 45);
+    await log('2026-12-24', 0, 30, 'lighter');
+    expect((await getLatestSets(db, 'bench_press', '2026-12-26')).map((l) => l.weightKg)).toEqual([45]);
+    expect((await getSets(db, '2026-12-24', set().planId, 0))[0].eased).toBe('lighter');
+    expect(await getLatestSets(db, 'bench_press', '2026-12-21')).toEqual([]);
   });
 });
 

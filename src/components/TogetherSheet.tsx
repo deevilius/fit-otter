@@ -7,6 +7,7 @@ import { formatKg } from '../lib/format';
 import { PLACE, SPARES } from '../lib/labels';
 import { ladderOf, targetText } from '../lib/ladders';
 import { decodeShared, encodeShared, type CodeProblem } from '../lib/shareCode';
+import { goalReps } from '../lib/progression';
 import { C, F, R } from '../lib/theme';
 import { shareDay, sharePlan, type OwnDay, type OwnItem } from '../lib/together';
 import { dayMinutes } from '../lib/workout';
@@ -139,7 +140,7 @@ function DayCard({ day }: { day: OwnDay }) {
         <Text style={[s.strong, s.flex]}>{PLACE[day.place]}</Text>
         <Text style={s.support}>ca. {dayMinutes(day.items)} Min.</Text>
       </View>
-      {day.items.map((i) => <Line key={i.exercise.id} item={i} right={[targetText(i.exercise.id, i), kgText(i)]} />)}
+      {day.items.map((i) => <Line key={i.exercise.id} item={i} right={[targetText(i.exercise.id, goalReps(i.exercise, i)), kgText(i)]} />)}
       <Dropped day={day} />
     </View>
   );

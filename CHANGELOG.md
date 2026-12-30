@@ -4,6 +4,9 @@ Was sich für die Leute ändert, die die App benutzen. Neue Einträge kommen unt
 
 ## Unveröffentlicht
 
+- Nach dem Training siehst du, was du geschafft hast und wo es besser lief als letztes Mal
+- Beendet Android die App während der Pause, läuft die Uhr beim nächsten Öffnen weiter. Auch zusätzliche Sätze und eine offene Frage „Wie war’s?“ bleiben erhalten
+- Vorschau, gemeinsames Training und Satz nennen jetzt dasselbe Ziel. Liegt es im Training höher als im Plan, sagt der Plan, warum
 - Am Ende der Pause vibriert das Handy kurz, du musst nicht mehr hinschauen
 - Sag der App, welche Kurzhanteln du zu Hause hast, beim Einrichten oder im Profil. Dann schlägt sie nur Gewichte vor, die es bei dir gibt, und Plus und Minus springen von Hantel zu Hantel. Fehlt die nächste, kommen erst mehr Sätze und Wiederholungen
 - In den Übungslisten zeigt eine kleine Figur, welche Übung gemeint ist

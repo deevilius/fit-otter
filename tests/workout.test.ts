@@ -5,7 +5,7 @@ import { migrate } from '../src/db/schema';
 import { EXERCISES } from '../src/db/seed';
 import type { Db, LoggedSet, PlanExercise } from '../src/db/types';
 import { formatClock } from '../src/lib/format';
-import { EFFORT, exercisePosition, finishesExercise, restLeft, viewFor } from '../src/lib/workout';
+import { EFFORT, exercisePosition, finishesExercise, restLeft, keptView, restoredView, viewFor } from '../src/lib/workout';
 import { memoryDb } from './memoryDb';
 import { seedSample } from './samplePlan';
 
@@ -86,5 +86,26 @@ describe('Ansicht des laufenden Trainings', () => {
     expect(viewFor(view, 'a')).toBe(view);
     expect(viewFor(view, 'b')).toEqual({ key: 'b', chosen: null, extra: {}, asking: null, rest: null, draft: null, cardioForm: null });
     expect(viewFor(null, 'b').rest).toBeNull();
+  });
+});
+
+describe('Stand des Trainings über einen Neustart', () => {
+  const view = { ...viewFor(null, 'k'), extra: { squat: 1 }, asking: 'squat', rest: { endsAt: 100_000, after: { exerciseId: 'squat', setNumber: 1 } }, draft: { set: 'squat-2', weight: '4', reps: '8' } };
+
+  it('bleibt mit laufender Pause erhalten, halb Getipptes nicht', () => {
+    expect(restoredView(keptView(view), [], 60_000)).toEqual({ ...view, draft: null });
+  });
+
+  it('kommt ohne abgelaufene oder unmögliche Pause zurück', () => {
+    expect(restoredView(keptView(view), [], 100_000)).toMatchObject({ rest: null, asking: 'squat' });
+    expect(restoredView(keptView(view), [], 100_000 - 2 * 3_600_000)).toMatchObject({ rest: null });
+    expect(restoredView(null, [], 0)).toBeNull();
+    expect(restoredView('kaputt', [], 0)).toBeNull();
+  });
+
+  it('öffnet einen schon gespeicherten Satz nicht noch einmal', () => {
+    const kept = keptView({ ...view, chosen: { exerciseId: 'squat', setNumber: 1 } });
+    expect(restoredView(kept, [], 0)!.chosen).toEqual({ exerciseId: 'squat', setNumber: 1 });
+    expect(restoredView(kept, [{ exerciseId: 'squat', setNumber: 1 } as LoggedSet], 0)!.chosen).toBeNull();
   });
 });

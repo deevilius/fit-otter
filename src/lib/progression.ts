@@ -1,4 +1,4 @@
-import type { Exercise } from '../db/types';
+import type { Eased, Exercise, Targets } from '../db/types';
 
 const MAX_REPS = 20;
 /** Mit wenigen Hanteln sind die Sprünge größer, dann dürfen es mehr Wiederholungen werden. */
@@ -57,3 +57,7 @@ export function repsBeforeMore(e: Exercise, kg: number, min: number, max: number
   const needed = Math.ceil(30 * (((kg + weightStep(e, kg)) / kg) * (1 + min / 30) - 1) - 1e-9);
   return Math.max(max, Math.min(e.weights ? MAX_REPS_OWN : MAX_REPS, needed));
 }
+
+/** Zielwerte so, wie das Training sie zeigt: mit dem oberen Ziel, ab dem das Gewicht steigt. An leichteren Tagen gilt der Plan. */
+export const goalReps = <T extends Targets & { eased?: Eased }>(e: Exercise, t: T): T =>
+  (t.eased ? t : { ...t, targetRepsMax: repsBeforeMore(e, t.targetWeightKg, t.targetRepsMin, t.targetRepsMax) });

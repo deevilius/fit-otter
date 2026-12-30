@@ -29,6 +29,26 @@ export interface WorkoutView {
 export const viewFor = (view: WorkoutView | null, key: string): WorkoutView =>
   (view?.key === key ? view : { key, chosen: null, extra: {}, asking: null, rest: null, draft: null, cardioForm: null });
 
+/** Länger dauert keine Pause. Danach stimmt eher die Uhr des Handys nicht. */
+const MAX_REST_MS = 60 * 60_000;
+
+/** Was sich lohnt, über einen Neustart der App zu retten. Halb Getipptes gehört nicht dazu, sonst würde jeder Tipp gespeichert. */
+export const keptView = (view: WorkoutView): string => JSON.stringify({ ...view, draft: null, cardioForm: null });
+
+/** Der Stand vor dem Neustart. Eine Pause, die inzwischen vorbei ist, fällt weg, ebenso ein gewählter Satz, der schon gespeichert ist. */
+export function restoredView(kept: string | null, sets: LoggedSet[], now: number): WorkoutView | null {
+  if (kept === null) return null;
+  try {
+    const view = JSON.parse(kept) as WorkoutView;
+    const left = view.rest ? view.rest.endsAt - now : 0;
+    const { chosen } = view;
+    const logged = !!chosen && setsOf(sets, chosen.exerciseId).some((l) => l.setNumber === chosen.setNumber);
+    return { ...viewFor(null, view.key), ...view, chosen: logged ? null : chosen, rest: left > 0 && left <= MAX_REST_MS ? view.rest : null };
+  } catch {
+    return null;
+  }
+}
+
 export const setsOf = (sets: LoggedSet[], exerciseId: string) => sets.filter((l) => l.exerciseId === exerciseId);
 
 /** Übungen des Tages, davor solche mit Sätzen von heute, die nach einem Tausch nicht mehr dazugehören. */

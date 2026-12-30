@@ -29,7 +29,7 @@ import { planSuggestions } from '../lib/suggestions';
 import { adaptDay, adaptPlan, adoptedChanges, dayFor, finalDay, type OwnDay } from '../lib/together';
 import { BadAnswer, newerUpdate, parseUpdate, shouldCheck, type AppUpdate } from '../lib/update';
 import { restSuggested, suggestDay } from '../lib/week';
-import { EFFORT, nextOpenSet, REST_SECONDS, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
+import { EFFORT, keptView, nextOpenSet, REST_SECONDS, restoredView, viewFor, withLogged, type Effort, type SetRef, type WorkoutView } from '../lib/workout';
 import { askPermission, canRemind, isAllowed, replaceReminders } from '../reminders/notifier';
 import { cleanUp, fetchLatest, installedCode } from '../update/updater';
 
@@ -62,6 +62,8 @@ interface AppState {
   exercises: Exercise[];
   sets: LoggedSet[];
   previous: Record<string, LoggedSet[]>;
+  /** Sätze vom letzten Mal, egal an welchem Trainingstag. Für den Rückblick. */
+  latest: Record<string, LoggedSet[]>;
   /** Tage dieser Woche mit Training oder Bewegung. */
   trainedDates: string[];
   /** Tag des letzten Krafttrainings vor heute. */
@@ -188,17 +190,19 @@ export const useAppStore = create<AppState>((set, get) => {
     const db = await getDb();
     const sets = await logs.getSets(db, today, plan.id, dayIndex);
     const previous: Record<string, LoggedSet[]> = {};
+    const latest: Record<string, LoggedSet[]> = {};
     const changes = await dayChanges.getDayChanges(db, today, plan.id, dayIndex);
     const day = plan.days.find((d) => d.dayIndex === dayIndex);
     const items = day ? applyDayChanges(day, changes, await getExercises(db)).exercises : [];
     for (const id of new Set([...items.map((i) => i.exercise.id), ...sets.map((l) => l.exerciseId)])) {
       previous[id] = await logs.getPreviousSets(db, id, today, plan.id, dayIndex);
+      latest[id] = await logs.getLatestSets(db, id, today);
     }
     const pain: Record<string, Joint | null> = {};
     for (const s of sets) pain[s.exerciseId] = s.painFlag;
     const cardio = await cardioLogs.getCardio(db, today, plan.id, dayIndex);
     const lastWorkout = await logs.getLastWorkout(db, plan.id, today);
-    return { plan, today, dayIndex, changes, sets, previous, pain, cardio, ...await loadWeek(plan, today), lastWorkout };
+    return { plan, today, dayIndex, changes, sets, previous, latest, pain, cardio, ...await loadWeek(plan, today), lastWorkout };
   }
 
   /** Lädt das Training, das heute dran ist. */
@@ -354,6 +358,7 @@ export const useAppStore = create<AppState>((set, get) => {
     exercises: [],
     sets: [],
     previous: {},
+    latest: {},
     trainedDates: [],
     lastStrength: null,
     movement: [],
@@ -454,7 +459,15 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ updateDismissed: update.versionCode });
     }),
 
-    changeWorkoutView: (key, patch) => set({ workoutView: { ...viewFor(get().workoutView, key), ...patch } }),
+    changeWorkoutView: (key, patch) => {
+      const before = get().workoutView;
+      const view = { ...viewFor(before, key), ...patch };
+      set({ workoutView: view });
+      // Beendet Android die App in der Pause, geht es danach hier weiter.
+      const kept = keptView(view);
+      if (before && keptView(before) === kept) return;
+      void enqueue(async () => settings.saveWorkoutView(await getDb(), kept)).catch((e) => console.warn('Der Stand des Trainings konnte nicht gespeichert werden.', e));
+    },
 
     startRest: (key, after) => get().changeWorkoutView(key, { rest: { endsAt: Date.now() + get().restSeconds * 1000, after } }),
 
@@ -468,8 +481,9 @@ export const useAppStore = create<AppState>((set, get) => {
         const person = { profile: await profiles.getProfile(db), bodyWeights: await profiles.getBodyWeights(db), restSeconds: await settings.getRestSeconds(db) };
         const update = await loadUpdate(db);
         const remind = await settings.getRemind(db);
+        const workoutView = get().workoutView ?? restoredView(await settings.getWorkoutView(db), 'sets' in day ? day.sets : [], Date.now());
         const onboarded = plan !== null && await settings.getOnboarded(db);
-        set({ ...day, onboarded, ...person, ...update, remind, exercises: await getExercises(db), learned: await learned.getLearned(db), status: 'ready' });
+        set({ ...day, onboarded, ...person, ...update, remind, workoutView, exercises: await getExercises(db), learned: await learned.getLearned(db), status: 'ready' });
         void evaluate();
         void checkReminders();
         cleanUp(update.update);
