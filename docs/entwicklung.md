@@ -24,6 +24,15 @@ Ob das Onboarding erledigt ist, steht in `settings.onboarded`. Solange es fehlt,
 
 Die Regeln in `src/lib/planRules.ts` legen Tage, Muskelgruppen, Übungen, Sätze und Gewichte fest. Bekannte Gewichte und erreichte Stufen der Leitern übernehmen sie.
 
+Jede Woche soll Beine, Hüfte, Drücken, Ziehen und Rumpf abdecken, soweit Ort, Zeit und Beschwerden es zulassen. `tests/plan.test.ts` prüft das ohne Beschwerden für alle Kombinationen und Schwerpunkte ab zwei Trainings zu 20 Minuten. Was in der Woche noch fehlt, rückt am nächsten Tag nach vorn. Fehlt für Schultern, Brust, Beinbeuger oder Gesäß eine Übung, übernimmt eine mit derselben Bewegung den Platz.
+
+Woher die Regeln kommen:
+
+- Ganzkörper an wenigen Tagen und zwei bis drei Sätze passen zu den [ACSM-Empfehlungen von 2026](https://acsm.org/resistance-training-guidelines-update-2026/): jede große Muskelgruppe möglichst zweimal pro Woche, dranbleiben ist wichtiger als ein ausgefeilter Plan. Gelesen wurde die Zusammenfassung, nicht der Volltext. Kurze Pläne erreichen die dort genannten Satzzahlen für Muskelaufbau nicht.
+- Ausdauer steht nicht im Plan. Die [WHO](https://www.who.int/news-room/fact-sheets/detail/physical-activity) empfiehlt mindestens 150 Minuten mäßige Bewegung pro Woche zusätzlich zu Kraft an zwei Tagen. Für „Treppen“ und „Abnehmen“ rät die App deshalb zu zügigem Gehen (`enduranceTip`).
+- 90 Sekunden Pause: Für Muskelaufbau bringt mehr [kaum Zusatznutzen](https://pubmed.ncbi.nlm.nih.gov/39205815/).
+- Eigene Festlegungen ohne Quelle: Reihenfolge der Muskelgruppen, Startgewichte, Kniebeuge mit der Langhantel und klassisches Kreuzheben nicht am selben Tag, sehr schwere Sätze nicht mit Kurzhanteln.
+
 Bis 0.4.0 half dabei ein Sprachmodell auf dem Gerät. Die Datei mit 1,1 GB löscht `src/update/updater.ts` beim ersten Start nach dem Update.
 
 ## Woche und Tag

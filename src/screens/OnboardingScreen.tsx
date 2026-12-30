@@ -13,7 +13,7 @@ import type { Exercise } from '../db/types';
 import { formatKg } from '../lib/format';
 import { JOINT, MUSCLE, PLACE, VENUE, WHY } from '../lib/labels';
 import { targetText } from '../lib/ladders';
-import { answered, DAYS, focusFor, interviewFrom, MINUTES, profileFrom, startAnswers, STEPS, type Answers, type Step } from '../lib/onboarding';
+import { answered, DAYS, enduranceTip, focusFor, interviewFrom, MINUTES, profileFrom, pullTip, startAnswers, STEPS, type Answers, type Step } from '../lib/onboarding';
 import type { Proposal } from '../lib/planRules';
 import type { Mood } from '../lib/taro';
 import { C, F, R } from '../lib/theme';
@@ -188,7 +188,7 @@ export default function OnboardingScreen() {
           </>
         )}
 
-        {step === 'plan' && proposal && <PlanPreview proposal={proposal} exercises={exercises} both={answers.venue === 'both'} replaces={plan?.name ?? null}
+        {step === 'plan' && proposal && <PlanPreview proposal={proposal} exercises={exercises} tip={enduranceTip(answers.why)} pull={pullTip(proposal.plan.days[0].place === 'none' ? 'none' : null, answers.joints)} both={answers.venue === 'both'} replaces={plan?.name ?? null}
           known={lastTrained !== null} begun={sets.length > 0} />}
       </ScrollView>
 
@@ -233,8 +233,8 @@ function ReminderQuestion({ onDone }: { onDone: () => void }) {
 }
 
 /** Das erste Training mit Figuren, danach kurz, was sonst noch im Plan steht. */
-function PlanPreview({ proposal: { plan, missing, onlyMinutes }, exercises, both, replaces, known, begun }: {
-  proposal: Proposal; exercises: Exercise[]; both: boolean; replaces: string | null; known: boolean; begun: boolean;
+function PlanPreview({ proposal: { plan, missing, onlyMinutes }, exercises, tip, pull, both, replaces, known, begun }: {
+  proposal: Proposal; exercises: Exercise[]; tip: string | null; pull: string | null; both: boolean; replaces: string | null; known: boolean; begun: boolean;
 }) {
   const [first, ...others] = plan.days;
   return (
@@ -263,6 +263,8 @@ function PlanPreview({ proposal: { plan, missing, onlyMinutes }, exercises, both
         {known ? 'Du startest leicht oder mit deinen letzten Gewichten' : 'Alles startet leicht'}{both ? ', und den Ort wechselst du für den Tag mit einem Tipp' : ''}.
         {missing.length > 0 && ` Nicht dabei, weil es mit deinen Angaben keine passende Übung gibt: ${missing.map((m) => MUSCLE[m]).join(', ')}.`}
       </Text>
+      {pull && <Text style={s.support}>{pull}</Text>}
+      {tip && <Text style={s.support}>{tip} Fang mit 10 Minuten an und trag es unter „Training“ ein, dann zählt es für dein Wochenziel.</Text>}
       {replaces && <Text style={s.support}>Ersetzt „{replaces}“. Deine Trainings bleiben gespeichert.{begun && ' Dein begonnenes Training von heute endet damit.'}</Text>}
     </>
   );

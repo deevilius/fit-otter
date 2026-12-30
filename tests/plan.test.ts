@@ -4,13 +4,26 @@ import { EXERCISES } from '../src/db/seed';
 import type { Joint, Place, Plan } from '../src/db/types';
 import { findTerms } from '../src/lib/noteTerms';
 import { exercisePool, fitsPlace, NO_WISHES, proposePlan, type Interview, type Minutes, type StrengthDays } from '../src/lib/planRules';
+import { focusFor } from '../src/lib/onboarding';
 import { currentSteps, reached } from '../src/lib/ladders';
 import { minutesFor } from '../src/lib/workout';
 
+type PlanItems = ReturnType<typeof proposePlan>['plan']['days'][number]['exercises'];
 const interview = (over: Partial<Interview> = {}): Interview => ({
   goal: 'muscle', experience: 'returning', place: 'gym', days: 3, minutes: 45, joints: [], ...over,
 });
 const find = (id: string) => EXERCISES.find((e) => e.id === id)!;
+const label = ({ goal, experience, place, days, minutes }: Interview) => [goal, experience, place, `${days}x${minutes}`].join(' ');
+const FOCUS = (['start', 'stairs', 'back'] as const).map(focusFor);
+/** Alle Pläne ohne Beschwerden, auch mit den Schwerpunkten aus dem Onboarding. */
+function each(check: (input: Interview, days: PlanItems[]) => void) {
+  for (const focus of FOCUS)
+  for (const place of ['gym', 'dumbbells', 'none'] as const) for (const goal of ['muscle', 'strength', 'fitness'] as const)
+    for (const experience of ['beginner', 'returning', 'advanced'] as const) for (const days of [1, 2, 3, 4, 5] as const) for (const minutes of [10, 20, 30, 45] as const) {
+      const input = interview({ place, goal, experience, days, minutes });
+      check(input, proposePlan(EXERCISES, input, { ...NO_WISHES, focus }, {}).plan.days.map((d) => d.exercises));
+    }
+}
 const words = (note: string) => findTerms(note, EXERCISES).map((t) => t.word);
 
 describe('Planregeln', () => {
@@ -38,6 +51,57 @@ describe('Planregeln', () => {
     }
   });
 
+  it('decken jede Woche Beine, Hüfte, Drücken, Ziehen und Rumpf ab', () => {
+    const PARTS = { Beine: ['quads'], Hüfte: ['hamstrings', 'glutes'], Drücken: ['chest', 'shoulders'], Ziehen: ['back'], Rumpf: ['core'] };
+    const gaps: string[] = [];
+    each((input, days) => {
+      if (input.days < 2 || input.minutes < 20) return;
+      const groups = days.flat().map((e) => find(e.exerciseId).muscleGroup);
+      for (const [part, muscles] of Object.entries(PARTS)) if (!groups.some((g) => muscles.includes(g))) gaps.push(`${label(input)}: ${part}`);
+      // Ohne Geräte geht Rudern nicht, sonst muss es dabei sein.
+      if (input.place !== 'none' && days.flat().some((e) => ['superman', 'prone_arm_raise', 'bird_dog'].includes(e.exerciseId))) gaps.push(`${label(input)}: Rudern`);
+    });
+    expect(gaps).toEqual([]);
+  });
+
+  it('nutzen bis 30 Minuten die gewünschte Zeit und behalten bei 45 mindestens fünf Übungen', () => {
+    const short: string[] = [];
+    each((input, days) => {
+      if (input.minutes > 30) return;
+      const longest = Math.max(...days.map((d) => d.reduce((sum, e) => sum + minutesFor(find(e.exerciseId), e.targetSets), 0)));
+      if (longest < input.minutes * 0.75) short.push(`${label(input)}: ${longest}`);
+    });
+    expect(short).toEqual([]);
+    for (const day of proposePlan(EXERCISES, interview(), NO_WISHES, {}).plan.days) expect(day.exercises.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('sagen, wenn es ohne Geräte deutlich kürzer wird', () => {
+    expect(proposePlan(EXERCISES, interview({ place: 'none', experience: 'beginner', days: 2, minutes: 45 }), NO_WISHES, {}).onlyMinutes).toBeGreaterThan(25);
+  });
+
+  it('sperren keine Übung für den nächsten Tag, die am ersten aus Zeitgründen fehlt', () => {
+    const { plan } = proposePlan(EXERCISES, interview({ place: 'dumbbells', days: 2, minutes: 20 }), NO_WISHES, {});
+    const [a, b] = plan.days.map((d) => d.exercises.map((e) => e.exerciseId));
+    expect(a).not.toContain('db_rdl');
+    expect(b).toContain('db_rdl');
+  });
+
+  it('ersetzen fehlende Muskelgruppen durch dieselbe Bewegung', () => {
+    // Ohne Geräte gibt es für Einsteiger keine Schulterübung. Gedrückt wird trotzdem an beiden Tagen.
+    const { plan } = proposePlan(EXERCISES, interview({ place: 'none', experience: 'beginner', days: 2, minutes: 10 }), NO_WISHES, {});
+    expect(plan.days.every((d) => d.exercises.some((e) => find(e.exerciseId).muscleGroup === 'chest'))).toBe(true);
+  });
+
+  it('legen Kniebeuge und Kreuzheben nicht auf einen Tag und Kurzhanteln nicht auf sehr schwere Sätze', () => {
+    each((_, days) => {
+      for (const day of days) {
+        const ids = day.map((e) => e.exerciseId);
+        expect(ids.includes('squat') && ids.includes('deadlift')).toBe(false);
+        for (const e of day.filter((x) => x.targetRepsMax <= 8 && find(x.exerciseId).equipment !== 'bodyweight')) expect(find(e.exerciseId).equipment).not.toBe('dumbbell');
+      }
+    });
+  });
+
   it('geben Einsteigern nur erklärte Übungen, solange es welche gibt', () => {
     for (const place of ['gym', 'none'] as Place[]) {
       const { plan } = proposePlan(EXERCISES, interview({ place, experience: 'beginner', days: 2, minutes: 20 }), NO_WISHES, {});
@@ -61,6 +125,14 @@ describe('Planregeln', () => {
       for (const e of plan.days.flatMap((d) => d.exercises)) expect(find(e.exerciseId).jointStress).not.toContain(joint);
     }
     expect((proposePlan(EXERCISES, interview({ joints: ['knee'] }), NO_WISHES, {})).missing).toEqual(['quads']);
+    // Für Bizeps, Trizeps und Waden fehlt nur eine Anleitung, das liegt nicht am Knie.
+    expect((proposePlan(EXERCISES, interview({ joints: ['knee'], experience: 'beginner' }), NO_WISHES, {})).missing).toEqual(['quads']);
+  });
+
+  it('nennen Drücken als fehlend, wenn es wegen der Beschwerden ganz ausfällt', () => {
+    const pressesHurt = EXERCISES.map((e) => (e.muscleGroup === 'chest' ? { ...e, jointStress: ['elbow' as const] } : e));
+    const { missing } = proposePlan(pressesHurt, interview({ joints: ['elbow'], experience: 'beginner' }), NO_WISHES, {});
+    expect(missing).toEqual(expect.arrayContaining(['chest', 'shoulders']));
   });
 
   it('weichen auf Ganzkörpertage aus, bevor ein Tag fast leer bleibt', () => {

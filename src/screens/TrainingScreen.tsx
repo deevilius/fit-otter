@@ -14,6 +14,7 @@ import { longDate, pastDay, weekOf } from '../lib/format';
 import { ACTIVITY, JOINT, MINI_NAME, PLACE } from '../lib/labels';
 import { longBreak } from '../lib/reminders';
 import { moodFor } from '../lib/taro';
+import { enduranceTip } from '../lib/onboarding';
 import { C, F, R } from '../lib/theme';
 import { minutesOf, weekGoal } from '../lib/week';
 import { dayProgress, exerciseDone } from '../lib/workout';
@@ -23,7 +24,7 @@ const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 export default function TrainingScreen() {
   const { plan, today, dayIndex, suggestedDay, sets, trainedDates, movement, lastWorkout, lastTrained, suggestions, changes, pain, cardio, selectToday, arrangeToday, resetDay,
-    addActivity, deleteActivity, setWeekGoal } = useAppStore();
+    addActivity, deleteActivity, setWeekGoal, profile } = useAppStore();
   const insets = useSafeAreaInsets();
   const [sheet, setSheet] = useState<'coach' | 'place' | 'joints' | 'activity' | 'goal' | 'together' | null>(null);
   const [failed, setFailed] = useState(false);
@@ -156,7 +157,7 @@ export default function TrainingScreen() {
           })}
         </View>
 
-        <LinkRow icon="walk-outline" label="Andere Bewegung eintragen" support="Spaziergang, Rad oder Joggen ab 10 Minuten. Zählt voll." onPress={() => setSheet('activity')} />
+        <LinkRow icon="walk-outline" label="Andere Bewegung eintragen" support={enduranceTip(profile.why) ? `${enduranceTip(profile.why)} Ab 10 Minuten zählt es voll.` : 'Spaziergang, Rad oder Joggen ab 10 Minuten. Zählt voll.'} onPress={() => setSheet('activity')} />
         {movedToday.map((m) => (
           <View key={m.id} style={s.moved}>
             <Text style={[s.name, s.flex]}>{ACTIVITY[m.activity]}, {m.minutes} Min.</Text>

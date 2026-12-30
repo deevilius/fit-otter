@@ -41,6 +41,20 @@ export const goalFor = (why: Why, before: Goal | null): Goal => (why !== 'strong
 const FOCUS: Record<Why, MuscleGroup[]> = { stairs: ['quads'], back: ['back', 'core'], stronger: [], lose: [], start: [] };
 export const focusFor = (why: Why): MuscleGroup[] => FOCUS[why];
 
+/** Für diese Wünsche hilft neben Kraft auch Ausdauer. Der Plan enthält keine, deshalb rät die App dazu. */
+export function enduranceTip(why: Why | null): string | null {
+  if (why === 'stairs') return 'Für mehr Puste hilft an den übrigen Tagen zügiges Gehen.';
+  if (why === 'lose') return 'Beim Abnehmen hilft an den übrigen Tagen zusätzlich zügiges Gehen.';
+  return null;
+}
+
+/** Ohne Geräte lässt sich Ziehen kaum üben. Kurzhanteln helfen nur, wenn der Ellenbogen Rudern erlaubt. */
+export function pullTip(place: Place | null, joints: Joint[]): string | null {
+  if (place !== 'none') return null;
+  const why = 'Ohne Geräte kommt der obere Rücken zu kurz, denn zum Ziehen und Rudern braucht es Gewicht.';
+  return joints.includes('elbow') ? why : `${why} Mit Kurzhanteln wird dein Plan vollständiger.`;
+}
+
 /** Ort des Plans. Wer an beiden Orten trainiert, bekommt den Studioplan und tauscht zu Hause mit einem Tipp. */
 export const placeFor = (venue: Venue, dumbbells: boolean | null): Place => (venue !== 'home' ? 'gym' : dumbbells ? 'dumbbells' : 'none');
 
