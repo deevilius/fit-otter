@@ -3,7 +3,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { canRemind } from '../reminders/notifier';
 import { REMIND_HOUR } from '../lib/reminders';
 import { C, F } from '../lib/theme';
-import { useAppStore } from '../store/useAppStore';
+import { useStorePart } from '../store/useAppStore';
 import { Choices, Section } from './Choices';
 import { Button } from './ui';
 
@@ -11,7 +11,7 @@ export const REMIND_TEXT = `Nur wenn es für dein Wochenziel knapp wird, höchst
 
 /** Erinnerungen in den Einstellungen. */
 export function ReminderSection() {
-  const { remind, remindAllowed, setRemind } = useAppStore();
+  const { remind, remindAllowed, setRemind } = useStorePart('remind', 'remindAllowed', 'setRemind');
   const [failed, setFailed] = useState(false);
   if (!canRemind) return null;
   const choose = async (on: boolean) => {

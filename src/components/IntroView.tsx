@@ -4,12 +4,12 @@ import type { Guide } from '../content/exercises';
 import type { Exercise } from '../db/types';
 import { isHold, type AfterIntro, type Level } from '../lib/ladders';
 import { introFigure } from '../lib/taro';
-import { C, F } from '../lib/theme';
+import { C, F, R } from '../lib/theme';
 import { Figure } from './Figure';
 import { GuideContent } from './GuideContent';
 import { BigButton, useUsableHeight } from './ui';
 
-type Phase = { name: 'look' } | { name: 'try' } | { name: 'check'; index: 0 | 1; tip: boolean } | { name: 'level' } | { name: 'result'; after: AfterIntro };
+type Phase = { name: 'look' } | { name: 'try' } | { name: 'check' } | { name: 'tips' } | { name: 'level' } | { name: 'result'; after: AfterIntro };
 
 const RESULT = {
   step: (to: string) => ({ title: to, text: 'Diese Stufe passt besser zu dir. Schau sie dir kurz an.' }),
@@ -24,7 +24,10 @@ export function IntroView({ exercise, weightKg, guide, decide, formatKg, failed,
   onDone: (after: AfterIntro) => Promise<void>;
 }) {
   const [phase, setPhase] = useState<Phase>({ name: 'look' });
-  const height = introFigure(useUsableHeight());
+  const usable = useUsableHeight();
+  const height = introFigure(usable);
+  // Auf kleinen Handys haben Fragen und Tipps Vorrang vor der Figur.
+  const roomy = usable >= 800;
   const hold = isHold(exercise.id);
   const machine = exercise.equipment === 'machine' || exercise.equipment === 'cable';
   const weightHint = weightKg > 0 ? (machine ? `Stell ${formatKg(weightKg)} kg ein. ` : `Nimm ${formatKg(weightKg)} kg. `)
@@ -36,7 +39,6 @@ export function IntroView({ exercise, weightKg, guide, decide, formatKg, failed,
     busy.current = true;
     try { await onDone(after); } finally { busy.current = false; }
   };
-  const afterCheck = (index: 0 | 1) => setPhase(index === 0 ? { name: 'check', index: 1, tip: false } : { name: 'level' });
   const choose = async (level: Level) => {
     const after = decide(level);
     if (after) setPhase({ name: 'result', after });
@@ -63,29 +65,49 @@ export function IntroView({ exercise, weightKg, guide, decide, formatKg, failed,
     body = <Text style={s.lead}>{weightHint}{guide.cue}</Text>;
     keys = (
       <>
-        <BigButton key="gemacht" label="Gemacht" onPress={() => setPhase({ name: 'check', index: 0, tip: false })} />
+        <BigButton key="gemacht" label="Gemacht" onPress={() => setPhase({ name: 'check' })} />
         <BigButton key="ansehen" kind="text" label="Noch einmal ansehen" onPress={() => setPhase({ name: 'look' })} />
       </>
     );
   } else if (phase.name === 'check') {
-    const { index, tip } = phase;
-    caption = `Selbst-Check ${index + 1} von 2`;
-    title = tip ? 'Tipp' : guide.checks[index].question;
-    body = tip ? <Text style={s.lead}>{guide.checks[index].tip}</Text> : null;
-    keys = tip ? (
+    caption = 'Selbst-Check';
+    title = 'Hat das geklappt?';
+    figure = roomy;
+    body = (
+      <View style={s.card}>
+        {guide.checks.map(({ question }) => <Text key={question} style={s.question}>{question}</Text>)}
+      </View>
+    );
+    keys = (
       <>
-        <BigButton key={`nochmal-${index}`} label="Noch einmal probieren" onPress={() => setPhase({ name: 'try' })} />
-        <BigButton key={`weiter-${index}`} kind="text" label="Weiter" onPress={() => afterCheck(index)} />
+        <BigButton key="beides" kind="plain" label="Ja, beides" onPress={() => setPhase({ name: 'level' })} />
+        <BigButton key="tipps" kind="plain" label="Nicht ganz" onPress={() => setPhase({ name: 'tips' })} />
       </>
-    ) : (
+    );
+  } else if (phase.name === 'tips') {
+    caption = 'Selbst-Check';
+    title = 'So klappt es besser';
+    figure = roomy;
+    body = (
+      <View style={s.card}>
+        {guide.checks.map(({ question, tip }) => (
+          <View key={question}>
+            <Text style={s.small}>{question}</Text>
+            <Text style={s.tip}>{tip}</Text>
+          </View>
+        ))}
+      </View>
+    );
+    keys = (
       <>
-        <BigButton key={`ja-${index}`} kind="plain" label="Ja" onPress={() => afterCheck(index)} />
-        <BigButton key={`nein-${index}`} kind="plain" label="Nein" onPress={() => setPhase({ name: 'check', index, tip: true })} />
+        <BigButton key="nochmal" label="Noch einmal probieren" onPress={() => setPhase({ name: 'try' })} />
+        <BigButton key="weiter" kind="text" label="Weiter" onPress={() => setPhase({ name: 'level' })} />
       </>
     );
   } else if (phase.name === 'level') {
     caption = 'Fast fertig';
     title = 'Wie schwer war das?';
+    figure = roomy;
     keys = (
       <>
         <BigButton key="leicht" kind="plain" label="Zu leicht" onPress={() => choose('easy')} />
@@ -127,5 +149,9 @@ const s = StyleSheet.create({
   caption: { color: C.muted, fontFamily: F.regular, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   title: { color: C.ink, fontFamily: F.semi, fontSize: 28, lineHeight: 34, textAlign: 'center' },
   lead: { color: C.ink, fontFamily: F.regular, fontSize: 19, lineHeight: 26, textAlign: 'center' },
+  card: { gap: 12, padding: 16, borderRadius: R.surface, backgroundColor: C.surface },
+  question: { color: C.ink, fontFamily: F.semi, fontSize: 19, lineHeight: 26, textAlign: 'center' },
+  small: { color: C.muted, fontFamily: F.regular, fontSize: 15, lineHeight: 21 },
+  tip: { color: C.ink, fontFamily: F.regular, fontSize: 18, lineHeight: 25 },
   footer: { paddingHorizontal: 16, paddingTop: 8, gap: 8 },
 });

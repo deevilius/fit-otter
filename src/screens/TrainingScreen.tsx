@@ -8,24 +8,25 @@ import { DayTaro, Taro } from '../components/Taro';
 import { SwapSheet } from '../components/SwapSheet';
 import { ActivitySheet, GoalSheet, JointsSheet, PlaceSheet } from '../components/TodaySheets';
 import { TogetherSheet } from '../components/TogetherSheet';
-import { BackKey, BigButton, Check, Chip, IconAction, LinkRow, useGuardedPress } from '../components/ui';
+import { BackKey, BigButton, Check, Chip, IconAction, LinkGroup, LinkRow, useGuardedPress } from '../components/ui';
 import type { DaySetup } from '../db/types';
 import { canChoose, placeToday, setupOf, sharedOf, usualPlace } from '../lib/daySetup';
 import { longDate, pastDay, weekOf } from '../lib/format';
 import { ACTIVITY, JOINT, MINI_NAME, PLACE } from '../lib/labels';
+import { startAction } from '../lib/modules';
 import { longBreak } from '../lib/reminders';
 import { moodFor } from '../lib/taro';
 import { enduranceTip } from '../lib/onboarding';
 import { C, F, R } from '../lib/theme';
 import { minutesOf, weekGoal } from '../lib/week';
 import { dayProgress, exerciseDone } from '../lib/workout';
-import { useAppStore, useToday, useTodayState } from '../store/useAppStore';
+import { useToday, useTodayState, useStorePart } from '../store/useAppStore';
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 export default function TrainingScreen() {
   const { plan, today, dayIndex, suggestedDay, sets, trainedDates, movement, lastWorkout, lastTrained, suggestions, changes, pain, cardio, selectToday, arrangeToday, resetDay,
-    addActivity, deleteActivity, setWeekGoal, profile } = useAppStore();
+    addActivity, deleteActivity, setWeekGoal, profile } = useStorePart('plan', 'today', 'dayIndex', 'suggestedDay', 'sets', 'trainedDates', 'movement', 'lastWorkout', 'lastTrained', 'suggestions', 'changes', 'pain', 'cardio', 'selectToday', 'arrangeToday', 'resetDay', 'addActivity', 'deleteActivity', 'setWeekGoal', 'profile');
   const insets = useSafeAreaInsets();
   const [sheet, setSheet] = useState<'coach' | 'place' | 'joints' | 'activity' | 'goal' | 'together' | null>(null);
   const [swapping, setSwapping] = useState<number | null>(null);
@@ -56,7 +57,7 @@ export default function TrainingScreen() {
 
   const title = finished ? 'Geschafft für heute!' : begun ? 'Weiter geht’s!' : firstTime ? 'Willkommen!' : comeback ? 'Schön, dass du da bist!' : resting ? 'Heute darf Pause sein'
     : movedToday.length > 0 ? 'Gut gemacht!' : 'Bereit fürs Training?';
-  const action = empty ? 'Plan öffnen' : finished ? 'Training ansehen' : begun ? 'Training fortsetzen' : 'Training starten';
+  const action = empty ? 'Plan öffnen' : startAction({ begun, finished, empty }) ?? 'Training ansehen';
 
   const attempt = async (task: () => Promise<void>) => {
     try {
@@ -68,6 +69,10 @@ export default function TrainingScreen() {
     }
   };
   const arrange = (change: (setup: DaySetup) => Partial<DaySetup>) => attempt(() => arrangeToday(change));
+
+  const canLeaveMini = !empty && cardio === null;
+  const canMini = canLeaveMini && !finished && !setup.mini;
+  const miniChip = <Chip label="Nur 5 Minuten" selected={false} onPress={() => arrange(() => ({ mini: true }))} />;
 
   return (
     <View style={s.screen}>
@@ -124,12 +129,27 @@ export default function TrainingScreen() {
               </View>
             );
           })}
+          {day.cardio && canMini && <View style={s.adjust}><View style={s.chips}>{miniChip}</View></View>}
+          {finished && setup.joints.length > 0 && !setup.mini && !day.cardio && (
+            <View style={[s.adjust, s.reset]}>
+              <Text style={[s.small, s.flex]}>Geschont: {setup.joints.map((j) => JOINT[j]).join(', ')}</Text>
+              <IconAction label="Zurücksetzen" icon="refresh" onPress={() => void attempt(resetDay)} />
+            </View>
+          )}
+          {setup.mini && canLeaveMini && (
+            <View style={s.adjust}>
+              <Text style={s.small}>Leichte Übungen ohne Geräte. Zählt voll für dein Wochenziel.</Text>
+              <LeaveMini onPress={() => arrange(() => ({ mini: false }))} />
+            </View>
+          )}
           {!day.cardio && !empty && !finished && !setup.mini && (
             <View style={s.adjust}>
+              <Text style={s.small}>Nur für heute ändern</Text>
               <View style={s.chips}>
                 <Chip label="Kürzer" selected={setup.shorter} onPress={() => arrange((now) => ({ shorter: !now.shorter }))} />
                 <Chip label="Leichter" selected={setup.lighter} onPress={() => arrange((now) => ({ lighter: !now.lighter }))} />
                 <Chip label="Etwas zwickt" selected={setup.joints.length > 0} onPress={() => setSheet('joints')} />
+                {canMini && miniChip}
               </View>
               {setup.joints.length > 0 && <Text style={s.small}>Geschont: {setup.joints.map((j) => JOINT[j]).join(', ')}</Text>}
               {changes.some((c) => c.type !== 'spare') && (
@@ -141,12 +161,6 @@ export default function TrainingScreen() {
             </View>
           )}
         </View>
-
-        <LinkRow icon="people-outline" label="Zusammen trainieren" support="Gleiches Training auf zwei Handys." onPress={() => setSheet('together')} />
-
-        {!empty && cardio === null && (setup.mini
-          ? <LeaveMini onPress={() => arrange(() => ({ mini: false }))} />
-          : !finished && <LinkRow icon="flash-outline" label="Nur 5 Minuten" support="Leichte Übungen ohne Geräte. Zählt voll." onPress={() => arrange(() => ({ mini: true }))} />)}
 
         <Pressable accessibilityRole="button" onPress={() => setSheet('goal')} accessibilityLabel={`Diese Woche: ${week.done} von ${week.goal} Tagen. Wochenziel ändern`}
           style={({ pressed }) => [s.goal, pressed && s.pressed]}>
@@ -169,7 +183,6 @@ export default function TrainingScreen() {
           })}
         </View>
 
-        <LinkRow icon="walk-outline" label="Andere Bewegung eintragen" support={enduranceTip(profile.whys ?? []) ? `${enduranceTip(profile.whys ?? [])} Ab 10 Minuten zählt es voll.` : 'Spaziergang, Rad oder Joggen ab 10 Minuten. Zählt voll.'} onPress={() => setSheet('activity')} />
         {movedToday.map((m) => (
           <View key={m.id} style={s.moved}>
             <Text style={[s.name, s.flex]}>{ACTIVITY[m.activity]}, {m.minutes} Min.</Text>
@@ -180,10 +193,11 @@ export default function TrainingScreen() {
           </View>
         ))}
 
-        <LinkRow icon="clipboard-outline" label="Plan ansehen" onPress={() => router.navigate('/plan')} />
-        {suggestions.length > 0 && (
-          <LinkRow icon="bulb-outline" label={`${suggestions.length === 1 ? '1 Vorschlag' : `${suggestions.length} Vorschläge`} für deinen Plan`} onPress={() => router.navigate('/plan')} />
-        )}
+        <LinkGroup>
+          <LinkRow grouped icon="walk-outline" label="Andere Bewegung eintragen" support={`${enduranceTip(profile.whys ?? []) ?? 'Spaziergang, Rad oder Joggen.'} Ab 10 Minuten zählt es voll.`} onPress={() => setSheet('activity')} />
+          <LinkRow grouped icon="people-outline" label="Zusammen trainieren" support="Gleiches Training auf zwei Handys." onPress={() => setSheet('together')} />
+          <LinkRow grouped icon="clipboard-outline" label="Plan ansehen" support={suggestions.length === 0 ? undefined : suggestions.length === 1 ? '1 Vorschlag für dich' : `${suggestions.length} Vorschläge für dich`} onPress={() => router.navigate('/plan')} />
+        </LinkGroup>
 
         {lastWorkout && lastDay && (
           <View style={s.inset}>
@@ -203,7 +217,8 @@ export default function TrainingScreen() {
       {sheet === 'activity' && <ActivitySheet onSave={addActivity} onClose={close} />}
       {sheet === 'goal' && <GoalSheet goal={plan.targetDaysPerWeek} onPick={setWeekGoal} onClose={close} />}
       <View style={[s.action, { paddingBottom: insets.bottom + 16 }]}>
-        <BigButton label={action} onPress={() => router.navigate(empty ? '/plan' : '/workout')} />
+        {/* Liegt unter den Fenstern an derselben Stelle wie deren Taste. Der neue Schlüssel sperrt sie nach dem Schließen gegen den zweiten Tipp. */}
+        <BigButton key={sheet ?? swapping ?? 'frei'} label={action} onPress={() => router.navigate(empty ? '/plan' : '/workout')} />
       </View>
     </View>
   );

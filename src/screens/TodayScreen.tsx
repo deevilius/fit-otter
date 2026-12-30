@@ -29,10 +29,10 @@ import { codeChanged, swappedToday } from '../lib/together';
 import {
   exerciseDone, exercisePosition, finishesExercise, nextOpenSet, setCount, setsOf, suggestSet, viewFor, type Effort, type SetRef, type WorkoutView,
 } from '../lib/workout';
-import { useAppStore, useToday } from '../store/useAppStore';
+import { useAppStore, useToday, useStorePart } from '../store/useAppStore';
 
 export default function TodayScreen() {
-  const { plan, today, dayIndex, changes, cardio } = useAppStore();
+  const { plan, today, dayIndex, changes, cardio } = useStorePart('plan', 'today', 'dayIndex', 'changes', 'cardio');
   const day = useToday();
   const [coaching, setCoaching] = useState(false);
   const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
@@ -53,7 +53,7 @@ const workoutKey = (planId: string, today: string, dayIndex: number, changes: Da
 
 /** Ausdauertage aus älteren Plänen. */
 function CardioDay({ plan, day, target }: { plan: Plan; day: PlanDay; target: Cardio }) {
-  const { today, cardio, selectDay } = useAppStore();
+  const { today, cardio, selectDay } = useStorePart('today', 'cardio', 'selectDay');
   const insets = useSafeAreaInsets();
   const [overview, setOverview] = useState(false);
   return (
@@ -71,7 +71,7 @@ function CardioDay({ plan, day, target }: { plan: Plan; day: PlanDay; target: Ca
 
 /** Zeigt immer nur eines: einen Satz, „Wie war’s?“, die Pause oder den Abschluss. */
 function Workout({ viewKey, plan, planned, day, onCoach }: { viewKey: string; plan: Plan; planned: PlanDay; day: PlanDay; onCoach: () => void }) {
-  const { today, sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest, exercises, learned, profile, finishIntro, togetherOn } = useAppStore();
+  const { today, sets, previous, pain, changes, selectDay, resetDay, saveSet, deleteSet, setPain, setEffort, changeWorkoutView, startRest, exercises, learned, profile, finishIntro, togetherOn } = useStorePart('today', 'sets', 'previous', 'pain', 'changes', 'selectDay', 'resetDay', 'saveSet', 'deleteSet', 'setPain', 'setEffort', 'changeWorkoutView', 'startRest', 'exercises', 'learned', 'profile', 'finishIntro', 'togetherOn');
   const insets = useSafeAreaInsets();
   const taro = finishedTaro(useUsableHeight());
   const anyPain = Object.values(pain).some(Boolean);

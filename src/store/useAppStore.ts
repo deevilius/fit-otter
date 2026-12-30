@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import { getDb } from '../db/client';
 import * as cardioLogs from '../db/repositories/cardio';
 import * as dayChanges from '../db/repositories/dayChanges';
@@ -717,9 +718,16 @@ useAppStore.subscribe(({ status, remind, remindAllowed, plan, today, trainedDate
     });
 });
 
+/**
+ * Liest nur die genannten Felder. `useAppStore()` ohne Auswahl zeichnet bei jeder Änderung neu, auch die Bildschirme,
+ * die gerade verdeckt sind. Beim Einstellen von Gewicht und Wiederholungen wäre das bei jedem Tipp.
+ */
+export const useStorePart = <K extends keyof AppState>(...keys: K[]) =>
+  useAppStore(useShallow((st) => Object.fromEntries(keys.map((key) => [key, st[key]])) as Pick<AppState, K>));
+
 /** Der gewählte Trainingstag, wie er heute gilt: mit Anpassungen und allen schon gemachten Sätzen. */
 export function useToday() {
-  const { plan, dayIndex, changes, sets, exercises } = useAppStore();
+  const { plan, dayIndex, changes, sets, exercises } = useStorePart('plan', 'dayIndex', 'changes', 'sets', 'exercises');
   return useMemo(() => {
     const planned = plan?.days.find((d) => d.dayIndex === dayIndex);
     if (!planned) return null;
@@ -729,19 +737,19 @@ export function useToday() {
 }
 
 /** Wie weit das heutige Training ist. */
-export function useTodayState(): TodayState | null {
-  const { sets, cardio, today, lastStrength, trainedDates } = useAppStore();
+export function useTodayState(): (TodayState & { empty: boolean }) | null {
+  const { sets, cardio, today, lastStrength, trainedDates } = useStorePart('sets', 'cardio', 'today', 'lastStrength', 'trainedDates');
   const day = useToday();
   if (!day) return null;
   const begun = sets.length > 0 || cardio !== null;
   return {
-    day, begun, resting: !begun && restSuggested(today, lastStrength, trainedDates),
+    day, begun, empty: !day.cardio && day.exercises.length === 0, resting: !begun && restSuggested(today, lastStrength, trainedDates),
     finished: day.cardio ? !!cardio?.finished : day.exercises.length > 0 && !nextOpenSet(day.exercises, sets, {}),
   };
 }
 
 /** Richtwerte für die Ernährung aus Profil, aktivem Plan und eingetragener Bewegung. */
 export function useNeeds() {
-  const { profile, bodyWeights, plan, movement, strengthDays, today } = useAppStore();
+  const { profile, bodyWeights, plan, movement, strengthDays, today } = useStorePart('profile', 'bodyWeights', 'plan', 'movement', 'strengthDays', 'today');
   return useMemo(() => plan && dailyNeeds(profile, bodyWeights.at(-1)?.kg ?? null, plan, { movement, strengthDays }, today), [profile, bodyWeights, plan, movement, strengthDays, today]);
 }

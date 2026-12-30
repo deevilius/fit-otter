@@ -5,6 +5,8 @@ import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, R } from '../lib/theme';
 
+const keyStyle = ({ pressed }: { pressed: boolean }) => [s.key, pressed && { opacity: 0.6 }];
+
 /** Bildschirmfüllendes Fenster mit Zurück, Schließen und festen Knöpfen am unteren Rand. */
 export function Sheet({ caption, title, footer, onBack, onClose, children }: {
   caption: string; title: string; footer?: ReactNode; onBack: () => void; onClose: () => void; children: ReactNode;
@@ -14,11 +16,11 @@ export function Sheet({ caption, title, footer, onBack, onClose, children }: {
     <Modal animationType="slide" onRequestClose={onBack} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={s.screen}>
         <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Zurück" style={s.key} onPress={onBack}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Zurück" style={keyStyle} onPress={onBack}>
             <Ionicons name="arrow-back" size={26} color={C.ink} />
           </Pressable>
           <Text style={s.caption}>{caption}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Schließen" style={s.key} onPress={onClose}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Schließen" style={keyStyle} onPress={onClose}>
             <Ionicons name="close" size={26} color={C.ink} />
           </Pressable>
         </View>

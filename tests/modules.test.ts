@@ -1,7 +1,16 @@
 import { EMPTY_PROFILE } from '../src/db/repositories/profile';
 import { describe, expect, it } from 'vitest';
-import { nutritionStatus, profileStatus, progressStatus, trainingStatus } from '../src/lib/modules';
+import { nutritionStatus, profileStatus, progressStatus, startAction, trainingStatus } from '../src/lib/modules';
 import { birthYears, HEIGHT_CM, readWithin, WEIGHT_KG } from '../src/lib/profile';
+
+describe('Startknopf', () => {
+  it('führt ins Training, solange heute etwas offen ist', () => {
+    expect(startAction({ begun: false, finished: false, empty: false })).toBe('Training starten');
+    expect(startAction({ begun: true, finished: false, empty: false })).toBe('Training fortsetzen');
+    expect(startAction({ begun: true, finished: true, empty: false })).toBeNull();
+    expect(startAction({ begun: false, finished: false, empty: true })).toBeNull();
+  });
+});
 
 describe('Kacheln der Startseite', () => {
   it('sagen, was beim Training heute ansteht', () => {

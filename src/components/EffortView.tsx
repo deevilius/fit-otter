@@ -21,10 +21,10 @@ export function EffortView({ name, pain, failed, onAnswer, onSkip }: {
         <Text style={s.title} accessibilityRole="header">Wie war’s?</Text>
         {failed && <Text style={[s.support, { color: C.problem }]}>Das konnte nicht gespeichert werden. Versuch es noch einmal.</Text>}
       </View>
-      <BigButton kind="plain" label="Leicht" picture={face('easy')} onPress={() => onAnswer('easy')} />
-      <BigButton kind="plain" label="Genau richtig" picture={face('right')} onPress={() => onAnswer('right')} />
-      <BigButton kind="plain" label="Schwer" picture={face('hard')} onPress={() => onAnswer('hard')} />
-      <BigButton kind="text" label="Überspringen" onPress={onSkip} />
+      <BigButton careful kind="plain" label="Leicht" picture={face('easy')} onPress={() => onAnswer('easy')} />
+      <BigButton careful kind="plain" label="Genau richtig" picture={face('right')} onPress={() => onAnswer('right')} />
+      <BigButton careful kind="plain" label="Schwer" picture={face('hard')} onPress={() => onAnswer('hard')} />
+      <BigButton careful kind="text" label="Überspringen" onPress={onSkip} />
     </View>
   );
 }

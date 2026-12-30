@@ -6,7 +6,7 @@ import {
   type DayMeaning, type DayProposal, type DayReading, type DayRequest,
 } from '../lib/dayRules';
 import { C, F, R } from '../lib/theme';
-import { useAppStore } from '../store/useAppStore';
+import { useStorePart } from '../store/useAppStore';
 import { Sheet } from './Sheet';
 import { Button, Chip } from './ui';
 
@@ -19,7 +19,7 @@ type Phase =
 
 /** Passt das heutige Training an das an, was die Person schreibt. Was die Regeln nicht eindeutig verstehen, bestätigt sie. */
 export function DayCoach({ planned, onClose }: { planned: PlanDay; onClose: () => void }) {
-  const { exercises, plan, changes, sets, knownWeights, adjustDay, profile } = useAppStore();
+  const { exercises, plan, changes, sets, knownWeights, adjustDay, profile } = useStorePart('exercises', 'plan', 'changes', 'sets', 'knownWeights', 'adjustDay', 'profile');
   const [note, setNote] = useState('');
   const [phase, setPhase] = useState<Phase>({ name: 'input' });
   const [settled, setSettled] = useState<string[]>([]);
